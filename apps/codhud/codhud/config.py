@@ -42,6 +42,10 @@ DEFAULTS = {
     # HUD's port, so they can all run at once.
     "http_host": "127.0.0.1",
     "http_port": 8780,
+    # The same over https (0: http_port + 10, i.e. 8790), so VDO.Ninja cam
+    # links play when the overlay is loaded from another PC (vMix / OBS
+    # there): over plain http from another address the page isn't "secure".
+    "https_port": 0,
     # Let other PCs on the network load the overlay (vMix / OBS on another
     # PC) and connect their player cams. Settings can still only be changed
     # on this PC.
@@ -121,8 +125,11 @@ DEFAULTS = {
 
     # Player webcams (the SCC Player Cam app, Call of Duty mode, with the
     # player's in-game name). assign: {"<in-game name>": "<cam's name>"} for
-    # a cam picked by hand on the Webcams page.
-    "cams": {"enabled": True, "assign": {}},
+    # a cam picked by hand on the Webcams page. links: [{"name", "link"}],
+    # a cam link (VDO.Ninja view link etc.) beside a player's in-game name,
+    # in place of their Player Cam. hidden: names (lowercase) whose cam (link
+    # or Player Cam) isn't shown, e.g. when it isn't working.
+    "cams": {"enabled": True, "assign": {}, "links": [], "hidden": []},
 
     # The post-game stats: read off the end-of-game scoreboard when it comes up
     # (see codhud/postgame.py) and sent to the GFX Engine's team and player stats.

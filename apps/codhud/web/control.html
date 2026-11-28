@@ -139,6 +139,19 @@
   .unlinked { color: #ff5a5a; font-size: 12px; white-space: nowrap; }
   .camlist .c { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
   .camlist .c span { color: var(--muted); font-size: 12px; }
+  .camlist .c .hide { margin-left: auto; }
+  .cam-links { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; margin-bottom: 10px; }
+  @media (max-width: 900px) { .cam-links { grid-template-columns: 1fr; } }
+  .cam-links .hd { display: flex; gap: 8px; font-size: 12px; color: var(--muted); }
+  .cam-links .hd span:first-child, .cam-links .ign { flex: 0 0 150px; }
+  .cam-link-row { display: flex; gap: 8px; align-items: center; }
+  .cam-link-row input { min-width: 0; padding: 6px 8px; margin: 0; }
+  .cam-link-row .link { flex: 1; }
+  .hide { flex: 0 0 auto; padding: 4px 10px; font-size: 12px; }
+  .hide.on { background: #b3393955; border-color: #d55; }
+  .cam-link-row.hidden input { opacity: .45; }
+  .cam-link-row .who { flex: 0 0 120px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cam-link-row .who.ok { color: var(--accent); }
   .swatch-row { display: flex; gap: 8px; align-items: center; }
   .pg { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 4px; }
   .pg th { text-align: right; color: var(--muted); font-weight: 500; font-size: 11px; padding: 4px 8px; }
@@ -308,6 +321,10 @@
     <label class="toggle"><input type="checkbox" data-k="cams.enabled"> Show the spectated player's webcam</label>
     <label class="toggle"><input type="checkbox" id="network-cams"> Let other PCs on the network connect (needed for player cams)</label>
     <p class="note">Each player runs the SCC Player Cam app on their PC, picks Call of Duty, connects to this PC and types their in-game name. Their cam shows, left of the player card, while the observer spectates them. A cam is matched by the name read off the scoreboard (or the roster player it's linked to); pick one by hand below if a name doesn't match.</p>
+    <h3>Cam links</h3>
+    <p class="note" style="margin-top:0">Or paste a player's <b>cam link</b> (a VDO.Ninja view link, or any page showing just their cam) beside their in-game name, as in the VALORANT HUD. A link takes over from their Player Cam. Every link is kept loaded, and a cam only shows once its picture is playing, so there's no empty or grey box when you cut to a player. <b>Hide</b> takes a cam that isn't working off the HUD.</p>
+    <div id="cam-links" class="cam-links"></div>
+    <p class="note" id="cam-links-https" hidden>vMix / OBS on another PC: load the overlay from <code id="url-https"></code> so cam links play there (accept the certificate once if asked).</p>
     <h3>Connected cams</h3>
     <div class="camlist" id="camlist"></div>
     <h3>Players' cams</h3>
@@ -667,21 +684,77 @@
   $("#names-clear").onclick = function () { post("/api/names/clear").then(function (d) { info = d; renderPlayers(); }); };
 
   // --- webcams ------------------------------------------------------------------------
+  // Cam links: eight rows of in-game name + link (config cams.links).
+  var CAM_LINK_ROWS = 8;
+  var camLinksBox = $("#cam-links");
+  camLinksBox.innerHTML = '<div class="hd"><span>In-game name</span><span>Cam link</span></div><div class="hd"><span>In-game name</span><span>Cam link</span></div>' +
+    Array.from({ length: CAM_LINK_ROWS }, function (_, i) {
+      return '<div class="cam-link-row" data-i="' + i + '"><input class="ign" type="text" maxlength="32" placeholder="In-game name">' +
+        '<input class="link" type="text" placeholder="https://vdo.ninja/?view=..." spellcheck="false">' +
+        '<span class="who"></span><button type="button" class="hide" title="Hide this player\'s cam (link or Player Cam) on the HUD, e.g. when it isn\'t working">Hide</button></div>';
+    }).join("");
+  function camName(text) { return String(text || "").replace(/\s*#.*$/, "").trim(); }
+  function saveCamLinks() {
+    var links = $$("#cam-links .cam-link-row").map(function (row) {
+      return { name: row.querySelector(".ign").value.trim(), link: row.querySelector(".link").value.trim() };
+    });
+    return post("/api/config", { path: "cams.links", value: links }).then(function (d) { info = d; cfg.cams = d.config.cams; renderCams(); });
+  }
+  function camHidden(name) {
+    name = camName(name).toLowerCase();
+    return !!name && (cfg.cams.hidden || []).some(function (h) { return String(h).toLowerCase() === name; });
+  }
+  // Hide / Show a player's cam (by in-game name): the HUD shows them with no cam.
+  function setCamHidden(name, hide) {
+    name = camName(name).toLowerCase();
+    if (!name) return;
+    var hidden = (cfg.cams.hidden || []).filter(function (h) { return String(h).toLowerCase() !== name; });
+    if (hide) hidden.push(name);
+    post("/api/config", { path: "cams.hidden", value: hidden }).then(function (d) { info = d; cfg.cams = d.config.cams; renderCams(); });
+  }
+  $$("#cam-links input").forEach(function (input) { input.onchange = saveCamLinks; });
+  $$("#cam-links .hide").forEach(function (btn) {
+    btn.onclick = function () { var n = btn.closest(".cam-link-row").querySelector(".ign").value; setCamHidden(n, !camHidden(n)); };
+  });
+  function renderCamLinks() {
+    var rows = cfg.cams.links || [], matched = info.links || [];
+    $$("#cam-links .cam-link-row").forEach(function (row, i) {
+      var r = rows[i] || {}, ign = row.querySelector(".ign"), link = row.querySelector(".link");
+      if (document.activeElement !== ign) ign.value = r.name || r.riot_id || "";
+      if (document.activeElement !== link) link.value = r.link || "";
+      var name = camName(ign.value);
+      var m = matched.filter(function (x) { return x.riot_id === name; })[0];
+      var who = row.querySelector(".who"), hidden = camHidden(name), btn = row.querySelector(".hide");
+      var bad = !!link.value.trim() && !!m && !m.link;
+      who.textContent = !name ? "" : bad ? "not a web address" : m && m.player ? "on the HUD as " + m.player.name : "not in the game yet";
+      who.classList.toggle("ok", !!(m && m.player && !bad));
+      row.classList.toggle("hidden", hidden);
+      btn.textContent = hidden ? "Show" : "Hide";
+      btn.classList.toggle("on", hidden);
+      btn.disabled = !name;
+    });
+    $("#cam-links-https").hidden = !info.lan_https_url;
+    if (info.lan_https_url) $("#url-https").textContent = info.lan_https_url + "/overlay";
+  }
   function renderCams() {
     var cams = info.cams || [], names = (info.scanner.names || {}).names || [], assign = cfg.cams.assign || {};
+    if (!camLinksBox.contains(document.activeElement)) renderCamLinks();
     $("#camlist").innerHTML = cams.map(function (c) {
-      var p = c.player;
+      var p = c.player, hidden = camHidden(c.riot_id);
       return '<div class="c"><b>' + esc(c.riot_id) + "</b><span>" + esc(c.label || "") + "</span><span>" +
-        (p ? "on the HUD as " + esc(p.name) + " (" + (p.team === "left" ? "left" : "right") + " " + p.slot + ")" : "not matched to a player yet") + "</span></div>";
+        (hidden ? "hidden" : p ? "on the HUD as " + esc(p.name) + " (" + (p.team === "left" ? "left" : "right") + " " + p.slot + ")" : "not matched to a player yet") +
+        '</span><button type="button" class="hide' + (hidden ? " on" : "") + '" data-name="' + esc(c.riot_id) + '">' + (hidden ? "Show" : "Hide") + "</button></div>";
     }).join("") || '<p class="note" style="margin:0">No player cams connected.</p>';
+    $$("#camlist .hide").forEach(function (btn) { btn.onclick = function () { setCamHidden(btn.dataset.name, !camHidden(btn.dataset.name)); }; });
     if ($("#cam-players").contains(document.activeElement)) return;
     $("#cam-players").innerHTML = ["left", "right"].map(function (side, si) {
       return '<div class="pteam" style="--tc:' + esc(cfg.match[side].color || "#555") + '"><h3>' + esc(cfg.match[side].name || side) + "</h3>" +
         [0, 1, 2, 3].map(function (k) {
           var i = si * 4 + k, ign = names[i] || "", cam = cams.filter(function (c) { return c.player && c.player.team === side && c.player.slot === k + 1; })[0];
+          var lnk = (info.links || []).filter(function (l) { return l.link && l.player && l.player.team === side && l.player.slot === k + 1; })[0];
           var pick = assign[ign] || "";
           return '<div class="prow"><span class="n">' + (i + 1) + "</span>" + (ign ? "<b>" + esc(ign) + "</b>" : '<b class="none">not read yet</b>') +
-            "<span>" + (cam ? '<span class="linked">cam: ' + esc(cam.riot_id) + "</span>" : '<span class="unlinked">no cam</span>') + "</span>" +
+            "<span>" + (lnk ? '<span class="linked">cam link: ' + esc(lnk.riot_id) + "</span>" : cam ? '<span class="linked">cam: ' + esc(cam.riot_id) + "</span>" : '<span class="unlinked">no cam</span>') + "</span>" +
             (ign ? '<select data-ign="' + esc(ign) + '"><option value="">Automatic</option>' + cams.map(function (c) {
               return '<option value="' + esc(c.riot_id) + '"' + (c.riot_id === pick ? " selected" : "") + ">" + esc(c.riot_id) + "</option>";
             }).join("") + (pick && !cams.some(function (c) { return c.riot_id === pick; }) ? '<option value="' + esc(pick) + '" selected>' + esc(pick) + " (not connected)</option>" : "") +

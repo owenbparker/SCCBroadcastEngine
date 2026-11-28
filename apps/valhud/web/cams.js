@@ -15,7 +15,8 @@
 //
 // A player's cam can instead be a link (a VDO.Ninja view link, say), typed in
 // the control panel beside their Riot ID: shown in a frame, in place of
-// their Player Cam. Every link is kept loaded too.
+// their Player Cam. Every link is kept loaded too, and only goes on air
+// once its picture is playing (camlinks.js): never an empty or grey box.
 (function () {
   var ME = Math.random().toString(16).slice(2, 18);
   var BOX = { x: 480, y: 775, w: 300, h: 171 };   // the template's camera box (.CameraPosition)
@@ -30,10 +31,10 @@
     "#scc-cam .scc-frame { position: absolute; inset: 0; background: #1f1e23; overflow: hidden;" +
     " box-shadow: inset 0 0 0 2px #000; }" +
     "#scc-cam video { position: absolute; left: 2px; top: 2px; width: calc(100% - 4px); height: calc(100% - 34px);" +
-    " object-fit: cover; opacity: 0; background: #3c3c46; }" +   // (a straight cut between players)
+    " object-fit: cover; opacity: 0; }" +   // (a straight cut between players)
     "#scc-cam video.on { opacity: 1; }" +
     "#scc-cam iframe { position: absolute; left: 2px; top: 2px; width: calc(100% - 4px); height: calc(100% - 34px);" +
-    " border: 0; opacity: 0; background: #3c3c46; }" +
+    " border: 0; opacity: 0; background: transparent; }" +
     "#scc-cam iframe.on { opacity: 1; }" +
     // The demo's stand-in cam: the agent on a dark backdrop.
     "#scc-cam .scc-dummy { position: absolute; left: 2px; top: 2px; width: calc(100% - 4px); height: calc(100% - 34px);" +
@@ -87,7 +88,9 @@
     " background: radial-gradient(circle at 50% 40%, #2c2c34, #101014 75%); box-shadow: inset 0 0 0 1px #c3c3c3; }" +
     ".scc-duo video { position: absolute; left: 1px; top: 0; width: calc(100% - 2px); height: calc(100% - 1px); object-fit: cover; opacity: 0; }" +
     ".scc-duo video.on { opacity: 1; }" +
-    ".scc-duo iframe { position: absolute; left: 1px; top: 0; width: calc(100% - 2px); height: calc(100% - 1px); border: 0; }" +
+    ".scc-duo iframe { position: absolute; left: 1px; top: 0; width: calc(100% - 2px); height: calc(100% - 1px); border: 0;" +
+    " opacity: 0; background: transparent; }" +
+    ".scc-duo iframe.on { opacity: 1; }" +
     // Dead: the cam fades to grey with the rest of their tab.
     ".scc-duo.dead .scc-duo-cam { filter: grayscale(1); }" +
     ".scc-duo .scc-duo-logo { position: absolute; inset: 0; background: center 46% / auto 46% no-repeat; opacity: .9; }" +
@@ -133,47 +136,29 @@
 
   function url(path) { return "/" + String(path || "").split("/").map(encodeURIComponent).join("/"); }
 
-  // Cam links: VDO.Ninja's fill the frame, with no on-screen controls and no
-  // sound (the cams shouldn't play into the broadcast audio).
-  function linkUrl(link) {
-    try {
-      var u = new URL(link);
-      if (/(^|\.)vdo\.ninja$|(^|\.)obs\.ninja$/.test(u.hostname)) {
-        ["cover", "cleanoutput", "noaudio"].forEach(function (p) { if (!u.searchParams.has(p)) u.searchParams.set(p, ""); });
-        return u.toString().replace(/=(&|$)/g, "$1");
-      }
-      return u.toString();
-    } catch (e) { return ""; }
+  // Cam links (camlinks.js, loaded here if the page hasn't): kept loaded, and
+  // ready only once their picture is playing.
+  if (!window.SccCamLinks) {
+    var cl = document.createElement("script");
+    cl.src = "/camlinks.js";
+    document.head.appendChild(cl);
   }
   // "left2" -> the link for that player, from their Riot ID.
   function seatLinks(s) {
     var out = {};
     ((s.cams || {}).links || []).forEach(function (l) {
-      var u = l.player && !l.hidden && linkUrl(l.link);
+      var u = l.player && !l.hidden && l.link;
       if (u && !out[l.player.team + l.player.slot]) out[l.player.team + l.player.slot] = u;
     });
     return out;
   }
   // The link frames, by where they are ("pop" or a 2v2 box) and link. (A
   // frame reloads when moved, so each place keeps its own.)
-  var frames = {}, framesUsed = {};
   function frame(where, parent, link, before) {
-    var key = where + "|" + link, f = frames[key];
-    if (!f) {
-      f = frames[key] = document.createElement("iframe");
-      f.allow = "autoplay; fullscreen";
-      f.src = link;
-      parent.insertBefore(f, before || null);
-    }
-    framesUsed[key] = true;
-    return f;
+    return window.SccCamLinks ? window.SccCamLinks.frame(where, parent, link, before) : null;
   }
-  function sweepFrames() {
-    Object.keys(frames).forEach(function (k) {
-      if (!framesUsed[k]) { frames[k].remove(); delete frames[k]; }
-    });
-    framesUsed = {};
-  }
+  function frameReady(f) { return !!f && !!window.SccCamLinks && window.SccCamLinks.ready(f); }
+  function sweepFrames() { if (window.SccCamLinks) window.SccCamLinks.sweep(); }
 
   function renderDuo(s, pubs, links, taken) {
     if (!duoBoxesMade()) return;
@@ -190,7 +175,8 @@
     var cfg = s.config, o = s.game.match.observed, demo = (s.app || {}).mode === "demo";
     var player = s.game.players.filter(function (p) { return p.team === b.side && p.slot === b.slot; })[0] || {};
     var link = links[b.side + b.slot];
-    if (link) frame(where, b.cam, link, b.logo);
+    var f = link ? frame(where, b.cam, link, b.logo) : null, linkReady = frameReady(f);
+    if (f) f.classList.toggle("on", linkReady);
     var cam = !link && pubs.filter(function (p) { return p.player && p.player.team === b.side && p.player.slot === b.slot; })[0];
     var peer = cam && peers[cam.id];
     if (peer && peer.video.parentNode !== b.cam) moveVideo(peer.video, b.cam, b.logo);
@@ -198,7 +184,7 @@
     Array.prototype.forEach.call(b.cam.querySelectorAll("video"), function (v) {
       if (!peer || v !== peer.video) moveVideo(v, videos);
     });
-    var live = !!link || !!(peer && peer.video.readyState >= 2);
+    var live = link ? linkReady : !!(peer && peer.video.readyState >= 2);
     if (peer) peer.video.classList.toggle("on", live);
     var art = demo && player.agent
       ? "url('/hud/Resources/Agentes/" + encodeURIComponent(player.agent) + "/" + encodeURIComponent(player.agent) + ".png')"
@@ -367,11 +353,18 @@
       cam = !link && pubs.filter(function (p) { return p.player && p.player.team === o.team && p.player.slot === o.slot; })[0] || null;
     }
     var peer = cam && peers[cam.id];
-    var ready = !!link || !!(peer && peer.video.readyState >= 2);
-    Object.keys(peers).forEach(function (id) { peers[id].video.classList.toggle("on", !!cam && id === cam.id); });
-    Object.keys(links).forEach(function (seat) {
-      frame("pop", videos, links[seat]).classList.toggle("on", links[seat] === link);
-    });
+    var popFrames = {};
+    Object.keys(links).forEach(function (seat) { popFrames[seat] = frame("pop", videos, links[seat]); });
+    var linkFrame = link ? popFrames[o.team + o.slot] : null;
+    var ready = link ? frameReady(linkFrame) : !!(peer && peer.video.readyState >= 2);
+    // Only switched while the cam's up: going off, the box fades out with the
+    // last cam still in it (a straight cut from one ready cam to another).
+    if (on && !hide && ready && player) {
+      Object.keys(peers).forEach(function (id) { peers[id].video.classList.toggle("on", !!cam && id === cam.id); });
+      Object.keys(popFrames).forEach(function (seat) {
+        if (popFrames[seat]) popFrames[seat].classList.toggle("on", popFrames[seat] === linkFrame);
+      });
+    }
     renderTiles(s, on ? pubs : [], links);
     sweepFrames();
     // The demo match: everyone has a stand-in cam (so the cam and its
