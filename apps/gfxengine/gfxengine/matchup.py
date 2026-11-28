@@ -23,9 +23,9 @@ SIDES = ("left", "right")
 # The four rows for each game; "adr|fk": ADR when the HUD reports it, else first kills.
 ROWS = {"valorant": ("kda", "adr|fk", "kp", "acs"), "lol": ("kda", "cs", "kp", "dmg"),
         "rl": ("goals", "saves", "assists", "score"), "overwatch": ("kda", "dmg", "kp", "healing"),
-        "cod": ("kda", "dmg", "kp", "kd")}
+        "cod": ("kda", "dmg", "kp", "kd"), "r6": ("kdl", "entry", "kost", "eps")}
 TITLES = {"kda": "K/D/A", "adr": "ADR", "fk": "FK", "kp": "KP%", "acs": "ACS", "cs": "CS", "dmg": "DMG",
-          "healing": "HEAL", "kd": "K/D", "goals": "GOALS", "saves": "SAVES", "assists": "AST", "score": "SCORE"}
+          "healing": "HEAL", "kd": "K/D", "kdl": "K/D", "entry": "ENTRY", "kost": "KOST", "eps": "EPS", "goals": "GOALS", "saves": "SAVES", "assists": "AST", "score": "SCORE"}
 EMPTY = {"kda": "0/0/0", "kp": "0%", "kd": "0.00"}
 PICK = re.compile(r"^(left|right) ([1-9]|10)$")
 

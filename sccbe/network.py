@@ -42,9 +42,11 @@ PORTS = [
     (8781, "Rocket League HUD", "rl"),
     (8784, "Smash Ultimate HUD", "smash"),
     (8785, "Overwatch HUD", "ow"),
+    (8786, "Rainbow Six Siege HUD", "r6"),
+    (8796, "Rainbow Six Siege HUD (https, cam links)", "r6"),
 ]
 UDP_PORT = 8783   # engines announce themselves (broadcast; and straight to saved PCs)
-GAMES = ("lol", "val", "cod", "rl", "smash", "ow")
+GAMES = ("lol", "val", "cod", "rl", "smash", "ow", "r6")
 RULE_NAME = "SCC Broadcast Engine"
 _NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 _direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))

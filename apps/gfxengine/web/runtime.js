@@ -292,7 +292,36 @@
     img.animate([{ opacity: 0, transform: "translateY(35%) scale(.92)", filter: "blur(4px)" }, { opacity: 1, transform: "none", filter: "blur(0)" }],
       { duration: 650, delay: 200, easing: EASE, fill: "backwards" });
   }
-  function tickRotators() { for (const b of rotators) { if (!b.isConnected && b._seen) rotators.delete(b); else { if (b.isConnected) b._seen = true; turn(b); } } }
+  // A picture field holding several pictures ("cycle:5:ops/ash.png|ops/thermite.png",
+  // the R6 HUD's operators each player played): they take turns, a crossfade
+  // every few seconds, in step with the clock (so every copy shows the same one).
+  function cycleBox(layer, value, opts) {
+    const m = /^cycle:(\d+(?:\.\d+)?):(.*)$/.exec(value) || [];
+    const box = el("div", "gfx-media gfx-rot");
+    box._layer = layer;
+    box._opts = opts;
+    box._cycle = { secs: Math.max(1, Number(m[1]) || 5), list: String(m[2] || "").split("|").filter(Boolean) };
+    box._turn = cycleTurn;
+    rotators.add(box);
+    cycleTurn(box, true);
+    return box;
+  }
+  function cycleTurn(box, first) {
+    const c = box._cycle, n = c.list.length;
+    const i = n ? Math.floor(Date.now() / (c.secs * 1000)) % n : -1;
+    if (box._key === i) return;
+    box._key = i;
+    const img = el("img", "gfx-rot-img", { objectFit: fitOf(box._layer.fit) });
+    img.draggable = false;
+    if (i >= 0) img.src = url(encodeURI(c.list[i]));
+    const old = [...box.querySelectorAll(".gfx-rot-img")];
+    box.appendChild(img);
+    if (first || box._opts.still || !old.length) { old.forEach(o => o.remove()); return; }
+    for (const o of old) o.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, easing: "ease", fill: "forwards" })
+      .finished.then(() => o.remove(), () => o.remove());
+    img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, easing: "ease", fill: "backwards" });
+  }
+  function tickRotators() { for (const b of rotators) { if (!b.isConnected && b._seen) rotators.delete(b); else { if (b.isConnected) b._seen = true; (b._turn || turn)(b); } } }
   setInterval(tickRotators, 100);
 
   // --- building graphics -----------------------------------------------------------
@@ -314,6 +343,7 @@
     }
     if (accent && accentPic(layer, value)) { const img = accentImage(layer, value, accent); if (img) return img; }
     if (t === "image" && value === "{{Sponsors}}") return sponsorBox(layer, opts);
+    if (t === "image" && value.startsWith("cycle:")) return cycleBox(layer, value, opts);
     if (t === "image" && value.startsWith("{{Sponsors all}}")) return sponsorStrip(layer, value.split("|").slice(1));
     if (t === "video" && layer.tint) return tintedVideo(layer, value, opts);
     if (t === "bracket") return bracketBox(layer);
@@ -1256,6 +1286,7 @@
           continue;
         }
         if (v.startsWith("{{Sponsors")) continue;
+        if (v.startsWith("cycle:")) { v.replace(/^cycle:[\d.]+:/, "").split("|").forEach(add); continue; }
         if (layer.tint && v && !/\{\{/.test(v) && hexRgb(GFX.resolve(layer.tint))) tintSrc(v, GFX.resolve(layer.tint));
         if (GFX.accent() && accentPic(layer, v)) { const a = accentSrc(v, GFX.accent()); if (typeof a === "string") want.add(a); }
         add(v);

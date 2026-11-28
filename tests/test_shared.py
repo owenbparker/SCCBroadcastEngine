@@ -5,7 +5,7 @@ import os
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-HUDS = ["codhud", "lolhud", "owhud", "rlhud", "smashhud", "valhud"]
+HUDS = ["codhud", "lolhud", "owhud", "r6hud", "rlhud", "smashhud", "valhud"]
 
 
 class SharedCodeTests(unittest.TestCase):

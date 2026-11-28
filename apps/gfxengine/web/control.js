@@ -563,7 +563,7 @@ $("#update-back").addEventListener("click", e => {
   // The CEN Desk Front TV board: its two teams and its game, Global's unless
   // one from the Teams tab (or another game) is picked here.
   const DESK_GAMES = [["valorant", "VALORANT"], ["lol", "League of Legends"], ["cod", "Call of Duty"], ["rl", "Rocket League"],
-    ["overwatch", "Overwatch"], ["smash", "Super Smash Bros. Ultimate"]];
+    ["overwatch", "Overwatch"], ["smash", "Super Smash Bros. Ultimate"], ["r6", "Rainbow Six Siege"]];
   function deskField(s) {
     const set = change => api("/api/global", { global: { desk: change } });
     const team = side => h("label", { class: "swatch" }, side === "left" ? "Team Left" : "Team Right",

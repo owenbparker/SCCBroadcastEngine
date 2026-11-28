@@ -9,11 +9,12 @@ kind is text / number / image / color / toggle (1 when on); guide: asked in the
 setup guide after a design is imported.
 
 The field names are the HUDs' own (lolhud/state.py, valhud/game.py, and the
-_engine_snapshot of codhud, rlhud, smashhud and owhud): keep them in step.
+_engine_snapshot of codhud, rlhud, smashhud, owhud and r6hud): keep them in step.
 """
 
 SOURCES = {"lol": "League HUD", "valorant": "VALORANT HUD", "cod": "CoD HUD", "rl": "Rocket League HUD",
-           "smash": "Smash HUD", "overwatch": "Overwatch HUD"}
+           "smash": "Smash HUD", "overwatch": "Overwatch HUD",
+           "r6": "R6 HUD"}
 SIDES = (("left", "Left", "left team's"), ("right", "Right", "right team's"))
 
 
@@ -199,7 +200,30 @@ def _overwatch():
     return groups
 
 
-GAMES = {"lol": _lol, "valorant": _valorant, "cod": _cod, "rl": _rl, "smash": _smash, "overwatch": _overwatch}
+def _r6():
+    match = [_f("left_rounds", "left team's rounds won (this map)", "number", 4, True),
+             _f("right_rounds", "right team's rounds won (this map)", "number", 3, True),
+             _f("round", "round number", "number", 8, True), _f("timer", "round timer (when it's read)", sample="1:19"),
+             _f("left_side", "left team's side (attack / defence)", sample="attack", guide=True),
+             _f("right_side", "right team's side (attack / defence)", sample="defence", guide=True),
+             _f("overtime", "overtime (1 in overtime)", "toggle"),
+             _f("map", "map being played", sample="Clubhouse", guide=True), _f("map_number", "map number", "number", 2),
+             _f("spectated_name", "spectated player's name", sample="Player1", guide=True),
+             _f("event", "event name", sample="SCC Major")]
+    groups = [("Match", match)]
+    for side, S, who in SIDES:
+        for n in range(1, 6):
+            k, w = f"{side}_p{n}", f"{side} player {n}'s"
+            groups.append((f"{S} player {n}", [
+                _f(f"{k}_ign", f"{w} name (after the map)", sample=f"Player{n}", guide=True),
+                _f(f"{k}_kills", f"{w} kills", "number", 9), _f(f"{k}_deaths", f"{w} deaths", "number", 6),
+                _f(f"{k}_kd", f"{w} K/D", sample="1.50"), _f(f"{k}_entry", f"{w} entry (opening kills - deaths)", sample="+2"),
+                _f(f"{k}_kost", f"{w} KOST", sample="73%"), _f(f"{k}_score", f"{w} in-game score", "number", 3120)]))
+    groups.append(("After the map", [_f("postgame", "post-game stats are in (1)", "toggle")]))
+    return groups
+
+
+GAMES = {"lol": _lol, "valorant": _valorant, "cod": _cod, "rl": _rl, "smash": _smash, "overwatch": _overwatch, "r6": _r6}
 
 
 def token(table, field):

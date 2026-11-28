@@ -4,6 +4,9 @@ __pycache__/
 /dist/
 /data/
 /apps/multistream/bin/
+/apps/r6hud/bin/
+/apps/r6hud/stats.json
+/apps/r6hud/maps/
 smoke-test.txt
 # Files the parts write next to themselves when run from source or tested
 /apps/*/certs/

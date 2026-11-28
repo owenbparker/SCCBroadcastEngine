@@ -45,7 +45,7 @@ DEFAULTS = {
     "role": "control",
     # Which parts run on this PC. Games start off: switch on the ones you use.
     "parts": {"engine": True, "builder": True, "stream": False,
-              "lol": False, "val": False, "cod": False, "rl": False, "smash": False, "ow": False},
+              "lol": False, "val": False, "cod": False, "rl": False, "smash": False, "ow": False, "r6": False},
     # A HUD PC's Control PC (its GFX Engine), e.g. "192.168.2.40" or
     # "http://192.168.2.40:8782". Control, Composer and Event open from it.
     "control_pc": "",

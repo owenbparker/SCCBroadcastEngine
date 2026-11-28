@@ -23,7 +23,7 @@ import threading
 
 from .log import log
 
-PORTS = {"lol": 8810, "valorant": 8811, "cod": 8812, "rl": 8813, "smash": 8814, "overwatch": 8815}
+PORTS = {"lol": 8810, "valorant": 8811, "cod": 8812, "rl": 8813, "smash": 8814, "overwatch": 8815, "r6": 8817}
 
 
 def _pic(value, base):

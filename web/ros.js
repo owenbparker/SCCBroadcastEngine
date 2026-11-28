@@ -138,7 +138,7 @@ const Ros = (() => {
     html += `<button class="newtpl" data-new="any">${icon("plus")}New template</button>`;
     list.innerHTML = html;
   }
-  const gameIcon = g => ({ lol: "lol.svg", val: "valorant.svg", cod: "cod.png", rl: "rocketleague.png", smash: "smash.png", ow: "overwatch.png" }[g] || "gfx.png");
+  const gameIcon = g => ({ lol: "lol.svg", val: "valorant.svg", cod: "cod.png", rl: "rocketleague.png", smash: "smash.png", ow: "overwatch.png", r6: "r6.png" }[g] || "gfx.png");
 
   function colourDot(colour, path) {
     return `<button class="cdot" style="background:${colour}" data-colour="${path}" title="Text colour in the run of show"></button>`;

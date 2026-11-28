@@ -134,7 +134,7 @@ class EverythingTogetherTests(unittest.TestCase):
     def test_every_part_serves_its_pages(self):
         pages = {"engine": ["/control", "/output"], "lol": ["/start", "/overlay"], "val": ["/start", "/overlay"],
                  "cod": ["/control", "/overlay"], "rl": ["/start", "/overlay"], "smash": ["/control"],
-                 "ow": ["/control"], "builder": ["/"], "stream": ["/"]}
+                 "ow": ["/control"], "r6": ["/control", "/overlay", "/series-summary"], "builder": ["/"], "stream": ["/"]}
         for part in self.shell.parts:
             for path in pages[part.key]:
                 status, body = get(f"http://127.0.0.1:{part.port}{path}")
@@ -144,7 +144,7 @@ class EverythingTogetherTests(unittest.TestCase):
     def test_usual_ports(self):
         ports = {p.key: p.port for p in self.shell.parts}
         self.assertEqual(ports, {"engine": 8782, "lol": 8777, "val": 8778, "cod": 8780, "rl": 8781,
-                                 "smash": 8784, "ow": 8785, "builder": 8800, "stream": 8775})
+                                 "smash": 8784, "ow": 8785, "r6": 8786, "builder": 8800, "stream": 8775})
 
     def test_each_part_keeps_its_data_in_its_folder(self):
         for part in self.shell.parts:
