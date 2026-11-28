@@ -10,6 +10,10 @@ the scoreboard, or the player that name is linked to in the GFX Engine's
 team rosters ("Save IGN to player"), or a cam picked by hand. The overlay
 shows the cam of the player being spectated.
 
+A player's cam can also be a link (a VDO.Ninja view link, say) typed on the
+Webcams page beside their in-game name, as in the VALORANT HUD; a link
+takes over from their Player Cam.
+
 (The name travels as "riot_id", the field Player Cam's VALORANT mode uses.)
 """
 
@@ -17,6 +21,7 @@ import json
 import re
 import threading
 import time
+from urllib.parse import urlparse
 
 from .log import log
 from .names import same_player
@@ -32,6 +37,43 @@ def clean_cam_name(text):
     if not name or len(name) > 32:
         raise ValueError("Enter your in-game name")
     return name
+
+
+def clean_link(text):
+    """A cam link as typed ("vdo.ninja/?view=abc" or a full address) ->
+    "https://vdo.ninja/?view=abc"; "" when it isn't a web address."""
+    text = str(text or "").strip()
+    if not text:
+        return ""
+    if "://" not in text:
+        text = "https://" + text
+    try:
+        u = urlparse(text)
+    except ValueError:
+        return ""
+    return text if u.scheme in ("http", "https") and u.hostname and "." in u.hostname else ""
+
+
+def cam_links(entries, players=(), assign=None, hidden=()):
+    """The cam links typed on the Webcams page, each beside a player's in-game
+    name (config cams.links): [{"riot_id" (the name), "link", "player",
+    "hidden"}] for the rows with a name, "player" being who that is on the
+    scoreboards (or None) and "link" "" when it's missing or isn't a web address."""
+    rows = []
+    for e in entries or ():
+        if not isinstance(e, dict):
+            continue
+        try:
+            name = clean_cam_name(e.get("name") or e.get("riot_id"))
+        except ValueError:
+            continue
+        rows.append({"riot_id": name, "link": clean_link(e.get("link"))})
+    matched = match_players([r["riot_id"] for r in rows], players, assign)
+    hidden = {str(h).lower() for h in hidden or ()}
+    for r in rows:
+        r["player"] = matched.get(r["riot_id"])
+        r["hidden"] = r["riot_id"].lower() in hidden
+    return rows
 
 
 def match_players(cam_names, players, assign=None):

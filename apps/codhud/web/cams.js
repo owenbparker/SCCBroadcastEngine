@@ -8,6 +8,14 @@
 // peer to peer); the app only passes the connection messages along (see
 // codhud/cams.py). Every connected cam is kept open, so switching players
 // is instant.
+//
+// A player's cam can instead be a link (a VDO.Ninja view link, say), typed
+// on the Webcams page beside their in-game name, as in the VALORANT HUD:
+// shown in a frame in place of their Player Cam. Every link is kept loaded
+// too, and a cam (link or Player Cam) only goes on air once its picture is
+// playing (camlinks.js), so there's never an empty or grey box. A cam can
+// be hidden on the Webcams page (when it isn't working): the player then
+// shows as having no cam.
 (function () {
   var ME = Math.random().toString(16).slice(2, 18);
   var box = document.getElementById("cam"), videos = box.querySelector(".videos"), dummy = box.querySelector(".dummy");
@@ -92,12 +100,15 @@
   var lastKey = "";
   // Called by the overlay every frame; show: the CoD caster HUD is up and cams are on.
   window.renderCam = function (s, look, show) {
-    var pubs = s.cams || [], key = pubs.map(function (p) { return p.id; }).join(",") + "|" + (look.cams !== false) + "|" + registered;
+    var on = look.cams !== false;
+    // (a cam hidden on the Webcams page isn't shown, or kept open)
+    var pubs = (s.cams || []).filter(function (p) { return !p.hidden; });
+    var key = pubs.map(function (p) { return p.id; }).join(",") + "|" + on + "|" + registered;
     if (key !== lastKey) {
       lastKey = key;
       var wanted = {};
       pubs.forEach(function (p) {
-        if (look.cams === false) return;
+        if (!on) return;
         wanted[p.id] = true;
         if (registered && !peers[p.id]) connect(p.id);
       });
@@ -107,15 +118,30 @@
       var peer = peers[p.id];
       if (peer && peer.pc.connectionState !== "connected" && Date.now() - peer.started > 10000) { drop(p.id); lastKey = ""; }
     });
-    // The spectated player, and their cam if they have one.
+    // Cam links, by seat ("left2"): each kept loaded (and playing, unseen) all the time.
+    var links = {};
+    if (on) (s.links || []).forEach(function (l) {
+      var seat = l.player && !l.hidden && l.link ? l.player.team + l.player.slot : "";
+      if (seat && !links[seat]) links[seat] = window.SccCamLinks.frame("cam", videos, l.link);
+    });
+    window.SccCamLinks.sweep();
+    // The spectated player, and their cam if they have one (a link first).
     var row = typeof s.spec === "number" ? s.spec : -1, team = row < 0 ? "" : row < 4 ? "left" : "right", slot = row % 4 + 1;
-    var cam = row < 0 ? null : pubs.filter(function (p) { return p.player && p.player.team === team && p.player.slot === slot; })[0] || null;
-    var peer = cam && peers[cam.id], ready = !!(peer && peer.video.readyState >= 2);
-    Object.keys(peers).forEach(function (id) { peers[id].video.classList.toggle("on", !!cam && id === cam.id); });
+    var link = row < 0 ? null : links[team + slot] || null;
+    var cam = row < 0 || link ? null : pubs.filter(function (p) { return p.player && p.player.team === team && p.player.slot === slot; })[0] || null;
+    var peer = cam && peers[cam.id];
+    var ready = link ? window.SccCamLinks.ready(link) : !!(peer && peer.video.readyState >= 2);
     // The demo: everyone has a stand-in cam (so its place can be seen without real ones).
     var fake = !!s.demo && row >= 0 && !ready;
-    dummy.classList.toggle("on", fake);
-    if (fake) dummy.querySelector("b").textContent = (s.names || [])[row] || "";
-    box.classList.toggle("on", show && (ready || fake));
+    var up = show && (ready || fake);
+    // Only switched while showing: going off, the box fades out with the last
+    // cam still in it (a straight cut from one ready cam to another).
+    if (up) {
+      Object.keys(peers).forEach(function (id) { peers[id].video.classList.toggle("on", !link && !!cam && id === cam.id && ready); });
+      Array.prototype.forEach.call(videos.querySelectorAll("iframe"), function (f) { f.classList.toggle("on", f === link && ready); });
+      dummy.classList.toggle("on", fake);
+      if (fake) dummy.querySelector("b").textContent = (s.names || [])[row] || "";
+    }
+    box.classList.toggle("on", up);
   };
 })();
