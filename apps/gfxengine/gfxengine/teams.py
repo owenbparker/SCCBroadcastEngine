@@ -92,7 +92,8 @@ def game_name(g):
     return {"league": GAMES["lol"], "cod": GAMES["cod"], "callofduty": GAMES["cod"], "rocketleague": GAMES["rl"],
             "ssbu": GAMES["smash"], "smash": GAMES["smash"], "smashultimate": GAMES["smash"], "smashbros": GAMES["smash"],
             "val": GAMES["valorant"], "ow": GAMES["overwatch"], "ow2": GAMES["overwatch"],
-            "overwatch2": GAMES["overwatch"]}.get(low.replace(" ", ""), g)
+            "overwatch2": GAMES["overwatch"], "rainbowsix": GAMES["r6"], "siege": GAMES["r6"],
+            "rainbowsixsiege": GAMES["r6"], "r6siege": GAMES["r6"], "rainbow6": GAMES["r6"]}.get(low.replace(" ", ""), g)
 
 
 def _clean(t):

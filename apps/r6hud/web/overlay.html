@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>R6 HUD overlay</title>
+<!--
+  The overlay: a 1920x1080 browser source for vMix / OBS, laid over the
+  game, in the style of a BLAST R6 broadcast:
+    - the top strip: the tournament logo and event name (left), the teams'
+      logos round the series score (middle), and the maps: each one played
+      with its score, the one being played LIVE with its picture, the ones
+      to come (right);
+    - the score bar: each team's name in its colour, its side (attack or
+      defence) and its rounds won on this map, the timer in the middle (or a
+      see-through gap, so Siege's own timer shows), ROUND n under it;
+    - the spectated player's webcam (a cam link), bottom middle.
+  Teams, logos, colours, the event and the series follow the GFX Engine's
+  Global information; the maps follow the Map Bans page; the round score is
+  read off Siege's spectator HUD (or typed in).
+-->
+<style>
+  @font-face { font-family: "SCC condensed"; src: url("fonts/BebasNeue.ttf") format("truetype"); }
+  @font-face { font-family: "SCC fallback"; src: url("fonts/Inter.ttf") format("truetype"); font-weight: 100 900; }
+  :root { --primary: #E4002B; --secondary: #120C0F; --left: #2C8DC4; --right: #E8702A; --f-name: "SCC condensed", "SCC fallback", sans-serif; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+  body { font-family: "SCC fallback", sans-serif; color: #fff; }
+  .part { position: absolute; opacity: 0; transition: opacity .3s ease, transform .45s cubic-bezier(.2, .8, .2, 1); pointer-events: none; }
+  .part.on, #topbar.on, #scorebar.on, #cam.on { opacity: 1; transform: none; }
+  img.logo { object-fit: contain; display: block; }
+  img.logo:not([src]), img.logo[src=""] { visibility: hidden; }
+
+  /* --- the top strip ------------------------------------------------------ */
+  #topbar { left: 0; top: 0; width: 1920px; height: 54px; background: var(--secondary); transform: translateY(-54px);
+            box-shadow: 0 1px 0 rgba(255, 255, 255, .06); }
+  #topbar .event { position: absolute; left: 36px; top: 0; height: 54px; display: flex; align-items: center; gap: 18px; }
+  #topbar .event img { height: 30px; max-width: 150px; }
+  #topbar .event .bar { width: 3px; height: 30px; background: var(--primary); }
+  #topbar .event span { font: 700 17px "SCC fallback", sans-serif; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; }
+  #topbar .series { position: absolute; left: 960px; top: 0; height: 54px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; }
+  #topbar .series img { width: 40px; height: 40px; }
+  #topbar .pips { display: flex; align-items: center; gap: 10px; }
+  #topbar .pip { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 2.5px var(--primary); }
+  #topbar .pip.won { background: var(--primary); }
+  #topbar .mapno { width: 36px; height: 36px; border-radius: 50%; background: var(--primary); display: grid; place-items: center;
+                   font: 400 25px "SCC condensed", sans-serif; box-shadow: 0 0 0 3px rgba(0, 0, 0, .35), 0 0 0 5px var(--primary); margin: 0 4px; }
+  #topbar .mapno span { transform: translateY(.06em); }
+  #topbar .maps { position: absolute; right: 14px; top: 4px; height: 46px; display: flex; gap: 8px; }
+  .mtile { position: relative; height: 46px; width: 92px; border-radius: 6px; overflow: hidden; background: #26201f center / cover no-repeat;
+           box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .25); }
+  .mtile.next { filter: grayscale(.85) brightness(.55); }
+  .mtile.done { width: 92px; background: #221c1d; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .mtile.done img { width: 30px; height: 30px; }
+  .mtile.done b { font: 400 25px "SCC condensed", sans-serif; letter-spacing: .02em; transform: translateY(.06em); }
+  .mtile.done b i { font-style: normal; color: var(--primary); }
+  .mtile.live { width: 300px; box-shadow: inset 0 0 0 2px var(--primary); }
+  .mtile.live::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0, 0, 0, .1), rgba(0, 0, 0, .75)); }
+  .mtile .tag { position: absolute; left: 10px; top: 11px; padding: 2px 8px; border-radius: 4px; background: var(--primary);
+                font: 800 14px "SCC fallback", sans-serif; letter-spacing: .08em; }
+  .mtile .name { position: absolute; right: 12px; top: 0; height: 46px; display: flex; align-items: center;
+                 font: 700 17px "SCC fallback", sans-serif; letter-spacing: .08em; text-transform: uppercase; text-shadow: 0 1px 3px #000; }
+  .mtile.next .name { left: 0; right: 0; justify-content: center; font-size: 12px; }
+  #sponsor { position: absolute; left: 600px; top: 7px; width: 150px; height: 40px; }
+  #sponsor img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .4s ease; }
+  #sponsor img.on { opacity: 1; }
+
+  /* --- the score bar ------------------------------------------------------- */
+  #scorebar { left: 960px; top: 58px; height: 68px; margin-left: -470px; width: 940px; transform: translateY(-20px); }
+  .side { position: absolute; top: 0; height: 68px; display: flex; align-items: stretch; }
+  .side.left { right: 540px; flex-direction: row; }
+  .side.right { left: 540px; flex-direction: row-reverse; }
+  .tname { width: 290px; display: flex; align-items: center; background: var(--tc); padding: 0 18px; box-sizing: border-box; overflow: hidden; }
+  .side.left .tname { justify-content: flex-end; clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%); }
+  .side.right .tname { clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
+  .tname span { font: 400 46px var(--f-name); text-transform: uppercase; white-space: nowrap; line-height: 1; transform: translateY(.04em); }
+  .tname.font span { font-family: var(--f-name); }
+  .tscore { width: 120px; display: flex; align-items: center; justify-content: center; gap: 10px; background: var(--tc2); }
+  .side.right .tscore { flex-direction: row-reverse; }
+  .tscore svg { width: 30px; height: 30px; }
+  .tscore b { font: 400 60px "SCC condensed", sans-serif; transform: translateY(.06em); min-width: 34px; text-align: center; }
+  .tlogo { width: 0; }
+  #timer { position: absolute; left: 400px; top: 0; width: 140px; height: 68px; background: var(--secondary); display: grid; place-items: center; }
+  #timer.gap { background: transparent; }
+  #timer b { font: 400 54px "SCC condensed", sans-serif; letter-spacing: .02em; transform: translateY(.06em); }
+  #timer svg { width: 40px; height: 40px; display: none; }
+  #timer.planted b { display: none; }
+  #timer.planted svg { display: block; }
+  #round { position: absolute; left: 400px; top: 70px; width: 140px; text-align: center; font: 600 16px "SCC fallback", sans-serif;
+           letter-spacing: .08em; text-transform: uppercase; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
+  #round.ot { color: var(--primary); }
+
+  /* --- the webcam: bottom middle, the player's name under it ---------------- */
+  #cam { left: 812px; top: 856px; width: 296px; height: 166px; transform: translateY(14px); }
+  #cam .videos, #cam .dummy { position: absolute; inset: 0; overflow: hidden; }
+  /* (no backing colour: it only shows once a cam's picture is playing, and fades out with it) */
+  #cam iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; background: transparent; }
+  #cam iframe.on { opacity: 1; }
+  #cam .dummy { display: none; background: radial-gradient(circle at 50% 38%, #4a4c58, #1b1c22 72%); }
+  #cam .dummy.on { display: block; }
+  #cam .dummy i { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font: 600 11px "SCC fallback", sans-serif;
+                  letter-spacing: .12em; color: #fff9; font-style: normal; }
+  #cam .dummy b { position: absolute; left: 0; right: 0; top: calc(50% - 16px); text-align: center; font: 800 20px "SCC fallback", sans-serif; }
+  #cam .cam-name { position: absolute; left: 0; right: 0; top: 100%; height: 30px; background: var(--secondary); display: flex;
+                   align-items: center; justify-content: center; box-shadow: inset 0 3px 0 var(--primary); }
+  #cam .cam-name span { font: 700 16px "SCC fallback", sans-serif; letter-spacing: .1em; text-transform: uppercase; transform: translateY(1px); }
+  #cam.noname .cam-name { display: none; }
+</style>
+<style id="fonts"></style>
+<!-- HUD Builder > Game HUDs: the changes saved for this design, applied over the page -->
+<script src="/hudedit.js" data-design="r6-topbar"></script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <!-- (drawn for this HUD: attack = two crossed blades, defence = a shield) -->
+  <symbol id="i-attack" viewBox="0 0 32 32"><path fill="#fff" d="M5 3l12.5 12.5-2.2 2.2L3 5.4V3zm22 0h2v2.4L16.7 17.7l-2.2-2.2zM8.2 20.6l3.2 3.2-3.1 3.1 1.4 1.4-1.6 1.6-2.4-2.4-2.3 2.3-1.3-1.3 2.3-2.3-2.4-2.4 1.6-1.6 1.4 1.4zm15.6 0l3.1 3.1 1.4-1.4 1.6 1.6-2.4 2.4 2.3 2.3-1.3 1.3-2.3-2.3-2.4 2.4-1.6-1.6 1.4-1.4-3.1-3.1zM11 19.4l1.6-1.6 1.6 1.6-1.6 1.6zm9.8-1.6l1.6 1.6-1.6 1.6-1.6-1.6z"/></symbol>
+  <symbol id="i-defence" viewBox="0 0 32 32"><path fill="#fff" d="M16 2l11 4v8.5c0 7-4.7 12.6-11 15.5C9.7 27.1 5 21.5 5 14.5V6zm0 3.2L8 8.1v6.4c0 5.3 3.3 9.8 8 12.2z"/></symbol>
+  <symbol id="i-bomb" viewBox="0 0 32 32"><path fill="#fff" d="M13 6h6v3h-6zm-4 5h14l2 3v12l-2 2H9l-2-2V14zm4 5v7h2v-7zm4 0v7h2v-7z"/></symbol>
+</svg>
+<div class="part" id="topbar">
+  <div class="event"><img class="logo" id="t-logo" alt=""><div class="bar"></div><span id="event"></span></div>
+  <div id="sponsor"></div>
+  <div class="series"><img class="logo" id="s-left" alt=""><div class="pips" id="pips-left"></div><div class="mapno"><span id="mapno">1</span></div><div class="pips" id="pips-right"></div><img class="logo" id="s-right" alt=""></div>
+  <div class="maps" id="maps"></div>
+</div>
+<div class="part" id="scorebar">
+  <div class="side left"><div class="tname" id="name-left"><span></span></div><div class="tscore"><svg><use href="#i-attack"/></svg><b id="score-left">0</b></div></div>
+  <div id="timer" class="gap"><b></b><svg><use href="#i-bomb"/></svg></div>
+  <div class="side right"><div class="tname" id="name-right"><span></span></div><div class="tscore"><svg><use href="#i-defence"/></svg><b id="score-right">0</b></div></div>
+  <div id="round"></div>
+</div>
+<div class="part" id="cam"><div class="videos"></div><div class="dummy"><b></b><i>DEMO CAM</i></div><div class="cam-name"><span></span></div></div>
+<script src="camlinks.js"></script>
+<script src="cams.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var state = {}, look = null, builtKey = null;
+
+  function esc(text) {
+    return String(text == null ? "" : text).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; });
+  }
+  function src(path) { return /^(https?:|data:)/.test(path || "") ? path : path ? "/" + String(path).split("/").map(encodeURIComponent).join("/") : ""; }
+  function setImg(el, path) { var s = src(path); if (el.getAttribute("src") !== s) { if (s) el.setAttribute("src", s); else el.removeAttribute("src"); } }
+  function hex(c, fallback) { return /^#[0-9a-f]{6}$/i.test(c || "") ? c : fallback; }
+  // A shade of a colour (k < 1 darker), for the score boxes beside the names.
+  function shade(c, k) {
+    var n = parseInt(c.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
+    var f = function (v) { return Math.max(0, Math.min(255, Math.round(k < 1 ? v * k : v + (255 - v) * (k - 1)))); };
+    return "#" + [f(r), f(g), f(b)].map(function (v) { return ("0" + v.toString(16)).slice(-2); }).join("");
+  }
+  // A long team name shrinks to fit its box (again every half second: its font can load later).
+  function fit() {
+    Array.prototype.forEach.call(document.querySelectorAll(".tname, #event"), function (el) {
+      var span = el.tagName === "SPAN" ? el : el.firstChild, box = el.tagName === "SPAN" ? null : el;
+      if (!span || !box) return;
+      span.style.fontSize = "";
+      var max = parseFloat(getComputedStyle(span).fontSize), lo = 14, hi = max, room = box.clientWidth - 36;
+      if (span.scrollWidth <= room) return;
+      while (hi - lo > 0.5) { var mid = (lo + hi) / 2; span.style.fontSize = mid + "px"; if (span.scrollWidth <= room) lo = mid; else hi = mid; }
+      span.style.fontSize = lo + "px";
+    });
+  }
+  if (document.fonts) document.fonts.addEventListener("loadingdone", fit);
+
+  function build() {
+    var m = look.match, g = look.game || {}, root = document.documentElement.style;
+    root.setProperty("--primary", hex(look.primary, "#E4002B"));
+    root.setProperty("--secondary", hex(look.secondary, "#120C0F"));
+    var key = JSON.stringify([m, look.fonts, look.event, look.tournament_logo, look.maps, look.art, (look.overlay || {}).layout]);
+    if (key !== builtKey) {
+      builtKey = key;
+      var fam = String((look.fonts || {}).name || "").replace(/["\\]/g, "");
+      $("fonts").textContent = (fam ? '@font-face { font-family: "SCC name"; src: local("' + fam + '"), url("/fonts/local/' + encodeURIComponent(fam) + '"); font-weight: 100 900; }' : "") +
+        (fam ? ':root { --f-name: "' + fam + '", "SCC name", "SCC condensed", sans-serif; }' : "");
+      ["left", "right"].forEach(function (side) {
+        var t = m[side] || {}, c = hex(t.color, side === "left" ? "#2C8DC4" : "#E8702A"), el = $("name-" + side);
+        el.parentNode.style.setProperty("--tc", c);
+        el.parentNode.style.setProperty("--tc2", shade(c, .72));
+        el.firstChild.textContent = t.name || "";
+        setImg($("s-" + side), t.logo);
+        // The series: a pip per map needed to win, lit once won (inner ones first).
+        var need = Math.max(1, Math.ceil((Number(m.best_of) || 1) / 2)), html = "";
+        for (var k = 0; k < need; k++) html += '<div class="pip' + ((t.wins || 0) > k ? " won" : "") + '"></div>';
+        $("pips-" + side).innerHTML = html;
+        $("pips-" + side).style.flexDirection = side === "left" ? "row-reverse" : "row";
+      });
+      setImg($("t-logo"), look.tournament_logo);
+      $("event").textContent = look.event || "";
+      // The maps: played (score, winner's logo), LIVE (the one being played), to come.
+      var cur = (look.maps || []).filter(function (x) { return !x.done; })[0];
+      $("maps").innerHTML = (look.maps || []).map(function (x) {
+        var art = (look.art || {})[x.map] || "";
+        if (x.done) {
+          var w = m[x.winner] || {}, s = x.score || {}, hi = Math.max(s.left || 0, s.right || 0), lo = Math.min(s.left || 0, s.right || 0);
+          return '<div class="mtile done">' + (w.logo ? '<img class="logo" src="' + esc(src(w.logo)) + '" alt="">' : "") + "<b><i>" + hi + "</i>-" + lo + "</b></div>";
+        }
+        var live = cur && x.n === cur.n;
+        if (!x.map && !live) return "";
+        return '<div class="mtile ' + (live ? "live" : "next") + '" style="background-image:' + (art ? 'url(&quot;' + esc(art) + '&quot;)' : "none") + '">' +
+          (live ? '<span class="tag">LIVE</span>' : "") + '<span class="name">' + esc(live ? x.map || "MAP " + x.n : x.short || x.map) + "</span></div>";
+      }).join("");
+      var lay = Object.assign({ cam_x: 812, cam_y: 856, cam_w: 296, cam_h: 166, cam_name: true }, (look.overlay || {}).layout), cs = $("cam").style;
+      cs.left = lay.cam_x + "px"; cs.top = lay.cam_y + "px"; cs.width = lay.cam_w + "px"; cs.height = lay.cam_h + "px";
+      $("scorebar").style.top = (Number(lay.bar_y) >= 0 && lay.bar_y !== "" && lay.bar_y != null ? Number(lay.bar_y) : 58) + "px";
+      $("topbar").querySelector(".event .bar").style.display = look.event || look.tournament_logo ? "" : "none";
+      $("cam").classList.toggle("noname", lay.cam_name === false);
+      fit();
+      if (document.fonts) document.fonts.ready.then(fit);
+    }
+    // The map being played: rounds, sides, the round number, the timer.
+    $("mapno").textContent = g.map_n || "";
+    ["left", "right"].forEach(function (side) {
+      var b = $("score-" + side), v = String(g[side] == null ? 0 : g[side]);
+      if (b.textContent !== v) b.textContent = v;
+      var use = b.previousElementSibling.firstElementChild, want = "#i-" + (g[side + "_side"] === "defence" ? "defence" : "attack");
+      if (use.getAttribute("href") !== want) use.setAttribute("href", want);
+    });
+    var r = $("round"), rt = g.overtime ? "OVERTIME · ROUND " + g.round : "ROUND " + (g.round || 1);
+    if (r.textContent !== rt) r.textContent = rt;
+    r.classList.toggle("ot", !!g.overtime);
+    r.style.display = (look.overlay || {}).round === false ? "none" : "";
+    var t = $("timer"), showTimer = !!look.timer_on && (look.overlay || {}).timer !== false;
+    t.classList.toggle("gap", !showTimer);
+    t.classList.toggle("planted", showTimer && !!g.planted);
+    var tt = showTimer ? state.timer || "" : "";
+    if (t.firstChild.textContent !== tt) t.firstChild.textContent = tt;
+  }
+
+  // The sponsors: one after another, each for its seconds.
+  var sponsorKey = null, sponsorAt = 0, sponsorIndex = 0;
+  function sponsors(now) {
+    var list = look.sponsors || [], key = JSON.stringify(list), el = $("sponsor");
+    if (key !== sponsorKey) {
+      sponsorKey = key;
+      el.innerHTML = list.map(function (s) { return '<img src="' + esc(src(s.src)) + '" alt="">'; }).join("");
+      sponsorIndex = 0; sponsorAt = now;
+    }
+    if (list.length > 1 && now - sponsorAt >= (Number(list[sponsorIndex].secs) || 10) * 1000) {
+      sponsorIndex = (sponsorIndex + 1) % list.length; sponsorAt = now;
+    }
+    var show = list.length > 0 && (look.overlay || {}).sponsor !== false;
+    Array.prototype.forEach.call(el.children, function (im, i) { im.classList.toggle("on", show && i === sponsorIndex); });
+  }
+
+  var fittedAt = 0;
+  function frame(now) {
+    if (look) {
+      build();
+      sponsors(now);
+      if (now - fittedAt > 500) { fittedAt = now; fit(); }
+      var o = look.overlay || {};
+      $("topbar").classList.toggle("on", o.topbar !== false);
+      $("scorebar").classList.toggle("on", o.scorebar !== false);
+      window.renderCam(state, look, o.cam !== false && look.cams !== false);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function connect() {
+    var es = new EventSource("/api/stream");
+    es.onmessage = function (ev) {
+      var msg = JSON.parse(ev.data);
+      if (msg.look) look = msg.look;
+      state = msg;
+      window.r6Hud = { state: state, look: look };   // (for checking the overlay)
+    };
+    // The app has closed or restarted: the timer and cams stop until it's back.
+    es.onerror = function () { state = {}; };
+  }
+
+  // ?fit=1 (Show HUD on screen): the 1920x1080 overlay scaled to the window, centred.
+  if (new URLSearchParams(location.search).get("fit") === "1") {
+    var fitPage = function () {
+      var k = Math.min(innerHeight / 1080, innerWidth / 1920), root = document.documentElement.style;
+      root.transformOrigin = "0 0";
+      root.transform = "translate(" + (innerWidth - 1920 * k) / 2 + "px," + (innerHeight - 1080 * k) / 2 + "px) scale(" + k + ")";
+    };
+    addEventListener("resize", fitPage);
+    fitPage();
+  }
+
+  connect();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

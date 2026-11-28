@@ -28,17 +28,20 @@ SIDES = ("left", "right")
 # and the Player stats rows ("Row 1"... 4). "kda" is K/D/A (3/1/7), "kd" the
 # kills per death.
 BASE = {"lol": ("kills", "deaths", "assists"), "valorant": ("kills", "deaths", "assists"), "rl": ("goals", "saves", "score"),
-        "overwatch": ("kills", "deaths", "assists"), "cod": ("kills", "deaths", "assists")}
+        "overwatch": ("kills", "deaths", "assists"), "cod": ("kills", "deaths", "assists"), "r6": ("kills", "deaths", "assists")}
 LAYOUT = {"lol": {"cols": ("kda", "cs", "dmg"), "rows": ("kda", "cs", "dmg", "gold")},
           "valorant": {"cols": ("kills", "deaths", "assists"), "rows": ("kills", "deaths", "assists", "fk")},
           "rl": {"cols": ("goals", "saves", "score"), "rows": ("goals", "saves", "assists", "score")},
           "overwatch": {"cols": ("dmg", "kills", "deaths"), "rows": ("dmg", "kills", "deaths", "healing")},
-          "cod": {"cols": ("kda", "dmg", "kd"), "rows": ("kills", "deaths", "assists", "dmg")}}
+          "cod": {"cols": ("kda", "dmg", "kd"), "rows": ("kills", "deaths", "assists", "dmg")},
+          # (BLAST's series summary: EPS, K/D as kills-deaths, Entry as opening kills/deaths, KOST)
+          "r6": {"cols": ("eps", "kdl", "kost"), "rows": ("eps", "kdl", "entry", "kost")}}
 NAMES = {"acs": "ACS", "kda": "K/D/A", "kd": "K/D", "cs": "CS", "vision": "VISION", "gold": "GOLD", "dmg": "DMG", "healing": "HEALING",
-         "ntk": "NON-TRADED KILLS", "streak": "HIGHEST STREAK", "fk": "FIRST KILLS"}
+         "ntk": "NON-TRADED KILLS", "streak": "HIGHEST STREAK", "fk": "FIRST KILLS",
+         "eps": "EPS", "kdl": "K/D", "entry": "ENTRY", "kost": "KOST", "kpr": "KPR", "plants": "PLANT"}
 TITLES = {g: tuple(k.upper() for k in keys) for g, keys in BASE.items()}
 GAMES = {"lol": "League of Legends", "valorant": "VALORANT", "rl": "Rocket League", "cod": "Call of Duty",
-         "smash": "Super Smash Bros. Ultimate", "overwatch": "Overwatch"}
+         "smash": "Super Smash Bros. Ultimate", "overwatch": "Overwatch", "r6": "Rainbow Six Siege"}
 LIVE_FOR = 10   # seconds without news before the stats are FINAL
 
 
@@ -153,7 +156,40 @@ def _cod(f):
     return teams
 
 
-READERS = {"lol": _lol, "valorant": _valorant, "rl": _rl, "overwatch": _overwatch, "cod": _cod}
+OPS_DIR = os.path.join(WEB_DIR, "ops")
+
+
+def _op_icon(name):
+    s = re.sub(r"[^a-z0-9]", "", str(name or "").lower().replace("ä", "a").replace("ã", "a"))
+    return f"ops/{s}.png" if s and os.path.isfile(os.path.join(OPS_DIR, s + ".png")) else ""
+
+
+def _r6(f):
+    # (the series' stats, from the R6 HUD: its match replays or typed in. A
+    # player's picture is the operators they played, taking turns: "cycle:5:...")
+    teams = {}
+    secs = _int(f.get("ops_secs")) or 5
+    for side in SIDES:
+        players = []
+        for n in range(1, 6):
+            k = f"{side}_p{n}"
+            ops = [o.strip() for o in str(f.get(f"{k}_ops") or "").split(",") if o.strip()]
+            icons = [i for i in (_op_icon(o) for o in ops) if i]
+            icon = icons[0] if len(icons) == 1 else f"cycle:{secs}:" + "|".join(icons) if icons else ""
+            kills, deaths = _int(f.get(f"{k}_kills")), _int(f.get(f"{k}_deaths"))
+            players.append({"name": f.get(f"{k}_ign") or "", "character": ", ".join(ops), "icon": icon,
+                            "stats": [kills, deaths, _int(f.get(f"{k}_assists"))], "extra": "",
+                            "values": {"eps": _int(f.get(f"{k}_eps")), "kdl": f"{kills}-{deaths}",
+                                       "entry": f"{_int(f.get(f'{k}_entry_kills'))}/{_int(f.get(f'{k}_entry_deaths'))}",
+                                       "kost": f.get(f"{k}_kost") or "0%", "kpr": f.get(f"{k}_kpr") or "0.00",
+                                       "plants": _int(f.get(f"{k}_plants")),
+                                       "_ek": _int(f.get(f"{k}_entry_kills")), "_ed": _int(f.get(f"{k}_entry_deaths")),
+                                       "_kost": _int(f.get(f"{k}_kost_rounds")), "_rounds": _int(f.get(f"{k}_rounds"))}})
+        teams[side] = {"score": _int(f.get(f"{side}_wins")), "players": players}
+    return teams
+
+
+READERS = {"lol": _lol, "valorant": _valorant, "rl": _rl, "overwatch": _overwatch, "cod": _cod, "r6": _r6}
 
 
 def read(game, fields):
@@ -196,6 +232,18 @@ def _show(key, v):
 
 def _total(key, players, game):
     vals = [_values(game, p) for p in players if p["name"]]
+    if game == "r6" and key in ("eps", "kdl", "entry", "kost", "kpr"):
+        # (the team's: kills-deaths, opening kills/deaths, KOST and EPS over everyone's rounds)
+        rounds = sum(int(x.get("_rounds") or 0) for x in vals)
+        if key == "kdl":
+            return f"{sum(p['stats'][0] for p in players)}-{sum(p['stats'][1] for p in players)}"
+        if key == "entry":
+            return f"{sum(int(x.get('_ek') or 0) for x in vals)}/{sum(int(x.get('_ed') or 0) for x in vals)}"
+        if key == "kost":
+            return f"{round(100 * sum(int(x.get('_kost') or 0) for x in vals) / rounds)}%" if rounds else "0%"
+        if key == "kpr":
+            return f"{sum(p['stats'][0] for p in players) / rounds * len(vals):.2f}" if rounds else "0.00"
+        return str(round(sum(int(x.get("eps") or 0) * int(x.get("_rounds") or 0) for x in vals) / rounds)) if rounds else "0"
     if key == "kda":
         return "/".join(str(sum(p["stats"][i] for p in players)) for i in range(3))
     if key == "kd":

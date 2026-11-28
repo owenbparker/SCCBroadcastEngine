@@ -748,7 +748,8 @@ def handle(req, method, path, data_dir):
 # (part key in SCC Broadcast Engine, game, title, default port)
 GAMES = [("lol", "lol", "League of Legends", 8777), ("val", "valorant", "VALORANT", 8778),
          ("cod", "cod", "Call of Duty", 8780), ("rl", "rl", "Rocket League", 8781),
-         ("smash", "smash", "Smash Ultimate", 8784), ("ow", "overwatch", "Overwatch", 8785)]
+         ("smash", "smash", "Smash Ultimate", 8784), ("ow", "overwatch", "Overwatch", 8785),
+         ("r6", "r6", "Rainbow Six Siege", 8786)]
 
 # (game, design key, name, page to open (on the HUD's port), what it is)
 DESIGNS = [
@@ -767,6 +768,9 @@ DESIGNS = [
     ("smash", "smash-scoreboard", "Crews scoreboard", "/scoreboard", "Overlay"),
     ("overwatch", "ow-overlay", "Overwatch HUD", "/overlay", "In-game HUD (all three styles)"),
     ("overwatch", "ow-mapbans", "Map bans", "/map-bans?bg=0", "Board"),
+    ("r6", "r6-topbar", "BLAST style top bar", "/overlay", "In-game HUD"),
+    ("r6", "r6-mapbans", "Map bans", "/map-bans", "Board"),
+    ("r6", "r6-summary", "Series summary", "/series-summary", "Board"),
     ("lol", "lol-draft-scc27", "Draft SCC 2027 (fearless)", "/draft?layout=scc27", "Champ select"),
     ("lol", "lol-draft-europe", "Draft Europe", "/draft?layout=europe", "Champ select"),
     ("lol", "lol-draft-lec", "Draft LEC", "/draft?layout=lec", "Champ select"),

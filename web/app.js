@@ -42,6 +42,7 @@ const GAME_INFO = {
   rl: { short: "Rocket League", tags: ["Live Game", "Composer HUD"] },
   smash: { short: "Smash", tags: ["Crew Battle", "Stock Reader"] },
   ow: { short: "Overwatch", tags: ["Match", "Map Bans", "Stats"] },
+  r6: { short: "R6 Siege", tags: ["Top Bar", "Map Bans", "Webcams", "Series Stats"] },
 };
 const ROLES = [
   { key: "control", icon: "live", name: "Control PC", text: "Runs the GFX Engine: Control, Composer, Event and the OBS outputs. Add the games it reads." },
@@ -648,7 +649,7 @@ $("#chip-update").addEventListener("click", () => setTimeout(() => go("settings/
 function renderImported() {
   const list = (S.imported && S.imported.folders) || [];
   const names = { gfxengine: "GFX Engine", lolhud: "League HUD", valhud: "VALORANT HUD", codhud: "CoD HUD",
-                  rlhud: "RL HUD", smashhud: "Smash HUD", owhud: "Overwatch HUD", multistream: "Multistream" };
+                  rlhud: "RL HUD", smashhud: "Smash HUD", owhud: "Overwatch HUD", r6hud: "R6 HUD", multistream: "Multistream" };
   const bk = (S.imported && S.imported.backups) || [];
   $("#bk-list").textContent = "";
   for (const name of bk) {

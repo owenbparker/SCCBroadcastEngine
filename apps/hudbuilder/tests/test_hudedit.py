@@ -285,7 +285,7 @@ class Copies(unittest.TestCase):
 class Catalog(unittest.TestCase):
     def test_every_game_and_design(self):
         games = {g["game"]: g for g in hudedit.catalog()}
-        self.assertEqual(set(games), {"lol", "valorant", "cod", "rl", "smash", "overwatch"})
+        self.assertEqual(set(games), {"lol", "valorant", "cod", "rl", "smash", "overwatch", "r6"})
         keys = {d["key"] for g in games.values() for d in g["designs"]}
         for k in ("lol-overlay:scc-2026", "val-scc2027", "val-default2026-hud", "cod-overlay", "rl-newgerrit",
                   "rl-gerrit2026", "smash-scoreboard", "ow-overlay"):

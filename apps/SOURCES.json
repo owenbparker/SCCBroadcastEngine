@@ -35,6 +35,12 @@
     "commit": "99118d9741f9480463a88f2ba96482299ec74677",
     "note": "last copy from the old repository; apps/ is the code since 2026-11-15"
   },
+  "r6hud": {
+    "repo": "owenbparker/SCCBroadcastEngine",
+    "branch": "main",
+    "commit": "",
+    "note": "made in SCC Broadcast Engine (2026-11-28), from the CoD HUD; no repository of its own"
+  },
   "rlhud": {
     "repo": "owenbparker/RLHUD_SCC",
     "branch": "claude/project-thread-kdm2u4",

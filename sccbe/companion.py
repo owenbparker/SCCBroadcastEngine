@@ -173,6 +173,28 @@ GAMES = {
         Ctl("logos", "Overlay: logos", **_cfg("overlay.logos")),
         Ctl("records", "Overlay: records", **_cfg("overlay.records")),
     ],
+    "r6": [
+        _hud_window(),
+        Ctl("demo", "Demo match", read=lambda st: bool(_get(st, "scanner.demo")),
+            do=lambda want, _st: [("/api/demo", {"on": want})]),
+        *[Ctl(f"overlay_{k}", f"HUD: {label}", read=(lambda k: lambda st: bool(_get(st, f"config.overlay.{k}")))(k),
+              do=(lambda k: lambda want, _st: [("/api/config", {"path": f"overlay.{k}", "value": want})])(k))
+          for k, label in (("topbar", "top bar"), ("scorebar", "score bar"), ("maps", "maps in the top bar"),
+                           ("cam", "webcam"), ("sponsor", "sponsors"))],
+        Ctl("cams", "Webcams on the HUD", read=lambda st: bool(_get(st, "config.cams.enabled")),
+            do=lambda want, _st: [("/api/config", {"path": "cams.enabled", "value": want})]),
+        Ctl("read_scores", "Read the round score off the game", read=lambda st: bool(_get(st, "config.reader.scores")),
+            do=lambda want, _st: [("/api/config", {"path": "reader.scores", "value": want})]),
+        *[Ctl(f"round_{side}_{way}", f"Rounds: {side} team {'+1' if way == 'up' else '-1'}", "command",
+              do=(lambda side, way: lambda _want, st: [("/api/rounds", dict(
+                  {s: int(_get(st, f"game.{s}", 0) or 0) for s in ("left", "right")},
+                  **{side: max(0, int(_get(st, f"game.{side}", 0) or 0) + (1 if way == "up" else -1))}))])(side, way))
+          for side in ("left", "right") for way in ("up", "down")],
+        Ctl("new_map", "Rounds: new map (0-0)", "command", do=_post("/api/rounds", {"left": 0, "right": 0})),
+        Ctl("planted", "Defuser planted", read=lambda st: bool(_get(st, "game.planted")),
+            do=lambda want, _st: [("/api/game", {"planted": want})]),
+        Ctl("stats_replays", "Stats: read the newest match replay", "command", do=_post("/api/stats/replays")),
+    ],
 }
 
 # Each game's variables: name -> (label, path in its /api/state, how to show it).
@@ -193,6 +215,11 @@ GAME_VARS = {
               "stocks_right": ("Right crew's stocks", "config.crews.right", None),
               "wins_left": ("Left crew's wins", "config.left.wins", None),
               "wins_right": ("Right crew's wins", "config.right.wins", None)},
+    "r6": {"map": ("Map", "game.map", None), "map_no": ("Map number", "game.map_n", None),
+           "round": ("Round", "game.round", None), "score_left": ("Left team's rounds", "game.left", None),
+           "score_right": ("Right team's rounds", "game.right", None),
+           "side_left": ("Left team's side", "game.left_side", None), "side_right": ("Right team's side", "game.right_side", None),
+           "spectating": ("Spectated player", "scanner.reader.spectated", None), "cam": ("Webcam on air", "live_cam", None)},
     "ow": {"map_no": ("Map number", "overlay.map_no", None), "map": ("Map", "overlay.map", None),
            "score_left": ("Left team's maps", "overlay.left.score", None),
            "score_right": ("Right team's maps", "overlay.right.score", None)},

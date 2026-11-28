@@ -330,6 +330,7 @@ PARTS = [
     Part("rl", "Rocket League", "game", "rlhud", "rlhud", "/start", 8781, "rocketleague.png", overlay=True),
     Part("smash", "Smash Ultimate", "game", "smashhud", "smashhud", "/control", 8784, "smash.png"),
     Part("ow", "Overwatch", "game", "owhud", "owhud", "/control", 8785, "overwatch.png"),
+    Part("r6", "Rainbow Six Siege", "game", "r6hud", "r6hud", "/control", 8786, "r6.png", overlay=True),
     Part("builder", "HUD Builder", "tool", "hudbuilder", "hudbuilder", "/", 8800, "builder.svg"),
     Part("stream", "Multistream", "tool", "multistream", "multistream", "/", 8775, "stream.svg"),
 ]

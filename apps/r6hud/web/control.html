@@ -1,0 +1,1077 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="assets/logo-black.png" media="(prefers-color-scheme: light)">
+<link rel="icon" href="assets/logo-white.png" media="(prefers-color-scheme: dark)">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>R6 HUD Control</title>
+<style>
+  @font-face { font-family: "Inter"; src: url("fonts/Inter.ttf") format("truetype"); font-weight: 100 900; }
+  :root { --bg: #0e1012; --panel: #171a1d; --line: #2a2f34; --text: #e8eaed; --muted: #8b939b; --accent: #31c392; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Inter", system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 14px; height: 54px; padding: 0 18px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { margin: 0; font-size: 16px; font-weight: 700; }
+  header .brand { width: 30px; height: 30px; object-fit: contain; margin-right: -4px; }
+  .teams { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .team { border-top: 4px solid var(--tc, #555); padding-top: 6px; }
+  .team .logo-row { display: flex; gap: 8px; align-items: center; }
+  .team .logo-row img { width: 48px; height: 48px; object-fit: contain; background: #000; border-radius: 6px; flex: 0 0 48px; }
+  .team .logo-row select { flex: 1; min-width: 0; }
+  .team .logo-row button { flex: 0 0 auto; }
+  .wins { display: flex; align-items: center; gap: 8px; }
+  .wins b { font-size: 22px; min-width: 28px; text-align: center; }
+  .wins button { flex: 0 0 40px; font-size: 18px; padding: 2px; }
+  .maps-list .m { display: grid; grid-template-columns: 54px minmax(0, 1fr) 160px auto; gap: 8px; align-items: center; margin-bottom: 6px; }
+  .maps-list .m span { color: var(--muted); font-size: 12px; }
+  .maps-list .m label { margin: 0; display: flex; gap: 4px; align-items: center; color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .maps-list .m input[type=radio] { width: auto; accent-color: var(--accent); }
+  .maps-list .m.off { opacity: .4; }
+  .mb-steps { display: grid; gap: 6px; margin-top: 12px; }
+  .mb-step { display: grid; grid-template-columns: 26px 150px minmax(0, 1fr) 190px; gap: 10px; align-items: center; font-size: 13px; }
+  .mb-step .n { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+  .mb-step .ban { color: #ff7a7a; font-weight: 600; }
+  .mb-step .pick { color: var(--accent); font-weight: 600; }
+  .mb-step .who { color: var(--muted); font-size: 12px; }
+  .mb-mode { color: var(--muted); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; margin: 10px 0 0; }
+  .mb-results { display: grid; gap: 6px; }
+  .mb-result { display: grid; grid-template-columns: 70px minmax(0, 1fr) 80px 80px 150px; gap: 10px; align-items: center; font-size: 13px; }
+  .mb-result .mode { color: var(--muted); font-size: 12px; }
+  .mb-pools { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .mb-pools .checks label { display: flex; align-items: center; gap: 8px; margin: 4px 0; color: var(--text); font-size: 13px; }
+  .mb-art { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .mb-art .m { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; font-size: 12px; }
+  .mb-art .pic { aspect-ratio: 16 / 9; background: #111 center / cover no-repeat; display: grid; place-items: center; color: var(--muted); }
+  .mb-art .bar { display: flex; align-items: center; gap: 4px; padding: 5px 6px; }
+  .mb-art .bar b { flex: 1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mb-art button { padding: 2px 7px; font-size: 11px; }
+  @media (max-width: 700px) { .teams { grid-template-columns: 1fr; } }
+  .status { display: flex; align-items: center; gap: 8px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .dot { flex: 0 0 10px; width: 10px; height: 10px; border-radius: 50%; background: #c0392b; }
+  .dot.on { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .dot.part { background: #ffcf66; }
+  .spacer { flex: 1; }
+  .version { font-size: 12px; color: var(--muted); }
+  .update { background: var(--accent); color: #06231a; border: 0; font-weight: 700; padding: 6px 12px; }
+  .update.check { background: #252a2f; color: var(--text); border: 1px solid var(--line); font-weight: 600; }
+  .update[disabled] { background: #2c3a35; color: var(--text); cursor: default; }
+  .update.error { background: #6b2a2a; color: #fff; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; flex: 0 0 auto; }
+  .seg button { border: 0; border-radius: 0; background: transparent; padding: 6px 12px; color: var(--muted); }
+  .seg button.on { background: var(--accent); color: #06231a; font-weight: 600; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 460px; height: calc(100% - 54px); }
+  .layout > main, .layout > aside { overflow-y: auto; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; padding: 16px; align-content: start; }
+  aside { border-left: 1px solid var(--line); padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+  @media (max-width: 900px) { .layout { display: block; height: auto; } aside { border-left: 0; } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+  section.wide { grid-column: 1 / -1; }
+  h2 { margin: 0 0 12px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 10px; }
+  h2 .reset { margin-left: auto; text-transform: none; letter-spacing: 0; font-size: 12px; padding: 3px 8px; }
+  h3 { margin: 14px 0 6px; font-size: 12px; color: var(--muted); font-weight: 600; }
+  label { display: block; margin: 10px 0 4px; color: var(--muted); font-size: 12px; }
+  label span.val { color: var(--text); float: right; font-variant-numeric: tabular-nums; }
+  input, select { width: 100%; padding: 7px 9px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+  input[type=checkbox] { width: auto; }
+  input[type=color] { flex: 0 0 52px; width: 52px; height: 34px; padding: 3px; cursor: pointer; }
+  input[type=range] { padding: 0; border: 0; background: none; accent-color: var(--accent); }
+  input[type=number] { padding: 5px 6px; font-variant-numeric: tabular-nums; }
+  button { padding: 7px 12px; background: #252a2f; color: var(--text); border: 1px solid var(--line); border-radius: 6px; font: inherit; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); color: #06231a; border-color: var(--accent); font-weight: 600; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > * { flex: 1; min-width: 0; }
+  .toggle { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 13px; margin: 6px 0 10px; cursor: pointer; }
+  .toggle input { width: 16px; height: 16px; accent-color: var(--accent); flex: 0 0 auto; }
+  .colours { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px 12px; }
+  .colours label { margin: 0 0 4px; }
+  .colours .row input[type=text] { font: 12px ui-monospace, Consolas, monospace; text-transform: uppercase; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+  .note { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+  code { background: var(--bg); padding: 2px 6px; border-radius: 4px; font-size: 12px; word-break: break-all; }
+  .out { margin-bottom: 10px; }
+  .out > span { display: block; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+  .out .row { align-items: stretch; }
+  .out code { display: flex; align-items: center; padding: 6px 8px; }
+  .out button { flex: 0 0 auto; }
+  .readout { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; }
+  .readout span:nth-child(odd) { color: var(--muted); }
+  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--line); vertical-align: -2px; margin-right: 4px; }
+  .preview { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #111; border-radius: 6px; overflow: hidden; cursor: crosshair; }
+  .preview img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .preview iframe { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; border: 0; transform-origin: 0 0; pointer-events: none; }
+  .preview .mark { position: absolute; width: 9px; height: 9px; margin: -5px 0 0 -5px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #000; pointer-events: none; display: none; }
+  .preview .none { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 13px; padding: 20px; text-align: center; }
+  .preview .none[hidden] { display: none; }
+  .picked { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; min-height: 30px; }
+  .picked code { font-size: 13px; }
+  table.cal { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.cal th { color: var(--muted); font-weight: 600; text-align: left; padding: 4px 4px; white-space: nowrap; }
+  table.cal td { padding: 2px 4px; }
+  table.cal td:first-child { color: var(--muted); white-space: nowrap; }
+  table.cal input { width: 100%; min-width: 48px; }
+  table.cal input[type=checkbox], .list input[type=checkbox] { width: 16px; height: 16px; min-width: 0; accent-color: var(--accent); }
+  .list .item { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .list .item input[type=text] { flex: 0 0 96px; font: 12px ui-monospace, Consolas, monospace; text-transform: uppercase; }
+  .list .item input[type=number] { flex: 0 0 72px; }
+  .list .item small { color: var(--muted); }
+  .list .item button { flex: 0 0 auto; padding: 3px 9px; }
+  details > summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .log { height: 200px; overflow-y: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px;
+         font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+  .log .t { color: var(--muted); margin-right: 6px; }
+  .log .warn { color: #ffcf66; }
+  .log .error { color: #ff7b7b; }
+  .warn { color: #ffcf66; }
+  .players { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 700px) { .players { grid-template-columns: 1fr; } }
+  .pteam { border-top: 4px solid var(--tc, #555); padding-top: 8px; }
+  .pteam h3 { margin: 0 0 6px; font-size: 13px; color: var(--text); }
+  .prow { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto 190px; gap: 10px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--line); }
+  .prow b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .prow b.none { color: var(--muted); font-weight: 400; }
+  .prow select { padding: 5px 8px; margin: 0; }
+  .prow .n { color: var(--muted); font-size: 12px; text-align: right; }
+  .prow.spec b { color: var(--accent); }
+  .linked { color: #3ecf6e; font-size: 12px; white-space: nowrap; }
+  .unlinked { color: #ff5a5a; font-size: 12px; white-space: nowrap; }
+  .camlist .c { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .camlist .c span { color: var(--muted); font-size: 12px; }
+  .camlist .c .hide { margin-left: auto; }
+  .cam-links { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; margin-bottom: 10px; }
+  @media (max-width: 900px) { .cam-links { grid-template-columns: 1fr; } }
+  .cam-links .hd { display: flex; gap: 8px; font-size: 12px; color: var(--muted); }
+  .cam-links .hd span:first-child, .cam-links .ign { flex: 0 0 150px; }
+  .cam-link-row { display: flex; gap: 8px; align-items: center; }
+  .cam-link-row input { min-width: 0; padding: 6px 8px; margin: 0; }
+  .cam-link-row .link { flex: 1; }
+  .hide { flex: 0 0 auto; padding: 4px 10px; font-size: 12px; }
+  .hide.on { background: #b3393955; border-color: #d55; }
+  .cam-link-row.hidden input { opacity: .45; }
+  .cam-link-row .who { flex: 0 0 120px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cam-link-row .who.ok { color: var(--accent); }
+  .swatch-row { display: flex; gap: 8px; align-items: center; }
+  .pg { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 4px; }
+  .pg th { text-align: right; color: var(--muted); font-weight: 500; font-size: 11px; padding: 4px 8px; }
+  .pg td { text-align: right; padding: 5px 8px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  .pg th:first-child, .pg td:first-child { text-align: left; }
+  .pg tr.team td { border-bottom: 2px solid var(--tc, #555); font-weight: 600; padding-top: 12px; }
+  .pg td small { color: var(--muted); font-weight: 400; }
+  .drop { border: 1px dashed var(--line); border-radius: 6px; padding: 14px; text-align: center; color: var(--muted); font-size: 13px; margin-top: 10px; cursor: pointer; }
+  .drop.over { border-color: var(--accent); color: var(--text); }
+  .sponsor-strip { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .sponsor-strip img { width: 96px; height: 44px; object-fit: contain; background: #2e2c2a; border-radius: 4px; padding: 4px; }
+  .rounds { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center; }
+  .rounds .side { border-top: 4px solid var(--tc, #555); padding-top: 8px; }
+  .rounds .side h3 { margin: 0 0 6px; color: var(--text); font-size: 13px; }
+  .rounds .big { font-size: 40px; font-weight: 800; min-width: 54px; text-align: center; font-variant-numeric: tabular-nums; }
+  .rounds .mid { text-align: center; color: var(--muted); font-size: 12px; }
+  .rounds .mid b { display: block; color: var(--text); font-size: 15px; }
+  .side-tag { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  .side-tag.attack { background: #c9473a; color: #fff; }
+  .side-tag.defence { background: #2f79c9; color: #fff; }
+  .mb-step { grid-template-columns: 26px 170px minmax(0, 1fr) 230px; }
+  .mb-step .side-pick { display: flex; gap: 6px; align-items: center; }
+  .mb-step .side-pick select { padding: 5px 6px; }
+  .st { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .st th { color: var(--muted); font-weight: 600; text-align: center; padding: 4px 3px; white-space: nowrap; font-size: 11px; }
+  .st td { padding: 2px 3px; text-align: center; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  .st td input { padding: 4px 5px; text-align: center; min-width: 0; }
+  .st td input.nm { text-align: left; min-width: 110px; }
+  .st td input.ops { text-align: left; min-width: 150px; }
+  .st td input.n { width: 48px; }
+  .st td.calc { color: var(--muted); white-space: nowrap; }
+  .st tr.team td { border-bottom: 2px solid var(--tc, #555); font-weight: 600; padding-top: 12px; text-align: left; font-size: 13px; }
+  .st tr.mvp td:first-child::after { content: "MVP"; margin-left: 6px; background: var(--accent); color: #06231a; font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 3px; }
+  .opics { display: inline-flex; gap: 2px; vertical-align: middle; }
+  .opics img { width: 20px; height: 20px; }
+  .live-pick { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .live-pick button.on { background: var(--accent); color: #06231a; border-color: var(--accent); font-weight: 600; }
+  .cal-boxes .box-lbl { position: absolute; border: 2px solid #ffcf66; pointer-events: none; display: none; }
+  .cal-boxes .box-lbl span { position: absolute; top: -16px; left: -2px; font-size: 10px; background: #ffcf66; color: #000; padding: 0 4px; white-space: nowrap; }
+  .preview.show-boxes .box-lbl { display: block; }
+</style>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="appearance.css">
+<script src="appearance.js"></script>
+</head>
+<body>
+<header>
+  <img class="brand" src="assets/logo-white.png" alt="">
+  <h1>SCC R6 HUD</h1>
+  <div class="status"><span class="dot" id="dot"></span><span id="status-text">Starting…</span></div>
+  <div class="spacer"></div>
+  <div class="seg" id="ow" hidden title="Draws the overlay in a see-through window over the whole screen, on top of Rainbow Six Siege. Clicks go through it to the game. Run the game in Borderless or Windowed (not Fullscreen).">
+    <button id="ow-btn">Show HUD on screen</button>
+    <select id="ow-screen" title="Which screen the HUD covers" style="width:auto;border:0;border-left:1px solid var(--line);border-radius:0"></select>
+  </div>
+  <div class="seg" id="mode"><button data-demo="0">Live game</button><button data-demo="1">Demo</button></div>
+  <span class="version" id="version"></span>
+  <button id="custom-design" title="Design your own HUD on this HUD's live data, or bring in a Photoshop, Figma or GFX Engine design (HUD Builder, built in)">Custom design</button>
+  <button id="update" class="update" hidden></button>
+</header>
+
+<div class="layout">
+<main>
+  <section class="wide" data-page="overview live">
+    <h2>Right now</h2>
+    <div class="readout">
+      <span>Game picture</span><span id="r-source">–</span>
+      <span>Map</span><span id="r-map">–</span>
+      <span>Round score</span><span id="r-score">–</span>
+      <span>Sides</span><span id="r-sides">–</span>
+      <span>Spectating</span><span id="r-spec">–</span>
+      <span>Timer</span><span id="r-timer">–</span>
+      <span>Webcam on air</span><span id="r-cams">–</span>
+      <span>Stats</span><span id="r-stats">–</span>
+    </div>
+  </section>
+
+  <section class="wide" data-page="live">
+    <h2>Round score <button class="reset" id="rounds-reset" title="A new map: 0-0">New map (0-0)</button></h2>
+    <div class="rounds">
+      <div class="side" data-rside="left"><h3></h3><div class="wins"><button data-r="-1">−</button><span class="big"></span><button data-r="1">+</button></div><div class="tag"></div></div>
+      <div class="mid"><b id="rd-round"></b><span id="rd-map"></span></div>
+      <div class="side" data-rside="right"><h3></h3><div class="wins"><button data-r="-1">−</button><span class="big"></span><button data-r="1">+</button></div><div class="tag"></div></div>
+    </div>
+    <label class="toggle" style="margin-top:12px"><input type="checkbox" data-k="reader.scores"> Read the round score off the game's spectator HUD (off: set it here)</label>
+    <p class="note">A map is won at 7 rounds (or 2 clear in overtime, from 6-6). The score then goes to Maps played on the Map Bans page and a map to the winner's series score; the next map starts at 0-0.</p>
+    <div class="two">
+      <div><label>Map being played</label><select id="g-map"></select></div>
+      <div><label>Left team started on</label><select id="g-left-side"><option value="attack">Attack</option><option value="defence">Defence</option></select></div>
+    </div>
+    <div class="two">
+      <div><label>Overtime: left team's side in the first OT round</label><select id="g-ot"><option value="">Swap as usual</option><option value="attack">Attack</option><option value="defence">Defence</option></select></div>
+      <div><label>Bomb</label><label class="toggle" style="margin-top:6px"><input type="checkbox" id="g-planted"> Defuser planted (shows the bomb in the score bar)</label></div>
+    </div>
+    <p class="note" id="g-side-note"></p>
+  </section>
+
+  <section class="wide" data-page="teams">
+    <h2>Match <button class="reset" id="swap-sides" title="The teams change sides: names, short names, logos, colours, series and round scores (in the GFX Engine's Global information too)">⇄ Swap sides</button></h2>
+    <label class="toggle"><input type="checkbox" data-k="global.follow"> Follow the GFX Engine's Global information (teams, logos, series score, event, colours, sponsors, tournament logo)</label>
+    <p class="note" id="follow-note"></p>
+    <div class="teams">
+      <div class="team" data-team="left"></div>
+      <div class="team" data-team="right"></div>
+    </div>
+    <input type="file" id="logo-file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
+    <div class="two" style="margin-top: 6px">
+      <div><label>Series</label><select id="best-of">
+        <option value="1">Best of 1</option><option value="3">Best of 3</option><option value="5">Best of 5</option></select></div>
+      <div><label>Team names' font</label><select class="font" data-k="fonts.name"></select></div>
+    </div>
+    <label>Event (top bar, left)</label><input type="text" data-k="event" maxlength="80" placeholder="e.g. SCC 2027 · Playoffs">
+  </section>
+
+  <section class="wide" data-page="teams editor">
+    <h2>Show on the overlay</h2>
+    <div class="row" style="flex-wrap: wrap">
+      <label class="toggle"><input type="checkbox" data-k="overlay.topbar"> Top bar</label>
+      <label class="toggle"><input type="checkbox" data-k="overlay.maps"> Maps in the top bar</label>
+      <label class="toggle"><input type="checkbox" data-k="overlay.scorebar"> Score bar</label>
+      <label class="toggle"><input type="checkbox" data-k="overlay.round"> Round number</label>
+      <label class="toggle"><input type="checkbox" data-k="overlay.timer"> Timer gap</label>
+      <label class="toggle"><input type="checkbox" data-k="overlay.cam"> Webcam</label>
+      <label class="toggle"><input type="checkbox" data-k="overlay.sponsor"> Sponsors</label>
+    </div>
+    <h3>Colours <button class="reset" id="colour-reset" title="Back to the HUD's own red and near black">Reset</button></h3>
+    <div class="row" style="flex-wrap: wrap; align-items: center">
+      <div><label>Primary (accents)</label><div class="swatch-row"><input type="color" data-k="overlay.colour"><input type="text" data-k="overlay.colour" maxlength="7" style="width: 96px" spellcheck="false"></div></div>
+      <div><label>Secondary (top bar background)</label><div class="swatch-row"><input type="color" data-k="overlay.colour2"><input type="text" data-k="overlay.colour2" maxlength="7" style="width: 96px" spellcheck="false"></div></div>
+    </div>
+    <label class="toggle"><input type="checkbox" data-k="overlay.global_colour"> Use the GFX Engine's Global primary and secondary colours instead</label>
+    <p class="note" id="colour-note"></p>
+    <h3>Score bar and webcam <button class="reset" data-reset="overlay.layout">Reset</button></h3>
+    <p class="note" style="margin-top:0">In 1920×1080 pixels. Move the score bar up or down so its see-through middle sits on Siege's own round timer.</p>
+    <table class="cal"><tr><th></th><th>Top</th></tr><tr><td>Score bar</td><td><input type="number" data-k="overlay.layout.bar_y"></td></tr></table>
+    <table class="cal">
+      <tr><th></th><th>X</th><th>Top</th><th>Width</th><th>Height</th></tr>
+      <tr><td>Webcam</td><td><input type="number" data-k="overlay.layout.cam_x"></td><td><input type="number" data-k="overlay.layout.cam_y"></td>
+          <td><input type="number" data-k="overlay.layout.cam_w"></td><td><input type="number" data-k="overlay.layout.cam_h"></td></tr>
+    </table>
+    <label class="toggle"><input type="checkbox" data-k="overlay.layout.cam_name"> The player's name under the cam</label>
+    <h3>Sponsors</h3>
+    <div class="sponsor-strip" id="sponsors"></div>
+    <p class="note">The sponsors come from the GFX Engine's Global information (Global &gt; Sponsors), one after another for their seconds, beside the event in the top bar.</p>
+  </section>
+
+  <section class="wide" data-page="cams">
+    <h2>Webcams <button class="reset" id="cams-fill" title="The rows' in-game names from the GFX Engine's team rosters (links typed so far are kept)">Fill names from teams</button></h2>
+    <label class="toggle"><input type="checkbox" data-k="cams.enabled"> Show the spectated player's webcam</label>
+    <label class="toggle"><input type="checkbox" id="network-cams"> Let other PCs on the network load the overlay (vMix / OBS on another PC)</label>
+    <p class="note">Paste each player's <b>cam link</b> (a VDO.Ninja view link, or any page showing just their cam) beside their in-game name. The cam of the player being spectated (their name is read off Siege's spectator HUD) shows bottom middle. Every link is kept loaded, and a cam only shows once its picture is playing, so there's never an empty or grey box on air. <b>Hide</b> takes a cam that isn't working off the HUD.</p>
+    <div id="cam-links" class="cam-links"></div>
+    <p class="note" id="cam-links-https" hidden>vMix / OBS on another PC: load the overlay from <code id="url-https"></code> so cam links play there (accept the certificate once if asked).</p>
+    <h3>On air</h3>
+    <div class="live-pick" id="cam-live"></div>
+    <p class="note">Automatic follows the spectated player. Pick a player to keep their cam up whoever is spectated.</p>
+  </section>
+
+  <section class="wide" data-page="mapbans">
+    <h2>Map bans <button class="reset" id="mb-clear" title="Clear this veto's bans, picks and sides">Clear</button></h2>
+    <div class="out"><span>Map bans graphic (OBS / vMix browser source, 1920×1080; also in GFX Engine under Game HUD)</span>
+      <div class="row"><code id="url-mb"></code><button data-copy="url-mb">Copy</button></div></div>
+    <div class="row" style="align-items:center; flex-wrap: wrap">
+      <div class="seg" id="mb-format"><button data-f="1">Best of 1</button><button data-f="3">Best of 3</button><button data-f="5">Best of 5</button></div>
+      <span class="note" style="margin:0; flex: 0 0 auto">Team A:</span>
+      <div class="seg" id="mb-team-a"><button data-side="left"></button><button data-side="right"></button></div>
+      <span id="mb-decider-box" class="note" style="margin:0; flex: 0 0 auto">Decider side: <select id="mb-decider-team" style="width:auto"></select></span>
+    </div>
+    <p class="note" id="mb-order"></p>
+    <div class="mb-steps" id="mb-steps"></div>
+    <p class="note">BLAST R6 veto (Global Rulebook 2026), with four bans before the first pick. The team that didn't pick a map chooses its starting side (the other team picks the overtime side); on the decider, the team with the better round difference over the series picks (set it above). The top bar, the score bar's sides and the graphic follow as you fill it in, live on air too.</p>
+  </section>
+
+  <section class="wide" data-page="mapbans">
+    <h2>Maps played</h2>
+    <p class="note" style="margin-top:0">Filled in when a map is won (from the round score), or type it. The higher score wins, or pick the winner.</p>
+    <div class="mb-results" id="mb-results"></div>
+  </section>
+
+  <section class="wide" data-page="mapbans">
+    <h2>Map pool <button class="reset" id="mb-current" title="Back to the current competitive pool">Current pool</button></h2>
+    <p class="note" id="mb-pool-note" style="margin-top:0"></p>
+    <div class="mb-pools"><div class="checks" id="mb-pool"></div></div>
+    <h3>Pictures</h3>
+    <p class="note" style="margin-top:0">A wide picture of each map (16:9 works best). Add your own for any map; they're kept on this PC.</p>
+    <div class="mb-art" id="mb-art"></div>
+    <input type="file" id="mb-art-file" accept="image/png,image/jpeg,image/webp" hidden>
+    <div class="row" style="margin-top:12px; max-width: 420px"><input type="text" id="mb-custom" placeholder="Another map's name" maxlength="40"><button id="mb-custom-add" style="flex:0 0 auto">Add map</button></div>
+  </section>
+
+  <section class="wide" data-page="stats">
+    <h2>Post-game stats <span><button class="reset" id="st-swap" title="The two teams' stats change sides, on every map">⇄ Swap teams</button> <button class="reset" id="st-clear-map" title="Forget this map's stats">Clear map</button> <button class="reset" id="st-clear" title="Forget every map's stats (a new series), here and on the GFX Engine">Clear all</button></span></h2>
+    <div class="row" style="align-items:center; flex-wrap: wrap">
+      <div class="seg" id="st-maps"></div>
+      <span class="note" id="st-source" style="margin:0"></span>
+    </div>
+    <div style="overflow-x:auto; margin-top: 10px"><table class="st" id="st-table"></table></div>
+    <p class="note">EPS is our own rating out of 100 (BLAST's formula isn't public): kills per round, KOST and survival, each against a typical pro player, so 100 is about average for a pro. Type a number in EPS to use your own. K/D, Entry (opening kills/deaths), KOST (rounds with a kill, objective, survival or trade) and KPR are worked out. Ops: the operators played, with commas; on the GFX Engine's stats pages they fade from one to the next.</p>
+  </section>
+
+  <section class="wide" data-page="stats">
+    <h2>Match replays</h2>
+    <p class="note" style="margin-top:0">Siege saves each round as a Match Replay (turn on Options &gt; General &gt; Match Replay on the spectating PC). Reading the newest match fills a map's stats: kills, deaths, assists, entries, KOST, plants and operators.</p>
+    <label>Match Replay folder</label>
+    <div class="row"><input type="text" data-k="postgame.replay_dir" list="replay-folders" placeholder="Found automatically" spellcheck="false"><datalist id="replay-folders"></datalist></div>
+    <div class="row" style="margin-top:10px; flex-wrap: wrap">
+      <button id="st-read" style="flex:0 0 auto">Read the newest match into this map</button>
+      <label class="toggle" style="margin:0"><input type="checkbox" data-k="postgame.auto"> Read each round as it's saved (into the map being played)</label>
+    </div>
+    <p class="note" id="st-status"></p>
+    <div class="two"><div><label>Seconds each operator shows (GFX Engine stats pages, series summary)</label><input type="number" min="1" max="30" data-k="postgame.ops_secs"></div><div></div></div>
+    <div class="out" style="margin-top:12px"><span>Series summary board (OBS / vMix browser source, 1920×1080; also in GFX Engine under Game HUD)</span>
+      <div class="row"><code id="url-summary"></code><button data-copy="url-summary">Copy</button></div></div>
+  </section>
+
+  <section data-page="overview">
+    <h2>Game picture</h2>
+    <div class="seg" id="capture-mode"><button data-mode="window">Rainbow Six Siege window</button><button data-mode="screen">Whole screen</button></div>
+    <label>Window title contains</label><input type="text" data-k="capture.window_title">
+    <label>Screen (whole screen mode)</label><select data-k="capture.screen" data-num="1"><option value="0">Main screen</option><option value="1">Screen 2</option><option value="2">Screen 3</option><option value="3">Screen 4</option></select>
+    <p class="note">The window is read even while other windows cover it. Use whole screen if the window can't be read (the game must then be visible on that screen).</p>
+  </section>
+
+  <section class="wide" data-page="calibration">
+    <h2>Reading the spectator HUD <button class="reset" data-reset="reader">Reset</button></h2>
+    <p class="note" style="margin-top:0">Where Siege's own spectator HUD shows each thing, in 1920×1080 pixels whatever resolution the game runs at (the boxes are drawn on the preview). Read with Windows' text recognition; a new score is only taken once it's read twice.</p>
+    <label class="toggle"><input type="checkbox" data-k="reader.enabled"> Read the spectator HUD</label>
+    <table class="cal">
+      <tr><th></th><th>X</th><th>Y</th><th>Width</th><th>Height</th><th>Read</th><th>Now</th></tr>
+      <tbody id="box-rows"></tbody>
+    </table>
+    <label class="toggle"><input type="checkbox" data-k="reader.timer_on"> Show the timer read off the game in the score bar (off: a see-through gap where Siege's own timer shows)</label>
+    <label class="toggle"><input type="checkbox" data-k="reader.names"> Read the spectated player's name (for the webcam)</label>
+  </section>
+</main>
+
+<aside>
+  <section data-page="live calibration cams">
+    <h2>Preview <label class="toggle" style="margin:0 0 0 auto; text-transform:none; letter-spacing:0; font-size:12px"><input type="checkbox" id="show-boxes" checked> Reading boxes</label></h2>
+    <div class="preview show-boxes cal-boxes" id="preview">
+      <img id="frame" alt="">
+      <iframe id="preview-frame" src="/overlay" title="Overlay preview" tabindex="-1"></iframe>
+      <div class="mark" id="mark"></div>
+      <div class="none" id="no-frame">No game picture yet.</div>
+    </div>
+    <div class="picked" id="picked"><span class="note" style="margin:0">Click the preview to read a pixel's position and colour.</span></div>
+  </section>
+  <section data-page="overview">
+    <h2>Browser source</h2>
+    <div class="out"><span>Add as a browser source (1920×1080) in vMix or OBS:</span>
+      <div class="row"><code id="url-local"></code><button data-copy="url-local">Copy</button></div></div>
+    <div class="out" id="lan-box" hidden><span>From another PC on the network:</span>
+      <div class="row"><code id="url-lan"></code><button data-copy="url-lan">Copy</button></div></div>
+    <label class="toggle"><input type="checkbox" id="network"> Let other PCs on the network load the overlay</label>
+    <p class="note">Lay it over the game feed: the top bar and score bar sit over Siege's own spectator HUD's top.</p>
+  </section>
+  <section data-page="overview">
+    <h2>Log</h2>
+    <div class="log" id="log"></div>
+  </section>
+</aside>
+</div>
+
+<script>window.SHELL = {"app": "R6 HUD", "logo": "assets/logo-white.png", "pages": [{"id": "overview", "label": "Overview"}, {"id": "editor", "label": "HUD Editor"}, {"id": "teams", "label": "Match & Teams", "group": "Event setup"}, {"id": "live", "label": "Live Game", "group": "Live game"}, {"id": "cams", "label": "Webcams", "icon": "cams", "group": "Live game"}, {"id": "mapbans", "label": "Map Bans", "icon": "tournament", "group": "Live game"}, {"id": "stats", "label": "Post-game Stats", "icon": "data", "group": "Live game"}, {"id": "calibration", "label": "Calibration", "icon": "settings", "group": "Live game"}, {"id": "engine", "label": "GFX Engine", "icon": "engine", "group": "Connections"}]};</script>
+<script src="enginelink.js"></script>
+<script src="shell.js"></script>
+<script src="update.js"></script>
+<script>
+(function () {
+  "use strict";
+  var cfg = null, defaults = null, info = null, logAfter = 0;
+  var $ = function (s, el) { return (el || document).querySelector(s); };
+  var $$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
+  var renderUpdate = updateButton($("#update"), $("#version"));
+  var esc = function (t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  var SIDE = { attack: "Attack", defence: "Defence" };
+
+  function get(obj, path) { return path.split(".").reduce(function (o, k) { return o == null ? o : o[k]; }, obj); }
+  function setLocal(path, value) {
+    var keys = path.split("."), o = cfg;
+    for (var i = 0; i < keys.length - 1; i++) o = o[keys[i]];
+    o[keys[keys.length - 1]] = value;
+  }
+  function post(url, body) {
+    return fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { if (d.error) { alert(d.error); throw new Error(d.error); } return d; });
+  }
+  var timers = {};
+  function save(path, value, now) {
+    setLocal(path, value);
+    clearTimeout(timers[path]);
+    var go = function () { post("/api/config", { path: path, value: value }).catch(function () {}); };
+    if (now) go(); else timers[path] = setTimeout(go, 150);
+  }
+  function saveMatch(changes) {
+    return post("/api/match", { changes: changes }).then(function (d) { info = d; cfg.match = d.config.match; renderTeams(); });
+  }
+  function validHex(text) { return /^#?[0-9a-f]{6}$/i.test(String(text).trim()); }
+  function normHex(text) { text = String(text).trim().toUpperCase(); return text[0] === "#" ? text : "#" + text; }
+  function tri(side) { return (cfg.match[side] || {}).tricode || (cfg.match[side] || {}).name || side; }
+  function other(side) { return side === "left" ? "right" : "left"; }
+
+  // --- settings fields --------------------------------------------------------
+  function bindFields(root) {
+    $$("[data-k]", root).forEach(function (el) {
+      if (el.dataset.bound) return;
+      el.dataset.bound = "1";
+      var path = el.dataset.k;
+      el.addEventListener(el.type === "text" || el.type === "number" ? "input" : "change", function () {
+        var value;
+        if (el.type === "checkbox") value = el.checked;
+        else if (el.type === "number" || el.dataset.num) value = Number(el.value);
+        else value = el.value;
+        if (/colou?r2?$/.test(path) && el.type !== "checkbox") {
+          if (!validHex(value)) return;
+          value = normHex(value);
+          $$('[data-k="' + path + '"]').forEach(function (o) { if (o !== el) o.value = o.type === "color" ? value.toLowerCase() : value; });
+        }
+        if (el.type === "number" && !isFinite(value)) return;
+        save(path, value);
+      });
+    });
+  }
+  function fillFields(root) {
+    $$("[data-k]", root).forEach(function (el) {
+      if (el === document.activeElement) return;
+      var value = get(cfg, el.dataset.k);
+      if (el.type === "checkbox") el.checked = !!value;
+      else if (el.type === "color") el.value = String(value || "#000000").toLowerCase();
+      else el.value = value == null ? "" : value;
+    });
+    $$("#capture-mode button").forEach(function (b) { b.classList.toggle("on", cfg.capture.mode === b.dataset.mode); });
+  }
+
+  // --- the match ----------------------------------------------------------------
+  var logos = [], logoFor = null;
+  function buildTeams() {
+    $$(".team").forEach(function (box) {
+      var side = box.dataset.team;
+      box.innerHTML = '<label>' + (side === "left" ? "Left team" : "Right team") + '</label>' +
+        '<input type="text" class="t-name" placeholder="Team name">' +
+        '<div class="two"><div><label>Short name</label><input type="text" class="t-short" maxlength="6"></div>' +
+        '<div><label>Maps won</label><div class="wins"><button data-win="-1">−</button><b class="w"></b><button data-win="1">+</button></div></div></div>' +
+        '<div class="two"><div><label>Colour</label><div class="swatch-row"><input type="color" class="t-color"></div></div><div></div></div>' +
+        '<label>Logo</label><div class="logo-row"><img alt=""><select class="logo-pick"></select><button class="up">Add…</button></div>';
+      var t = function () { return cfg.match[side]; };
+      var field = function (cls, key) {
+        var el = box.querySelector(cls), timer = 0;
+        el.addEventListener("input", function () {
+          clearTimeout(timer);
+          var change = {}; change[side] = {}; change[side][key] = el.value;
+          timer = setTimeout(function () { saveMatch(change); }, 400);
+        });
+      };
+      field(".t-name", "name"); field(".t-short", "tricode"); field(".t-color", "color");
+      box.querySelector(".logo-pick").onchange = function () { var c = {}; c[side] = { logo: this.value }; saveMatch(c); };
+      box.querySelector(".up").onclick = function () { logoFor = side; $("#logo-file").click(); };
+      $$("[data-win]", box).forEach(function (b) {
+        b.onclick = function () {
+          var need = Math.ceil(cfg.match.best_of / 2), w = Math.max(0, Math.min(need, (t().wins || 0) + Number(b.dataset.win)));
+          var c = {}; c[side] = { wins: w }; saveMatch(c);
+        };
+      });
+    });
+  }
+  function renderTeams() {
+    $$(".team").forEach(function (box) {
+      var side = box.dataset.team, t = cfg.match[side], pick = box.querySelector(".logo-pick");
+      box.style.setProperty("--tc", t.color || "#555");
+      pick.innerHTML = '<option value="">No logo</option>' + logos.concat(t.logo && logos.indexOf(t.logo) < 0 ? [t.logo] : []).map(function (l) {
+        return '<option value="' + esc(l) + '">' + esc(l.split("/").pop().replace(/\.[a-z]+$/i, "")) + "</option>";
+      }).join("");
+      pick.value = t.logo || "";
+      var im = box.querySelector("img");
+      if (t.logo) im.src = t.logo; else im.removeAttribute("src");
+      box.querySelector(".w").textContent = t.wins || 0;
+      [[".t-name", t.name], [".t-short", t.tricode], [".t-color", (t.color || "#555555").toLowerCase()]].forEach(function (f) {
+        var el = box.querySelector(f[0]);
+        if (el !== document.activeElement) el.value = f[1] || "";
+      });
+    });
+    if (document.activeElement !== $("#best-of")) $("#best-of").value = String(cfg.match.best_of);
+    $("#follow-note").textContent = !cfg.global.follow ? "Set here: the GFX Engine's Global information isn't followed."
+      : "While connected to a GFX Engine (GFX Engine page), changes made in its Global information show here within a few seconds; changes made here go to it.";
+    $("#sponsors").innerHTML = (cfg.sponsors.logos || []).map(function (s) {
+      return '<img src="' + esc(s.src) + '" title="' + esc(s.secs) + ' seconds" alt="">';
+    }).join("") || '<span class="note" style="margin:0">None yet.</span>';
+    renderColour();
+  }
+  function renderColour() {
+    var o = cfg.overlay || {}, g = o.global_accent || "", g2 = o.global_accent2 || "";
+    $$('[data-k="overlay.colour"], [data-k="overlay.colour2"]').forEach(function (el) { el.disabled = !!o.global_colour; });
+    $("#colour-note").textContent = !o.global_colour ? "" :
+      g ? "Using the GFX Engine's Global colours, " + g.toUpperCase() + (g2 ? " and " + g2.toUpperCase() : "") + "." + (cfg.global.follow ? "" : " (Following the GFX Engine's Global information is off on the Match & Teams page, so they won't update.)")
+        : "No Global colours from a GFX Engine yet: the colours above are used until they come in.";
+  }
+  function loadLogos() {
+    return fetch("/api/logos").then(function (r) { return r.json(); }).then(function (d) { logos = d.logos; renderTeams(); });
+  }
+  $("#best-of").onchange = function () { saveMatch({ best_of: Number(this.value) }); };
+  $("#logo-file").onchange = function () {
+    var file = this.files[0], side = logoFor;
+    this.value = "";
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      post("/api/logo", { name: file.name, data: reader.result, team: side }).then(function (d) {
+        cfg = d.config; info = d; return loadLogos();
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+  function loadFonts() {
+    return fetch("/api/fonts").then(function (r) { return r.json(); }).then(function (d) {
+      $$("select.font").forEach(function (sel) {
+        var want = get(cfg, sel.dataset.k) || "", names = d.fonts.slice();
+        if (want && names.indexOf(want) < 0) names.unshift(want);
+        sel.innerHTML = '<option value="">Built in</option>' + names.map(function (n) {
+          var missing = d.fonts.indexOf(n) < 0 ? " (not installed here)" : "";
+          return '<option value="' + esc(n) + '">' + esc(n) + missing + "</option>";
+        }).join("");
+        sel.value = want;
+      });
+    });
+  }
+
+  // --- the live game: round score, map, sides ---------------------------------------
+  $$(".rounds [data-r]").forEach(function (b) {
+    b.onclick = function () {
+      var side = b.closest("[data-rside]").dataset.rside, g = info.game, sc = { left: g.left, right: g.right };
+      sc[side] = Math.max(0, sc[side] + Number(b.dataset.r));
+      post("/api/rounds", sc).then(function (d) { info = d; cfg = d.config; renderInfo(); });
+    };
+  });
+  $("#rounds-reset").onclick = function () { post("/api/rounds", { left: 0, right: 0 }).then(function (d) { info = d; cfg = d.config; renderInfo(); }); };
+  function setGame(changes) { return post("/api/game", changes).then(function (d) { info = d; cfg = d.config; renderInfo(); }); }
+  $("#g-map").onchange = function () { setGame({ map: this.value }); };
+  $("#g-left-side").onchange = function () { setGame({ left_side: this.value }); };
+  $("#g-ot").onchange = function () { setGame({ ot_left_side: this.value }); };
+  $("#g-planted").onchange = function () { setGame({ planted: this.checked }); };
+  function renderGame() {
+    var g = info.game;
+    $$("[data-rside]").forEach(function (box) {
+      var side = box.dataset.rside, s = side === "left" ? g.left_side : g.right_side;
+      box.style.setProperty("--tc", cfg.match[side].color || "#555");
+      box.querySelector("h3").textContent = cfg.match[side].name || side;
+      box.querySelector(".big").textContent = g[side];
+      box.querySelector(".tag").innerHTML = '<span class="side-tag ' + s + '">' + SIDE[s] + "</span>";
+    });
+    $("#rd-round").textContent = g.over ? "Map over" : (g.overtime ? "Overtime · " : "") + "Round " + g.round;
+    $("#rd-map").textContent = (g.map_n ? "Map " + g.map_n + (g.map ? ": " : "") : "") + (g.map || "");
+    var sel = $("#g-map"), maps = (info.map_bans || {}).maps || [];
+    var opts = '<option value="">The veto\'s map' + (g.map && !cfg.game.map ? " (" + esc(g.map) + ")" : "") + "</option>" +
+      maps.map(function (m) { return "<option>" + esc(m) + "</option>"; }).join("");
+    if (sel.dataset.opts !== opts) { sel.innerHTML = opts; sel.dataset.opts = opts; }
+    if (document.activeElement !== sel) sel.value = cfg.game.map || "";
+    if (document.activeElement !== $("#g-left-side")) $("#g-left-side").value = g.left_start;
+    if (document.activeElement !== $("#g-ot")) $("#g-ot").value = cfg.game.ot_left_side || "";
+    $("#g-planted").checked = !!cfg.game.planted;
+    var fromVeto = g.left_start !== (cfg.game.left_side || "attack") || null;
+    $("#g-side-note").textContent = "The starting sides come from the side picked on the Map Bans page when it's set; otherwise from here. Sides swap after round 6, then every round in overtime.";
+  }
+
+  // --- webcams ------------------------------------------------------------------------
+  var CAM_LINK_ROWS = 10;
+  var camLinksBox = $("#cam-links");
+  camLinksBox.innerHTML = '<div class="hd"><span>In-game name</span><span>Cam link</span></div><div class="hd"><span>In-game name</span><span>Cam link</span></div>' +
+    Array.from({ length: CAM_LINK_ROWS }, function (_, i) {
+      return '<div class="cam-link-row" data-i="' + i + '"><input class="ign" type="text" maxlength="32" placeholder="In-game name">' +
+        '<input class="link" type="text" placeholder="https://vdo.ninja/?view=..." spellcheck="false">' +
+        '<span class="who"></span><button type="button" class="hide" title="Hide this player\'s cam on the HUD, e.g. when it isn\'t working">Hide</button></div>';
+    }).join("");
+  function camName(text) { return String(text || "").replace(/\s*#.*$/, "").trim(); }
+  function saveCamLinks() {
+    var links = $$("#cam-links .cam-link-row").map(function (row) {
+      return { name: row.querySelector(".ign").value.trim(), link: row.querySelector(".link").value.trim() };
+    });
+    return post("/api/config", { path: "cams.links", value: links }).then(function (d) { info = d; cfg.cams = d.config.cams; renderCams(true); });
+  }
+  function camHidden(name) {
+    name = camName(name).toLowerCase();
+    return !!name && (cfg.cams.hidden || []).some(function (h) { return String(h).toLowerCase() === name; });
+  }
+  function setCamHidden(name, hide) {
+    name = camName(name).toLowerCase();
+    if (!name) return;
+    var hidden = (cfg.cams.hidden || []).filter(function (h) { return String(h).toLowerCase() !== name; });
+    if (hide) hidden.push(name);
+    post("/api/config", { path: "cams.hidden", value: hidden }).then(function (d) { info = d; cfg.cams = d.config.cams; renderCams(true); });
+  }
+  $$("#cam-links input").forEach(function (input) { input.onchange = saveCamLinks; });
+  $$("#cam-links .hide").forEach(function (btn) {
+    btn.onclick = function () { var n = btn.closest(".cam-link-row").querySelector(".ign").value; setCamHidden(n, !camHidden(n)); };
+  });
+  $("#cams-fill").onclick = function () { post("/api/cams/fill").then(function (d) { info = d; cfg.cams = d.config.cams; renderCams(true); }); };
+  function renderCams(force) {
+    var rows = cfg.cams.links || [], matched = info.links || [];
+    if (force || !camLinksBox.contains(document.activeElement)) {
+      $$("#cam-links .cam-link-row").forEach(function (row, i) {
+        var r = rows[i] || {}, ign = row.querySelector(".ign"), link = row.querySelector(".link");
+        if (document.activeElement !== ign) ign.value = r.name || r.riot_id || "";
+        if (document.activeElement !== link) link.value = r.link || "";
+        var name = camName(ign.value);
+        var m = matched.filter(function (x) { return x.riot_id === name; })[0];
+        var who = row.querySelector(".who"), hidden = camHidden(name), btn = row.querySelector(".hide");
+        var bad = !!link.value.trim() && !!m && !m.link;
+        who.textContent = !name ? "" : bad ? "not a web address" : name === info.live_cam ? "on air" : m && m.player ? (m.player.team === "left" ? tri("left") : tri("right")) + " player" : link.value.trim() ? "ready" : "no link";
+        who.classList.toggle("ok", !!(m && m.link && !bad));
+        row.classList.toggle("hidden", hidden);
+        btn.textContent = hidden ? "Show" : "Hide";
+        btn.classList.toggle("on", hidden);
+        btn.disabled = !name;
+      });
+    }
+    $("#cam-links-https").hidden = !info.lan_https_url;
+    if (info.lan_https_url) $("#url-https").textContent = info.lan_https_url + "/overlay";
+    var names = matched.filter(function (l) { return l.link; }).map(function (l) { return l.riot_id; });
+    var pick = cfg.cams.live || "";
+    var html = '<button data-live=""' + (pick ? "" : ' class="on"') + ">Automatic</button>" + names.map(function (n) {
+      return '<button data-live="' + esc(n) + '"' + (n === pick ? ' class="on"' : "") + ">" + esc(n) + "</button>";
+    }).join("");
+    var box = $("#cam-live");
+    if (box.dataset.html !== html) {
+      box.dataset.html = html; box.innerHTML = html;
+      $$("[data-live]", box).forEach(function (b) {
+        b.onclick = function () { post("/api/config", { path: "cams.live", value: b.dataset.live }).then(function (d) { info = d; cfg.cams = d.config.cams; renderCams(true); }); };
+      });
+    }
+  }
+
+  // --- map bans -------------------------------------------------------------------------
+  var mbFormat = null, mbArtFor = null;
+  function mbSave(changes) {
+    return post("/api/config", { changes: { map_bans: changes } }).then(function (d) { info = d; cfg.map_bans = d.config.map_bans; renderMapBans(true); renderInfo(); });
+  }
+  function mbSteps(n) { return info.map_bans["bo" + n].map(function (s) { return { map: s.auto ? "" : s.map, side: s.side || "" }; }); }
+  $$("#mb-format button").forEach(function (b) { b.onclick = function () { mbFormat = Number(b.dataset.f); renderMapBans(true); }; });
+  $$("#mb-team-a button").forEach(function (b) { b.onclick = function () { mbSave({ team_a: b.dataset.side }); }; });
+  $("#mb-decider-team").onchange = function () { var ch = {}; ch["bo" + mbFormat] = { decider_side_team: this.value }; mbSave(ch); };
+  $("#mb-clear").onclick = function () {
+    if (!confirm("Clear the best of " + mbFormat + " veto's bans, picks and sides?")) return;
+    var ch = {}; ch["bo" + mbFormat] = { steps: [] }; mbSave(ch);
+  };
+  $("#mb-current").onclick = function () { post("/api/config", { path: "map_bans.pool", value: null }).then(function (d) { info = d; cfg.map_bans = d.config.map_bans; renderMapBans(true); }); };
+  $("#mb-custom-add").onclick = function () {
+    var name = $("#mb-custom").value.trim();
+    if (!name) return;
+    post("/api/map-bans/custom", { add: name }).then(function (d) { info = d; cfg.map_bans = d.config.map_bans; $("#mb-custom").value = ""; renderMapBans(true); });
+  };
+  $("#mb-art-file").onchange = function () {
+    var file = this.files[0], map = mbArtFor;
+    this.value = "";
+    if (!file || !map) return;
+    var r = new FileReader();
+    r.onload = function () { post("/api/map-art", { map: map, data: r.result }).then(function (d) { info = d; renderMapBans(true); }); };
+    r.readAsDataURL(file);
+  };
+  function renderMapBans(force) {
+    var mb = info.map_bans;
+    if (!mb || !$("#mb-steps").offsetParent && !force) return;
+    if (!mbFormat) { var b = Number(cfg.match.best_of) || 3; mbFormat = b <= 1 ? 1 : b >= 5 ? 5 : 3; }
+    $("#url-mb").textContent = "http://localhost:" + info.port + "/map-bans" + (mbFormat !== Number(cfg.match.best_of) ? "?bo=" + mbFormat : "");
+    $$("#mb-format button").forEach(function (x) { x.classList.toggle("on", Number(x.dataset.f) === mbFormat); });
+    $$("#mb-team-a button").forEach(function (x) { x.textContent = tri(x.dataset.side); x.classList.toggle("on", x.dataset.side === mb.team_a); });
+    var a = tri(mb.team_a), bb = tri(other(mb.team_a));
+    $("#mb-order").textContent = a + " is Team A, " + bb + " is Team B (the higher seed chooses)." +
+      (Number(cfg.match.best_of) !== mbFormat ? " The match is a best of " + cfg.match.best_of + ": this veto shows when the graphic is opened with ?bo=" + mbFormat + "." : "");
+    var hasDecider = mbFormat !== 1, dsel = $("#mb-decider-team");
+    $("#mb-decider-box").hidden = !hasDecider;
+    var dopts = '<option value="A">' + esc(a) + " (Team A)</option>" + '<option value="B">' + esc(bb) + " (Team B)</option>";
+    if (dsel.dataset.opts !== dopts) { dsel.innerHTML = dopts; dsel.dataset.opts = dopts; }
+    if (document.activeElement !== dsel) dsel.value = mb.decider_side_team["bo" + mbFormat] || "A";
+    // The veto.
+    var box = $("#mb-steps"), steps = mb["bo" + mbFormat];
+    var key = JSON.stringify([mbFormat, steps, mb.pool, cfg.match.left.tricode, cfg.match.right.tricode]);
+    if (force || box.dataset.key !== key && !box.contains(document.activeElement)) {
+      box.dataset.key = key;
+      box.innerHTML = steps.map(function (st, i) {
+        var used = {};
+        steps.forEach(function (x, j) { if (j !== i && x.map && !x.auto) used[x.map] = 1; });
+        var opts = mb.pool.filter(function (m) { return !used[m] || m === st.map; });
+        if (st.map && opts.indexOf(st.map) < 0) opts.push(st.map);
+        var first = st.action === "decider" ? '<option value="">' + (st.auto ? esc(st.map) + " (the map left)" : "The map left") + "</option>"
+          : '<option value="">' + (st.auto ? esc(st.map) + " (the map left)" : "—") + "</option>";
+        var what = st.action === "decider" ? '<span><span class="pick">Decider</span> · Map ' + st.map_n + "</span>"
+          : '<span><b>' + esc(tri(st.team)) + '</b> <span class="' + st.action + '">' + (st.action === "ban" ? "bans" : "picks") + "</span>" + (st.map_n ? " · Map " + st.map_n : "") + "</span>";
+        var sidePick = st.side_team ? '<span class="side-pick"><span class="who">' + esc(tri(st.side_team)) + ' start on</span><select data-side-step="' + i + '">' +
+          '<option value="">—</option><option value="attack"' + (st.side === "attack" ? " selected" : "") + ">Attack</option>" +
+          '<option value="defence"' + (st.side === "defence" ? " selected" : "") + ">Defence</option></select></span>" : "<span></span>";
+        return '<div class="mb-step"><span class="n">' + (i + 1) + "</span>" + what +
+          '<select data-step="' + i + '">' + first + opts.map(function (m) { return "<option" + (m === st.map && !st.auto ? " selected" : "") + ">" + esc(m) + "</option>"; }).join("") + "</select>" +
+          sidePick + "</div>";
+      }).join("");
+      $$("[data-step]", box).forEach(function (sel) {
+        sel.onchange = function () {
+          var list = mbSteps(mbFormat); list[sel.dataset.step].map = sel.value;
+          var ch = {}; ch["bo" + mbFormat] = { steps: list }; mbSave(ch);
+        };
+      });
+      $$("[data-side-step]", box).forEach(function (sel) {
+        sel.onchange = function () {
+          var list = mbSteps(mbFormat); list[sel.dataset.sideStep].side = sel.value;
+          var ch = {}; ch["bo" + mbFormat] = { steps: list }; mbSave(ch);
+        };
+      });
+    }
+    // The maps played.
+    var games = mb["maps" + mbFormat], rbox = $("#mb-results");
+    var rkey = JSON.stringify([games, cfg.match.left.tricode, cfg.match.right.tricode]);
+    if (force || rbox.dataset.key !== rkey && !rbox.contains(document.activeElement)) {
+      rbox.dataset.key = rkey;
+      rbox.innerHTML = games.map(function (g) {
+        var sc = function (side) { return '<input type="number" min="0" placeholder="' + esc(tri(side)) + '" data-score="' + side + '" data-game="' + g.n + '" value="' + (g.score[side] == null ? "" : g.score[side]) + '">'; };
+        var cur = (cfg.map_bans.results || {})[String(g.n)] || {};
+        return '<div class="mb-result"><b>Map ' + g.n + '</b><span>' + (g.map ? esc(g.map) : "–") + (g.decider ? ' <span class="mode">decider</span>' : g.picked_by ? ' <span class="mode">' + esc(tri(g.picked_by)) + " pick</span>" : "") + "</span>" +
+          sc("left") + sc("right") + '<select data-winner="' + g.n + '"><option value="">' + (g.winner && !cur.winner ? "Winner: " + esc(tri(g.winner)) : "Winner: by score") + "</option>" +
+          ["left", "right"].map(function (s) { return '<option value="' + s + '"' + (cur.winner === s ? " selected" : "") + ">" + esc(tri(s)) + " won</option>"; }).join("") + "</select></div>";
+      }).join("");
+      var saveResult = function (n, patch) {
+        var r = Object.assign({}, (cfg.map_bans.results || {})[n] || {}, patch);
+        var res = {}; res[n] = r; mbSave({ results: res });
+      };
+      $$("[data-score]", rbox).forEach(function (inp) {
+        inp.onchange = function () { var p = {}; p[inp.dataset.score] = inp.value === "" ? null : Number(inp.value); saveResult(inp.dataset.game, p); };
+      });
+      $$("[data-winner]", rbox).forEach(function (sel) { sel.onchange = function () { saveResult(sel.dataset.winner, { winner: sel.value || null }); }; });
+    }
+    // The pool.
+    var current = JSON.stringify(mb.pool) === JSON.stringify(mb.current_pool);
+    $("#mb-pool-note").textContent = (current ? "The current competitive pool" : "Your own pool (Current pool puts it back)") + ": " + mb.pool.length + " maps.";
+    var pbox = $("#mb-pool"), pkey = JSON.stringify([mb.maps, mb.pool]);
+    if (force || pbox.dataset.key !== pkey) {
+      pbox.dataset.key = pkey;
+      pbox.style.columns = "3 180px";
+      pbox.innerHTML = mb.maps.map(function (m) { return '<label><input type="checkbox" value="' + esc(m) + '"' + (mb.pool.indexOf(m) >= 0 ? " checked" : "") + "> " + esc(m) + "</label>"; }).join("");
+      $$("input", pbox).forEach(function (c) {
+        c.onchange = function () {
+          var pool = $$("input:checked", pbox).map(function (x) { return x.value; });
+          post("/api/config", { path: "map_bans.pool", value: pool }).then(function (d) { info = d; cfg.map_bans = d.config.map_bans; renderMapBans(true); });
+        };
+      });
+    }
+    var abox = $("#mb-art"), akey = JSON.stringify([mb.maps, mb.art, mb.own_art]);
+    if (force || abox.dataset.key !== akey) {
+      abox.dataset.key = akey;
+      var custom = cfg.map_bans.custom || [];
+      abox.innerHTML = mb.maps.map(function (m) {
+        var art = mb.art[m];
+        return '<div class="m"><div class="pic" style="' + (art ? "background-image:url(&quot;" + art + "&quot;)" : "") + '">' + (art ? "" : "No picture") + "</div>" +
+          '<div class="bar"><b title="' + esc(m) + '">' + esc(m) + '</b><button data-art="' + esc(m) + '">' + (art ? "Change" : "Add") + "</button>" +
+          (mb.own_art.indexOf(m) >= 0 ? '<button data-art-off="' + esc(m) + '" title="Take your picture away">✕</button>' : "") +
+          (custom.indexOf(m) >= 0 ? '<button data-custom-off="' + esc(m) + '" title="Take this map off the list">Remove</button>' : "") + "</div></div>";
+      }).join("");
+      $$("[data-art]", abox).forEach(function (b) { b.onclick = function () { mbArtFor = b.dataset.art; $("#mb-art-file").click(); }; });
+      $$("[data-art-off]", abox).forEach(function (b) {
+        b.onclick = function () { if (confirm("Take your picture of " + b.dataset.artOff + " away?")) post("/api/map-art", { map: b.dataset.artOff, data: "" }).then(function (d) { info = d; renderMapBans(true); }); };
+      });
+      $$("[data-custom-off]", abox).forEach(function (b) {
+        b.onclick = function () { post("/api/map-bans/custom", { remove: b.dataset.customOff }).then(function (d) { info = d; cfg.map_bans = d.config.map_bans; renderMapBans(true); }); };
+      });
+    }
+  }
+
+  // --- post-game stats --------------------------------------------------------------------
+  var stMap = null;   // a map number, or "series"
+  var NUMS = [["kills", "K"], ["deaths", "D"], ["assists", "A"], ["entry_kills", "Entry K"], ["entry_deaths", "Entry D"],
+              ["kost_rounds", "KOST rounds"], ["rounds", "Rounds"], ["plants", "Plants"]];
+  function opIcons(names) {
+    var have = info.ops || [];
+    return '<span class="opics">' + (names || []).map(function (n) {
+      var k = String(n).toLowerCase().replace(/[^a-z0-9]/g, "");
+      return have.indexOf(k) >= 0 ? '<img src="ops/' + k + '.png" title="' + esc(n) + '" alt="">' : "";
+    }).join("") + "</span>";
+  }
+  function renderStats(force) {
+    var sv = info.stats;
+    if (!sv || !$("#st-table").offsetParent && !force) return;
+    if (stMap == null) stMap = info.game.map_n || 1;
+    if (stMap !== "series" && stMap > sv.count) stMap = 1;
+    var seg = "";
+    for (var n = 1; n <= sv.count; n++) {
+      var played = (info.map_bans["maps" + sv.count] || [])[n - 1] || {}, nm = (sv.maps[n] || {}).map || played.map || "";
+      seg += '<button data-stmap="' + n + '"' + (stMap === n ? ' class="on"' : "") + ">Map " + n + (nm ? " · " + esc(nm) : "") + "</button>";
+    }
+    seg += '<button data-stmap="series"' + (stMap === "series" ? ' class="on"' : "") + ">Series</button>";
+    if ($("#st-maps").dataset.html !== seg) {
+      $("#st-maps").dataset.html = seg; $("#st-maps").innerHTML = seg;
+      $$("#st-maps button").forEach(function (b) { b.onclick = function () { stMap = b.dataset.stmap === "series" ? "series" : Number(b.dataset.stmap); renderStats(true); }; });
+    }
+    var series = stMap === "series", m = series ? sv.series : sv.maps[stMap];
+    $("#st-source").textContent = series ? "Every map added up (EPS weighted by rounds played)." : m && m.source ? "From " + m.source + "." : "Nothing yet: read the match replays below, or type them in.";
+    $("#st-clear-map").hidden = series;
+    $("#st-read").textContent = series ? "Pick a map to read the replays into" : "Read the newest match into Map " + stMap;
+    $("#st-read").disabled = series;
+    var table = $("#st-table");
+    var key = JSON.stringify([stMap, m, cfg.match.left.name, cfg.match.right.name]);
+    if (!force && (table.dataset.key === key || table.contains(document.activeElement))) return;
+    table.dataset.key = key;
+    var html = "<tr><th style=\"text-align:left\">Player</th>" + NUMS.map(function (f) { return "<th>" + f[1] + "</th>"; }).join("") +
+      "<th>Ops</th><th>EPS</th><th>K/D</th><th>Entry</th><th>KOST</th><th>KPR</th></tr>";
+    var mvp = series && m && m.mvp;
+    ["left", "right"].forEach(function (side) {
+      html += '<tr class="team" style="--tc:' + esc(cfg.match[side].color || "#555") + '"><td colspan="15">' + esc(cfg.match[side].name || side) + "</td></tr>";
+      for (var i = 0; i < 5; i++) {
+        var p = (m && m[side] && m[side][i]) || {};
+        var cell = function (k, cls) {
+          var v = p[k] == null ? "" : p[k];
+          return series ? "<td>" + esc(v) + "</td>" : '<td><input type="' + (k === "name" || k === "ops" ? "text" : "number") + '" class="' + cls + '" data-st="' + side + "," + i + "," + k + '" value="' + esc(v) + '"></td>';
+        };
+        var isMvp = mvp && mvp.side === side && mvp.i === i;
+        html += "<tr" + (isMvp ? ' class="mvp"' : "") + ">" +
+          (series ? '<td style="text-align:left">' + esc(p.name || "") + "</td>" : cell("name", "nm")) +
+          NUMS.map(function (f) { return cell(f[0], "n"); }).join("") +
+          (series ? "<td>" + opIcons(p.op_names) + "</td>"
+            : '<td><input type="text" class="ops" data-st="' + side + "," + i + ',ops" value="' + esc((p.op_names || []).join(", ")) + '" placeholder="Ash, Thermite"> ' + opIcons(p.op_names) + "</td>") +
+          (series ? "<td><b>" + esc(p.eps_value) + "</b></td>"
+            : '<td><input type="number" class="n" data-st="' + side + "," + i + ',eps" value="' + (p.eps_typed ? esc(p.eps) : "") + '" placeholder="' + esc(p.eps_value) + '" title="Empty: ours (' + esc(p.eps_value) + ')"></td>') +
+          '<td class="calc">' + esc(p.kd || "") + '</td><td class="calc">' + esc(p.entry_text || "") + '</td><td class="calc">' + esc(p.kost || "") + '</td><td class="calc">' + esc(p.kpr || "") + "</td></tr>";
+      }
+    });
+    table.innerHTML = html;
+    $$("[data-st]", table).forEach(function (inp) {
+      inp.onchange = function () {
+        var a = inp.dataset.st.split(","), ch = {};
+        ch[a[2]] = inp.value;
+        post("/api/stats/player", { map: stMap, side: a[0], i: Number(a[1]), changes: ch }).then(function (d) { info = d; renderStats(true); });
+      };
+    });
+  }
+  $("#st-swap").onclick = function () { post("/api/stats/swap").then(function (d) { info = d; renderStats(true); }); };
+  $("#st-clear").onclick = function () { if (confirm("Forget every map's stats (a new series)?")) post("/api/stats/clear").then(function (d) { info = d; renderStats(true); }); };
+  $("#st-clear-map").onclick = function () { if (stMap !== "series" && confirm("Forget Map " + stMap + "'s stats?")) post("/api/stats/clear", { map: stMap }).then(function (d) { info = d; renderStats(true); }); };
+  $("#st-read").onclick = function () {
+    if (stMap === "series") return;
+    $("#st-status").textContent = "Reading…";
+    post("/api/stats/replays", { folder: cfg.postgame.replay_dir || "", map: stMap }).then(function (d) { info = d; renderStats(true); renderInfo(); }).catch(function () { renderInfo(); });
+  };
+
+  // --- calibration -----------------------------------------------------------------
+  var BOXES = [["score_left", "Left score"], ["score_right", "Right score"], ["timer", "Timer"], ["spectated", "Spectated name"]];
+  $("#box-rows").innerHTML = BOXES.map(function (b) {
+    var n = function (k) { return '<td><input type="number" data-k="reader.' + b[0] + "." + k + '"></td>'; };
+    return "<tr><td>" + b[1] + "</td>" + n("x") + n("y") + n("w") + n("h") + '<td><input type="checkbox" data-k="reader.' + b[0] + '.enabled"></td><td id="now-' + b[0] + '"></td></tr>';
+  }).join("");
+  var preview = $("#preview");
+  BOXES.forEach(function (b) {
+    var d = document.createElement("div");
+    d.className = "box-lbl"; d.id = "bx-" + b[0]; d.innerHTML = "<span>" + b[1] + "</span>";
+    preview.appendChild(d);
+  });
+  $("#show-boxes").onchange = function () { preview.classList.toggle("show-boxes", this.checked); };
+  function renderBoxes() {
+    var rd = info.scanner.reader || {}, raw = rd.raw || {};
+    BOXES.forEach(function (b) {
+      var c = cfg.reader[b[0]] || {}, el = $("#bx-" + b[0]);
+      el.style.left = c.x / 19.2 + "%"; el.style.top = c.y / 10.8 + "%"; el.style.width = c.w / 19.2 + "%"; el.style.height = c.h / 10.8 + "%";
+      el.style.opacity = c.enabled === false ? .35 : 1;
+      var now = raw[b[0]];
+      $("#now-" + b[0]).textContent = now == null || now === "" ? "–" : String(now);
+    });
+  }
+
+  // --- live status --------------------------------------------------------------
+  function renderInfo() {
+    var s = info.scanner, rd = s.reader || {}, g = info.game;
+    var reading = rd.age != null && rd.age < 3;
+    $("#dot").className = "dot" + (s.demo || reading ? " on" : /found|reading/i.test(s.status) ? " part" : "");
+    $("#status-text").textContent = (s.demo ? "Demo · " : "") + s.status + (rd.status ? " · " + rd.status : "");
+    $$("#mode button").forEach(function (b) { b.classList.toggle("on", (b.dataset.demo === "1") === s.demo); });
+    var ow = info.overlay_window || {};
+    $("#ow").hidden = !ow.available;
+    if (ow.available) {
+      $("#ow-btn").classList.toggle("on", ow.open);
+      $("#ow-btn").textContent = ow.open ? "HUD on screen: on" : "Show HUD on screen";
+      var opts = ow.screens.map(function (label, i) { return '<option value="' + i + '">' + label + "</option>"; }).join("");
+      if ($("#ow-screen").dataset.opts !== opts) { $("#ow-screen").innerHTML = opts; $("#ow-screen").dataset.opts = opts; }
+      $("#ow-screen").hidden = ow.screens.length < 2;
+      if (document.activeElement !== $("#ow-screen")) $("#ow-screen").value = String(ow.screen);
+    }
+    $("#r-source").textContent = s.status + (s.fps ? " · " + s.fps + " reads/s" : "");
+    $("#r-map").textContent = (g.map_n ? "Map " + g.map_n + " · " : "") + (g.map || "not set (Map Bans page)");
+    $("#r-score").textContent = tri("left") + " " + g.left + " – " + g.right + " " + tri("right") + " · " + (g.over ? "map over" : (g.overtime ? "overtime, " : "") + "round " + g.round) +
+      (cfg.reader.scores ? (rd.left != null || rd.right != null ? " · read " + (rd.left == null ? "?" : rd.left) + "–" + (rd.right == null ? "?" : rd.right) : "") : " · set by hand");
+    $("#r-sides").textContent = tri("left") + " " + SIDE[g.left_side].toLowerCase() + ", " + tri("right") + " " + SIDE[g.right_side].toLowerCase();
+    $("#r-spec").textContent = rd.spectated || "–";
+    $("#r-timer").textContent = (rd.timer || "–") + (cfg.reader.timer_on ? "" : " (the overlay leaves a gap for Siege's own timer)");
+    var nLinks = (info.links || []).filter(function (l) { return l.link; }).length;
+    $("#r-cams").textContent = !cfg.cams.enabled ? "off" : (info.live_cam || "none") + (cfg.cams.live ? " (picked by hand)" : "") + " · " + nLinks + " cam link" + (nLinks === 1 ? "" : "s");
+    $("#r-stats").textContent = info.stats_status || "–";
+    $("#st-status").textContent = (info.stats_status || "") + (info.dissect ? "" : " The replay reader (r6-dissect) isn't installed with this version: type the stats in.");
+    var dl = (info.replay_folders || []).map(function (f) { return '<option value="' + esc(f) + '">'; }).join("");
+    if ($("#replay-folders").dataset.html !== dl) { $("#replay-folders").dataset.html = dl; $("#replay-folders").innerHTML = dl; }
+    $("#url-summary").textContent = "http://localhost:" + info.port + "/series-summary";
+    renderGame();
+    renderMapBans();
+    renderStats();
+    renderBoxes();
+    var port = info.port;
+    $("#url-local").textContent = "http://localhost:" + port + "/overlay";
+    $("#lan-box").hidden = !info.lan_url;
+    if (info.lan_url) $("#url-lan").textContent = info.lan_url + "/overlay";
+    ["#network", "#network-cams"].forEach(function (id) { if (document.activeElement !== $(id)) $(id).checked = !!cfg.allow_network; });
+    renderUpdate(info.update);
+    if ($("#cam-links").offsetParent) renderCams();
+  }
+
+  function load(first) {
+    return fetch("/api/state").then(function (r) { return r.json(); }).then(function (d) {
+      info = d;
+      var before = cfg && JSON.stringify([cfg.match, cfg.sponsors]);
+      if (first || !cfg) {
+        cfg = d.config; defaults = d.defaults;
+        buildTeams(); bindFields(document); fillFields(document);
+        loadLogos(); loadFonts();
+      } else {
+        // (the match, event, colours and sponsors can change from the GFX Engine's Global information)
+        ["allow_network", "match", "sponsors", "cams", "map_bans", "game", "event"].forEach(function (k) { cfg[k] = d.config[k]; });
+        cfg.overlay.global_accent = d.config.overlay.global_accent; cfg.overlay.global_accent2 = d.config.overlay.global_accent2;
+        if (document.activeElement !== $('[data-k="event"]')) $('[data-k="event"]').value = cfg.event || "";
+        if (JSON.stringify([cfg.match, cfg.sponsors]) !== before) loadLogos();
+      }
+      renderInfo();
+    });
+  }
+  function reloadConfig() {
+    return fetch("/api/state").then(function (r) { return r.json(); }).then(function (d) {
+      info = d; cfg = d.config; fillFields(document); renderInfo(); renderTeams();
+    });
+  }
+  window.onEngineGlobal = function () { loadLogos(); reloadConfig(); };
+
+  // --- preview: the game picture with the overlay on top --------------------------
+  var frameImg = $("#frame");
+  function fitPreview() { $("#preview-frame").style.transform = "scale(" + preview.clientWidth / 1920 + ")"; }
+  addEventListener("resize", fitPreview);
+  setInterval(fitPreview, 1000);
+  function refreshFrame() {
+    if (!preview.offsetParent) return setTimeout(refreshFrame, 1000);
+    var img = new Image();
+    img.onload = function () { frameImg.src = img.src; $("#no-frame").hidden = true; setTimeout(refreshFrame, 400); };
+    img.onerror = function () { $("#no-frame").hidden = false; frameImg.removeAttribute("src"); setTimeout(refreshFrame, 1000); };
+    img.src = "/api/frame.jpg?t=" + Date.now();
+  }
+  preview.addEventListener("click", function (e) {
+    var r = preview.getBoundingClientRect();
+    var x = Math.round((e.clientX - r.left) / r.width * 1920), y = Math.round((e.clientY - r.top) / r.height * 1080);
+    var mark = $("#mark");
+    mark.style.display = "block";
+    mark.style.left = (e.clientX - r.left) + "px";
+    mark.style.top = (e.clientY - r.top) + "px";
+    fetch("/api/pixel?x=" + x + "&y=" + y).then(function (r) { return r.json(); }).then(function (p) {
+      $("#picked").innerHTML = "<span>X <code>" + x + "</code> Y <code>" + y + "</code></span>" +
+        (p.hex ? '<span><span class="sw" style="background:' + p.hex + '"></span><code>' + p.hex + "</code></span>" : "<span class='note' style='margin:0'>no picture</span>") +
+        '<button id="copy-pick">Copy</button>';
+      $("#copy-pick").onclick = function () { navigator.clipboard.writeText(x + ", " + y + (p.hex ? " " + p.hex : "")); };
+    });
+  });
+
+  // --- buttons ---------------------------------------------------------------------
+  $$("#mode button").forEach(function (b) {
+    b.onclick = function () { post("/api/demo", { on: b.dataset.demo === "1" }).then(function (d) { info = d; renderInfo(); }); };
+  });
+  $("#ow-btn").onclick = function () {
+    post("/api/overlay-window", { open: !info.overlay_window.open }).then(function (d) { info = d; renderInfo(); });
+  };
+  $("#ow-screen").onchange = function () {
+    post("/api/overlay-window", { open: info.overlay_window.open, screen: Number(this.value) }).then(function (d) { info = d; renderInfo(); });
+  };
+  $$("#capture-mode button").forEach(function (b) {
+    b.onclick = function () { save("capture.mode", b.dataset.mode, true); fillFields(document); };
+  });
+  ["#network", "#network-cams"].forEach(function (id) {
+    $(id).onchange = function () { post("/api/network", { on: this.checked }).then(function (d) { info = d; cfg.allow_network = d.config.allow_network; renderInfo(); }); };
+  });
+  $$("[data-copy]").forEach(function (b) { b.onclick = function () { navigator.clipboard.writeText($("#" + b.dataset.copy).textContent); }; });
+  $$("[data-reset]").forEach(function (b) {
+    b.onclick = function () {
+      if (confirm("Put the " + b.parentNode.firstChild.textContent.trim().toLowerCase() + " settings back to the defaults?"))
+        post("/api/reset", { section: b.dataset.reset }).then(reloadConfig);
+    };
+  });
+  $("#colour-reset").onclick = function () {
+    save("overlay.colour", defaults.overlay.colour, true); save("overlay.colour2", defaults.overlay.colour2, true);
+    save("overlay.global_colour", false, true); fillFields(document); renderColour();
+  };
+  $('[data-k="overlay.global_colour"]').addEventListener("change", function () { setTimeout(renderColour, 0); });
+  $("#swap-sides").onclick = function () { post("/api/swap", {}).then(reloadConfig); };
+
+  // --- log ---------------------------------------------------------------------------
+  function pollLog() {
+    fetch("/api/log?after=" + logAfter).then(function (r) { return r.json(); }).then(function (d) {
+      var box = $("#log"), atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 4;
+      d.lines.forEach(function (l) {
+        logAfter = l.id;
+        var div = document.createElement("div");
+        div.className = l.level;
+        div.innerHTML = '<span class="t">' + l.time + "</span>";
+        div.appendChild(document.createTextNode(l.message));
+        box.appendChild(div);
+      });
+      if (atEnd) box.scrollTop = box.scrollHeight;
+    }).catch(function () {}).then(function () { setTimeout(pollLog, 1500); });
+  }
+
+  load(true).then(function () {
+    fitPreview();
+    refreshFrame();
+    pollLog();
+    setInterval(function () { load(false).catch(function () {}); }, 700);
+  });
+})();
+</script>
+<script>
+// Custom design: HUD Builder, built in, in its own window.
+document.getElementById("custom-design").addEventListener("click", async () => {
+  const r = await fetch("/api/custom-design", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  const d = await r.json().catch(() => ({}));
+  if (d.error) alert(d.error);
+});
+</script>
+</body>
+</html>
