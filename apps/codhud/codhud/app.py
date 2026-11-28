@@ -9,13 +9,14 @@ import re
 import mimetypes
 import os
 import socket
+import ssl
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
 from . import appearance, detect, fonts, mapbans, postgame
-from .cams import CamHub
+from .cams import CamHub, cam_links
 from .config import DATA_DIR, DEFAULTS, LOGO_DIR, WEB_DIR
 from hudbuilder import embed as hud_builder
 from hudbuilder import hudedit   # (HUD Builder > Game HUDs: changes saved over this HUD's pages)
@@ -222,7 +223,19 @@ class HudApp:
         return fields
 
     def publishers(self):
-        return self.cams.publishers(self.players(), self.config.get()["cams"].get("assign"))
+        """The Player Cams connected, each marked "hidden" when hidden on the Webcams page."""
+        cc = self.config.get()["cams"]
+        hidden = {str(h).lower() for h in cc.get("hidden") or ()}
+        pubs = self.cams.publishers(self.players(), cc.get("assign"))
+        for p in pubs:
+            p["hidden"] = (p.get("riot_id") or "").lower() in hidden
+        return pubs
+
+    def links(self, players=None):
+        """The cam links (VDO.Ninja etc.) typed on the Webcams page, matched to players."""
+        cc = self.config.get()["cams"]
+        return cam_links(cc.get("links"), self.players() if players is None else players,
+                         cc.get("assign"), cc.get("hidden"))
 
     def refresh_roster(self):
         """The two teams' rosters from the GFX Engine (for linking in-game names)."""
@@ -289,9 +302,11 @@ class HudApp:
         port = self.server.port if self.server else cfg["http_port"]
         lan = lan_ip() if cfg.get("allow_network") else None
         return {"config": cfg, "defaults": DEFAULTS, "scanner": self.scanner.info(), "update": self.updater.info(),
-                "players": self.players(), "cams": self.publishers(),
+                "players": self.players(), "cams": self.publishers(), "links": self.links(),
+                "https_port": self.server.https_port if self.server and self.server.httpsd else None,
                 "overlay_window": self.overlay_window.info() if self.overlay_window else {"available": False},
-                "port": port, "lan_url": f"http://{lan}:{port}" if lan else None, "data_dir": DATA_DIR,
+                "port": port, "lan_url": f"http://{lan}:{port}" if lan else None,
+                "lan_https_url": f"https://{lan}:{self.server.https_port}" if lan and self.server and self.server.httpsd else None, "data_dir": DATA_DIR,
                 "engine_connected": bool(self.engine.connected), "map_bans": mapbans.panel(cfg)}
 
     def map_bans_view(self, bo=None):
@@ -575,7 +590,8 @@ def make_handler(app):
                 while True:
                     new, state = app.hub.wait(version, timeout=1)
                     cams = app.publishers()
-                    msg = dict(state, cams=cams, demo=app.scanner.demo,
+                    links = [l for l in app.links() if l["link"]]
+                    msg = dict(state, cams=cams, links=links, demo=app.scanner.demo,
                                detector=app.config.get()["detector"].get("enabled", True))
                     if app.config.version != config_version:
                         config_version = app.config.version
@@ -788,12 +804,32 @@ def make_handler(app):
     return Handler
 
 
-class Server:
-    """The HTTP server in a background thread; can be restarted on a new host."""
+class TlsServer(ThreadingHTTPServer):
+    """The same server over https (for VDO.Ninja cam links when the overlay
+    is loaded from another PC). The handshake happens in each connection's
+    own thread, so a slow one holds nothing up."""
 
-    def __init__(self, app, host, port):
-        self.app, self.port = app, port
-        self.httpd = None
+    daemon_threads = True
+
+    def __init__(self, address, handler, context):
+        self.context = context
+        super().__init__(address, handler)
+
+    def finish_request(self, request, client_address):
+        try:
+            request = self.context.wrap_socket(request, server_side=True)
+        except (ssl.SSLError, OSError):
+            return  # e.g. a browser turning down the certificate
+        super().finish_request(request, client_address)
+
+
+class Server:
+    """The HTTP server (and its https twin) in background threads; can be
+    restarted on a new host."""
+
+    def __init__(self, app, host, port, https_port=None):
+        self.app, self.port, self.https_port = app, port, https_port
+        self.httpd = self.httpsd = None
         self._start(host)
 
     def _start(self, host):
@@ -801,24 +837,35 @@ class Server:
         self.httpd.daemon_threads = True
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.host = host
+        self.httpsd = None
+        if self.https_port:
+            try:
+                from .tls import server_context
+                context = server_context(os.path.join(DATA_DIR, "certs"), ["localhost", "127.0.0.1", lan_ip()])
+                if context:
+                    self.httpsd = TlsServer((host, self.https_port), make_handler(self.app), context)
+                    threading.Thread(target=self.httpsd.serve_forever, daemon=True).start()
+            except Exception as e:  # the HUD works without it; only cam links on other PCs need it
+                log(f"Couldn't start https on port {self.https_port} ({e}); cam links won't show on other PCs", "warn")
 
     def restart(self, host):
         if host == self.host:
             return
-        old = self.httpd
-        old.shutdown()
-        old.server_close()
+        self.stop()
         self._start(host)
 
     def stop(self):
-        self.httpd.shutdown()
-        self.httpd.server_close()
+        for server in (self.httpd, self.httpsd):
+            if server:
+                server.shutdown()
+                server.server_close()
 
 
 def start(app):
     """Start the web server and the scanner. Raises OSError if the port is taken."""
-    port = app.config.get()["http_port"]
-    app.server = Server(app, app.host(), port)
+    cfg = app.config.get()
+    port = cfg["http_port"]
+    app.server = Server(app, app.host(), port, cfg.get("https_port") or port + 10)
     app.scanner.start()
     app.start_following()
     threading.Thread(target=fonts.installed, daemon=True).start()   # (the font list, ready for the panel)

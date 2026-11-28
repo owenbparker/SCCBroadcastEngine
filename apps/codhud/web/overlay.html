@@ -47,11 +47,15 @@
              display: flex; align-items: center; justify-content: center; font: 400 24px "SCC condensed", "SCC fallback", sans-serif; letter-spacing: .01em; }
   .best-of span { transform: translateY(.06em); }
   /* The webcam: CDL's place, left of the game's player card. */
-  #cam { left: 1205px; top: 896px; width: 208px; height: 130px; background: #0c0d10; overflow: hidden;
+  /* (no backing colour: it only shows once a cam's picture is playing, and fades out with it) */
+  #cam { left: 1205px; top: 896px; width: 208px; height: 130px; background: transparent; overflow: hidden;
          transform: translateX(12px); transition: opacity .25s ease, transform .35s cubic-bezier(.2, .8, .2, 1); }
   #cam.on { transform: none; }
   #cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
   #cam video.on { opacity: 1; }
+  /* Cam links (VDO.Ninja etc.): every one kept loaded, only the spectated player's showing. */
+  #cam iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; background: transparent; }
+  #cam iframe.on { opacity: 1; }
   #cam .dummy { position: absolute; inset: 0; display: none; background: radial-gradient(circle at 50% 38%, #4a4c58, #1b1c22 72%); }
   #cam .dummy.on { display: block; }
   #cam .dummy i { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font: 600 11px "SCC fallback", sans-serif;
@@ -74,6 +78,7 @@
 <div class="part" id="pips"></div>
 <div class="part" id="cam"><div class="videos"></div><div class="dummy"><b></b><i>DEMO CAM</i></div></div>
 <div class="part" id="sponsor"></div>
+<script src="camlinks.js"></script>
 <script src="cams.js"></script>
 <script>
 (function () {

@@ -38,6 +38,7 @@ PORTS = [
     (8778, "VALORANT HUD (observer PC, overlay)", "val"),
     (8788, "VALORANT HUD (https, cams)", "val"),
     (8780, "Call of Duty HUD", "cod"),
+    (8790, "Call of Duty HUD (https, cam links)", "cod"),
     (8781, "Rocket League HUD", "rl"),
     (8784, "Smash Ultimate HUD", "smash"),
     (8785, "Overwatch HUD", "ow"),
