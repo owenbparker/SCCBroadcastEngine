@@ -59,6 +59,17 @@ def monitors():
     return [m[1:] for m in found]
 
 
+# Parts of the HUD each observer can turn off in their own window: the player
+# cams, the side bars (player tabs) and the buy-phase scoreboard.
+PARTS = ("cams", "sides", "board")
+
+
+def hide_query(shown):
+    """The overlay URL option for the parts turned off ("&hide=cams,board")."""
+    off = [part for part in PARTS if not shown.get(part, True)]
+    return f"&hide={','.join(off)}" if off else ""
+
+
 def gfx_base_url(text):
     """The GFX PC's address as http://host:port from whatever was typed:
     "192.168.2.40", "192.168.2.40:8778" or "http://192.168.2.40:8778/overlay"."""
@@ -165,12 +176,29 @@ class OverlayWindow:
         screens = monitors()
         return {"available": self.available, "open": self.window is not None,
                 "screens": [f"Screen {i + 1} ({w}×{h})" for i, (_, _, w, h) in enumerate(screens)],
-                "screen": min(int(self.config.get().get("overlay_screen") or 0), max(len(screens) - 1, 0))}
+                "screen": min(int(self.config.get().get("overlay_screen") or 0), max(len(screens) - 1, 0)),
+                "show": self.shown()}
 
-    def set(self, open_it, screen=None, url=None):
+    def shown(self):
+        """Which parts of the HUD this PC's window shows (all, unless this
+        PC's observer turned some off)."""
+        show = self.config.get().get("observer_show") or {}
+        return {part: show.get(part) is not False for part in PARTS}
+
+    def set(self, open_it, screen=None, url=None, show=None):
         """Open or close the window; url is a GFX PC's address to show its
-        HUD instead of this PC's ("" for this PC's)."""
+        HUD instead of this PC's ("" for this PC's); show turns parts of the
+        HUD on or off in this window only ({"cams": False}, say)."""
+        if show:
+            changes = {part: bool(show[part]) for part in PARTS if part in show}
+            if changes:
+                before = self.shown()
+                self.config.update({"observer_show": changes})
+                if self.window and self.shown() != before:
+                    self.window.load_url(self._target())
         if not self.available:
+            if show and open_it is None:
+                return  # (saved: used once the window can open)
             raise ValueError("The on-screen HUD window needs the Windows desktop app")
         if url is not None:
             target = gfx_base_url(url) if url else None
@@ -183,6 +211,8 @@ class OverlayWindow:
             self.config.update({"overlay_screen": int(screen)})
             if self.window:
                 self.rect = None  # move it on the next tick
+        if open_it is None:
+            return
         if open_it and not self.window:
             self.open()
         elif not open_it and self.window:
@@ -196,7 +226,7 @@ class OverlayWindow:
         # show blank in it. (This PC's own address counts as secure.)
         if self.url and not self.secure_url:
             self.secure_url = secure_base(self.url)
-        return f"{self.secure_url or self.url or f'http://127.0.0.1:{self.port}'}/overlay?fit=1{self.extra}"
+        return f"{self.secure_url or self.url or f'http://127.0.0.1:{self.port}'}/overlay?fit=1{self.extra}{hide_query(self.shown())}"
 
     def _screen_rect(self):
         screens = monitors() or [(0, 0, 1920, 1080)]

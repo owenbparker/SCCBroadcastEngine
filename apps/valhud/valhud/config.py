@@ -129,6 +129,10 @@ DEFAULTS = {
     "sponsor_seconds": 4,
     # Observer client: the GFX PC whose HUD to show.
     "observer_url": "",
+    # Observer client: the parts of the HUD this PC's "HUD on the game"
+    # window shows. This PC's own choice: the GFX PC's HUD, the stream and
+    # every other observer PC are unchanged.
+    "observer_show": {"cams": True, "sides": True, "board": True},
     # The SCC GFX Engine this HUD sends its game and series to (see valhud/enginelink.py).
     "gfx_engine": {"url": "", "name": "", "connected": False},
 }

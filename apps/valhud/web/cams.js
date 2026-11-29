@@ -17,7 +17,16 @@
 // the control panel beside their Riot ID: shown in a frame, in place of
 // their Player Cam. Every link is kept loaded too, and only goes on air
 // once its picture is playing (camlinks.js): never an empty or grey box.
+//
+// ?hide=cams (an observer PC's HUD-on-the-game window, its own choice): no
+// cams at all, none even connected.
 (function () {
+  var NO_CAMS = (new URLSearchParams(location.search).get("hide") || "").split(",").indexOf("cams") >= 0;
+  if (NO_CAMS) {
+    var noCams = document.createElement("style");
+    noCams.textContent = "#scc-cam, .scc-duo .scc-duo-cam { display: none !important; }";
+    document.head.appendChild(noCams);
+  }
   var ME = Math.random().toString(16).slice(2, 18);
   var BOX = { x: 480, y: 775, w: 300, h: 171 };   // the template's camera box (.CameraPosition)
 
@@ -321,7 +330,7 @@
     var cfg = s.config, m = s.game.match;
     // (a cam hidden in the control panel isn't shown, or kept open)
     var pubs = ((s.cams || {}).publishers || []).filter(function (p) { return !p.hidden; });
-    var on = (cfg.cams || {}).enabled !== false;
+    var on = !NO_CAMS && (cfg.cams || {}).enabled !== false;
     var links = on ? seatLinks(s) : {};
     setFonts(cfg.cams || {});
     var wanted = {};
