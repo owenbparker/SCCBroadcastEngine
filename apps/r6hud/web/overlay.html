@@ -13,9 +13,9 @@
       narrow (played: the winner's logo and the score; to come: who picks
       it, or DECIDER, and its name);
     - the team names (an option, Control > Show on the overlay > Team
-      names): each team's name in its colour and its side's picture (owen's
-      swords for attack, shield for defence), either side of the middle,
-      which is left clear for Siege's own round score and timer;
+      names): each team's name in its colour, its side's picture (owen's
+      swords for attack, shield for defence) and its rounds on this map,
+      either side of the middle, which is left clear for Siege's timer;
     - the spectated player's webcam (a cam link), bottom middle.
   Teams, logos, colours, the event and the series follow the GFX Engine's
   Global information; the maps follow the Map Bans page; the round score is
@@ -79,16 +79,18 @@
   .tbm.small .res span i { font-style: normal; }
   .tbm.small .res span i.w { color: var(--tb-red); }
 
-  /* --- the team names (the scores and timer between them are Siege's own) --- */
+  /* --- the team names and round scores (the timer between them is Siege's own) --- */
   #names { left: 0; top: 56px; width: 1920px; height: 68px; transform: translateY(-14px); }
   .tn { position: absolute; top: 0; height: 68px; display: flex; align-items: stretch; }
-  .tn.left { right: 1070px; flex-direction: row; }
-  .tn.right { left: 1070px; flex-direction: row-reverse; }
+  .tn.left { right: 1015px; flex-direction: row; }
+  .tn.right { left: 1015px; flex-direction: row-reverse; }
   .tn .nm { width: 150px; display: flex; align-items: center; justify-content: center; background: var(--tc); padding: 0 10px;
             box-sizing: border-box; overflow: hidden; }
   .tn .nm span { font: 400 36px var(--f-name); text-transform: uppercase; white-space: nowrap; line-height: 1; transform: translateY(.04em); }
   .tn .ic { width: 48px; display: grid; place-items: center; background: var(--tc2); }
   .tn .ic img { width: 30px; height: 30px; object-fit: contain; display: block; }
+  .tn .sc { width: 55px; display: grid; place-items: center; background: var(--tc2); }
+  .tn .sc b { font: 400 54px "SCC condensed", sans-serif; line-height: 1; transform: translateY(.06em); }
 
   /* --- the webcam: bottom middle, the player's name under it ---------------- */
   #cam { left: 812px; top: 856px; width: 296px; height: 166px; transform: translateY(14px); }
@@ -122,8 +124,8 @@
   <div id="maps"></div>
 </div>
 <div class="part" id="names">
-  <div class="tn left"><div class="nm" id="name-left"><span></span></div><div class="ic"><img id="side-left" src="assets/side-attack.png" alt=""></div></div>
-  <div class="tn right"><div class="nm" id="name-right"><span></span></div><div class="ic"><img id="side-right" src="assets/side-defence.png" alt=""></div></div>
+  <div class="tn left"><div class="nm" id="name-left"><span></span></div><div class="ic"><img id="side-left" src="assets/side-attack.png" alt=""></div><div class="sc"><b id="score-left">0</b></div></div>
+  <div class="tn right"><div class="nm" id="name-right"><span></span></div><div class="ic"><img id="side-right" src="assets/side-defence.png" alt=""></div><div class="sc"><b id="score-right">0</b></div></div>
 </div>
 <div class="part" id="cam"><div class="videos"></div><div class="dummy"><b></b><i>DEMO CAM</i></div><div class="cam-name"><span></span></div></div>
 <script src="camlinks.js"></script>
@@ -250,6 +252,9 @@
     ["left", "right"].forEach(function (side) {
       var icon = $("side-" + side), want = "assets/side-" + (g[side + "_side"] === "defence" ? "defence" : "attack") + ".png";
       if (icon.getAttribute("src") !== want) icon.setAttribute("src", want);
+      // The round score (read off the game, or set on Live Game > Round score).
+      var b = $("score-" + side), v = String(g[side] == null ? 0 : g[side]);
+      if (b.textContent !== v) b.textContent = v;
     });
   }
 
