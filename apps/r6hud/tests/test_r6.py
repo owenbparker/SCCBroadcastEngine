@@ -281,6 +281,12 @@ class AppTests(unittest.TestCase):
             self.app.roster = old_roster
             self.app.hub.state["spec_name"] = old_spec
 
+    def test_event_text_never_taken_from_global(self):
+        self.post("/api/config", {"path": "event", "value": "Grand Finals"})
+        self.app._engine_apply_global({"event": "VALORANT", "best_of": 3, "left": {"name": self.app.config.get()["match"]["left"]["name"] or "A"}}, fetch=lambda url: b"")
+        self.assertEqual(self.app.config.get()["event"], "Grand Finals")
+        self.post("/api/config", {"path": "event", "value": ""})
+
     def test_engine_fields(self):
         snap = self.app._engine_snapshot()
         f = snap["fields"] if "fields" in snap else snap
