@@ -107,6 +107,20 @@ class MapBansTests(unittest.TestCase):
         self.assertEqual((mapbans.maps(self.cfg, 3)[0]["map"], mapbans.maps(self.cfg, 3)[0]["picked_by"]), (p[4], "left"))
 
 
+class ConfigUpgradeTests(unittest.TestCase):
+    def test_cam_moves_down_only_if_never_moved(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "config.json")
+            with open(path, "w") as f:
+                json.dump({"overlay": {"layout": {"v": 1, "bar_y": 58, "cam_x": 812, "cam_y": 856, "cam_w": 296, "cam_h": 166}}}, f)
+            lay = Config(path).get()["overlay"]["layout"]
+            self.assertEqual((lay["cam_y"], lay["v"], lay["names_y"]), (878, 2, 56))
+            with open(path, "w") as f:
+                json.dump({"overlay": {"layout": {"v": 1, "cam_x": 700, "cam_y": 900, "cam_w": 296, "cam_h": 166}}}, f)
+            lay = Config(path).get()["overlay"]["layout"]
+            self.assertEqual((lay["cam_x"], lay["cam_y"]), (700, 900))
+
+
 def rnd(kills, plants=(), team=None):
     """A round in r6-dissect's shape: kills [(killer, victim, time)]."""
     names = ["a1", "a2", "a3", "a4", "a5", "b1", "b2", "b3", "b4", "b5"]

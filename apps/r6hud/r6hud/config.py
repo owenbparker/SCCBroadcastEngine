@@ -89,7 +89,8 @@ DEFAULTS = {
              "ot_left_side": "", "map": "", "planted": False, "recorded": False},
 
     # What the overlay shows (the BLAST style top bar and score bar).
-    "overlay": {"topbar": True, "scorebar": True, "maps": True, "round": True, "timer": True, "cam": True,
+    # (scorebar, round, timer and layout.bar_y: the old score bar, gone; kept as saved)
+    "overlay": {"topbar": True, "names": True, "scorebar": True, "maps": True, "round": True, "timer": True, "cam": True,
                 "sponsor": True,
                 # The HUD's primary colour (the top bar's accents) and secondary
                 # (its background); global_colour: the GFX Engine's Global primary
@@ -97,7 +98,8 @@ DEFAULTS = {
                 "colour": "#E4002B", "colour2": "#120C0F", "global_colour": True,
                 "global_accent": "", "global_accent2": "",
                 # The webcam: bottom middle (1920x1080 pixels).
-                "layout": {"v": 1, "bar_y": 58, "cam_x": 812, "cam_y": 856, "cam_w": 296, "cam_h": 166, "cam_name": True}},
+                "layout": {"v": 2, "bar_y": 58, "names_y": 56, "cam_x": 812, "cam_y": 878, "cam_w": 296, "cam_h": 166,
+                           "cam_name": True}},
     # The team names' font (installed on this PC, sent to the overlay so it
     # shows on any PC; the built-in condensed font when it isn't installed).
     "fonts": {"name": ""},
@@ -158,6 +160,17 @@ def set_path(data, path, value):
     return data
 
 
+def _upgrade(data):
+    """Saved settings from an older version, brought up to date (only what
+    was never changed by hand)."""
+    lay = (data.get("overlay") or {}).get("layout")
+    if isinstance(lay, dict) and (lay.get("v") or 1) < 2:
+        # The webcam moved down a little (as on BLAST R6 broadcasts): only if it's still where it started.
+        if (lay.get("cam_x"), lay.get("cam_y"), lay.get("cam_w"), lay.get("cam_h")) == (812, 856, 296, 166):
+            lay["cam_y"] = 878
+        lay["v"] = 2
+
+
 class Config:
     def __init__(self, path=CONFIG_PATH):
         self.path = path
@@ -174,6 +187,7 @@ class Config:
                 except OSError:
                     pass
             self.data = _merge(DEFAULTS, {k: v for k, v in saved.items() if k in DEFAULTS})
+            _upgrade(self.data)
         self.version = 0
 
     def get(self):
