@@ -39,8 +39,11 @@
   .tall .side { position: absolute; left: calc(15px * var(--k)); top: 48px; font-size: calc(25.4px * var(--k)); line-height: 25px; white-space: nowrap; }
   .tall .side b { font-weight: normal; margin-right: 6px; }
   .side i { font-style: normal; font-family: "Franklin Gothic Book", "Franklin Gothic Medium", "Franklin Gothic", Arial, sans-serif; }
-  .logo { position: absolute; width: calc(97.5px * var(--k)); height: calc(102.5px * var(--k)); object-fit: contain;
-          left: calc(var(--w) * 1px - 88.5px * var(--k)); top: calc(976.5px - 51.25px * var(--k)); }
+  /* The picking team's logo: always inside the white MAP PICK box (8 px clear
+     of its top and bottom, 10 px of its right edge, never over the words),
+     any shape of logo shrunk to fit. --lw: its width, set by fitLogo(). */
+  .logo { position: absolute; top: 946px; height: 58px; width: calc(var(--lw, 58) * 1px); left: calc(var(--w) * 1px - 10px - var(--lw, 58) * 1px);
+          object-fit: contain; object-position: center; }
   .logo[src=""] { display: none; }
 
   /* The vMix storyboard: MAP BANS zooms in (0.5 s), then each column flies
@@ -110,6 +113,14 @@
     span.style.fontSize = Math.max(16, Math.floor(size * 10) / 10) + "px";
   }
 
+  // The logo's width: up to 76 px (VALORANT's), less when the words in the
+  // box leave less room, so it never covers them or leaves the box.
+  function fitLogo(c) {
+    const box = c.querySelector(".bottom"), words = [".label", ".side"].map(q => c.querySelector(q));
+    const end = Math.max(0, ...words.map(e => e.offsetLeft + e.offsetWidth));
+    c.style.setProperty("--lw", Math.max(0, Math.min(76, box.clientWidth - 10 - end - 8)).toFixed(1));
+  }
+
   function render(v) {
     const key = JSON.stringify(v);
     if (key === shown) return;
@@ -137,8 +148,10 @@
       c.querySelector(".side").innerHTML = tall && chooser && s.side ? `<b>${esc(chooser.tricode || chooser.name)}</b><i>${SIDE[s.side]}</i>` : "";
       const logo = c.querySelector(".logo"), src = s.action === "pick" && team && team.logo ? "/" + team.logo : "";
       if (logo.getAttribute("src") !== src) logo.setAttribute("src", src);
+      fitLogo(c);
     });
     stage.classList.add("play");   // (the first data starts the storyboard)
+    if (document.fonts) document.fonts.ready.then(() => cols.forEach(fitLogo));   // (the words' real widths)
   }
 
   async function poll() {
