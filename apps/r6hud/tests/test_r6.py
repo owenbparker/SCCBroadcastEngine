@@ -92,6 +92,20 @@ class MapBansTests(unittest.TestCase):
         self.assertEqual(ms[0]["winner"], "left")
         self.assertEqual(mapbans.current(self.cfg, 3)["n"], 2)
 
+    def test_maps_and_picks_set_by_hand(self):
+        """The top bar's maps: the map and who picked it set on Maps (top bar) win over the veto."""
+        p = mapbans.CURRENT_POOL
+        veto(self.cfg, 3, p[:8])
+        self.cfg["map_bans"]["picks"] = {"1": {"map": "Oregon", "by": "right"}, "2": {"by": "decider"},
+                                         "3": {"map": "Not a map", "by": "left"}}
+        ms = mapbans.maps(self.cfg, 3)
+        self.assertEqual((ms[0]["map"], ms[0]["picked_by"], ms[0]["decider"]), ("Oregon", "right", False))
+        self.assertEqual((ms[0]["veto_map"], ms[0]["veto_by"]), (p[4], "left"))
+        self.assertEqual((ms[1]["map"], ms[1]["picked_by"], ms[1]["decider"]), (p[5], None, True))
+        self.assertEqual((ms[2]["map"], ms[2]["picked_by"], ms[2]["decider"]), (p[8], "left", False))   # (unknown map: the veto's)
+        self.cfg["map_bans"]["picks"] = {"1": {"map": "", "by": ""}}
+        self.assertEqual((mapbans.maps(self.cfg, 3)[0]["map"], mapbans.maps(self.cfg, 3)[0]["picked_by"]), (p[4], "left"))
+
 
 def rnd(kills, plants=(), team=None):
     """A round in r6-dissect's shape: kills [(killer, victim, time)]."""
@@ -219,6 +233,15 @@ class AppTests(unittest.TestCase):
         d = self.post("/api/rounds", {"left": 0, "right": 0})
         self.assertEqual(d["game"]["map_n"], 2)
         self.assertEqual(d["game"]["map"], p[5])
+
+    def test_swap_sides_flips_picks(self):
+        self.post("/api/config", {"changes": {"map_bans": {"picks": {"1": {"map": "Bank", "by": "left"}, "2": {"by": "decider"}}}}})
+        self.app.swap_sides()
+        picks = self.app.config.get()["map_bans"]["picks"]
+        self.assertEqual(picks["1"], {"map": "Bank", "by": "right"})
+        self.assertEqual(picks["2"], {"by": "decider"})
+        self.app.swap_sides()
+        self.post("/api/config", {"path": "map_bans.picks", "value": {}})
 
     def test_engine_fields(self):
         snap = self.app._engine_snapshot()

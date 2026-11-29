@@ -30,6 +30,9 @@ The control panel keeps it in config["map_bans"]:
                 the picks and the decider: the side the team choosing it
                 starts on
     results     {"<map n>": {"left": rounds, "right": rounds, "winner": side}}
+    picks       {"<map n>": {"map": name, "by": "left"/"right"/"decider"}}: set
+                by hand on the Maps played list (the top bar's maps); either
+                one left out (or "") follows the veto
     tournament_logo   the GFX Engine's Global tournament logo (logos/...)
 """
 
@@ -146,6 +149,8 @@ def maps(cfg, bo):
     starts on which side ({"left": "attack"...} once the side is picked)."""
     n = fmt(bo)
     results = (cfg.get("map_bans") or {}).get("results") or {}
+    picks = (cfg.get("map_bans") or {}).get("picks") or {}
+    known = set(all_maps(cfg))
     by_map = {s["map_n"]: s for s in steps(cfg, n) if s["map_n"]}
     out = []
     for i in range(1, n + 1):
@@ -158,10 +163,21 @@ def maps(cfg, bo):
         start = None
         if st.get("side") and st.get("side_team"):
             start = {st["side_team"]: st["side"], other(st["side_team"]): "defence" if st["side"] == "attack" else "attack"}
-        out.append({"n": i, "map": st.get("map") or "", "short": SHORT.get(st.get("map"), st.get("map") or ""),
-                    "picked_by": st.get("team") if st.get("action") == "pick" else None,
-                    "decider": st.get("action") == "decider", "score": score, "winner": winner, "done": bool(winner),
-                    "start": start, "side_team": st.get("side_team"), "ot_team": st.get("ot_team")})
+        # Set by hand (Maps played): the map, and who picked it (or the decider).
+        p = picks.get(str(i)) if isinstance(picks.get(str(i)), dict) else {}
+        name = p.get("map") if p.get("map") in known else st.get("map") or ""
+        picked_by = st.get("team") if st.get("action") == "pick" else None
+        decider = st.get("action") == "decider"
+        if p.get("by") in ("left", "right"):
+            picked_by, decider = p["by"], False
+        elif p.get("by") == "decider":
+            picked_by, decider = None, True
+        out.append({"n": i, "map": name, "short": SHORT.get(name, name),
+                    "picked_by": picked_by, "decider": decider, "score": score, "winner": winner, "done": bool(winner),
+                    "start": start, "side_team": st.get("side_team"), "ot_team": st.get("ot_team"),
+                    "set_map": name if p.get("map") in known else "", "set_by": p.get("by") or "",
+                    "veto_map": st.get("map") or "",
+                    "veto_by": st.get("team") if st.get("action") == "pick" else "decider" if st.get("action") == "decider" else ""})
     return out
 
 

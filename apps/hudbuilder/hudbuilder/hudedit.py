@@ -768,7 +768,7 @@ DESIGNS = [
     ("smash", "smash-scoreboard", "Crews scoreboard", "/scoreboard", "Overlay"),
     ("overwatch", "ow-overlay", "Overwatch HUD", "/overlay", "In-game HUD (all three styles)"),
     ("overwatch", "ow-mapbans", "Map bans", "/map-bans?bg=0", "Board"),
-    ("r6", "r6-topbar", "BLAST style top bar", "/overlay", "In-game HUD"),
+    ("r6", "r6-topbar", "R6 HUD (Figma top bar)", "/overlay", "In-game HUD"),
     ("r6", "r6-mapbans", "Map bans", "/map-bans", "Board"),
     ("r6", "r6-summary", "Series summary", "/series-summary", "Board"),
     ("lol", "lol-draft-scc27", "Draft SCC 2027 (fearless)", "/draft?layout=scc27", "Champ select"),

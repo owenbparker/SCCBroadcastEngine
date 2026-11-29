@@ -37,7 +37,8 @@
   .mb-step .who { color: var(--muted); font-size: 12px; }
   .mb-mode { color: var(--muted); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; margin: 10px 0 0; }
   .mb-results { display: grid; gap: 6px; }
-  .mb-result { display: grid; grid-template-columns: 70px minmax(0, 1fr) 80px 80px 150px; gap: 10px; align-items: center; font-size: 13px; }
+  .mb-result { display: grid; grid-template-columns: 60px minmax(0, 1fr) minmax(0, 1fr) 70px 70px 150px; gap: 10px; align-items: center; font-size: 13px; }
+  .mb-result.head { color: var(--muted); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
   .mb-result .mode { color: var(--muted); font-size: 12px; }
   .mb-pools { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
   .mb-pools .checks label { display: flex; align-items: center; gap: 8px; margin: 4px 0; color: var(--text); font-size: 13px; }
@@ -327,8 +328,8 @@
   </section>
 
   <section class="wide" data-page="mapbans">
-    <h2>Maps played</h2>
-    <p class="note" style="margin-top:0">Filled in when a map is won (from the round score), or type it. The higher score wins, or pick the winner.</p>
+    <h2>Maps (top bar)</h2>
+    <p class="note" style="margin-top:0">The maps on the overlay's top bar. Each map and who picked it follow the veto above, or set them here (the picking team's logo shows on the map; "Decider" for the last one). Scores fill in when a map is won (from the round score), or type them. The higher score wins, or pick the winner.</p>
     <div class="mb-results" id="mb-results"></div>
   </section>
 
@@ -762,16 +763,30 @@
     }
     // The maps played.
     var games = mb["maps" + mbFormat], rbox = $("#mb-results");
-    var rkey = JSON.stringify([games, cfg.match.left.tricode, cfg.match.right.tricode]);
+    var rkey = JSON.stringify([games, mb.maps, cfg.match.left.tricode, cfg.match.right.tricode]);
     if (force || rbox.dataset.key !== rkey && !rbox.contains(document.activeElement)) {
       rbox.dataset.key = rkey;
-      rbox.innerHTML = games.map(function (g) {
+      var poolMaps = mb.maps || [];
+      rbox.innerHTML = '<div class="mb-result head"><span></span><span>Map</span><span>Picked by</span><span>' + esc(tri("left")) + "</span><span>" + esc(tri("right")) + "</span><span>Winner</span></div>" +
+        games.map(function (g) {
         var sc = function (side) { return '<input type="number" min="0" placeholder="' + esc(tri(side)) + '" data-score="' + side + '" data-game="' + g.n + '" value="' + (g.score[side] == null ? "" : g.score[side]) + '">'; };
         var cur = (cfg.map_bans.results || {})[String(g.n)] || {};
-        return '<div class="mb-result"><b>Map ' + g.n + '</b><span>' + (g.map ? esc(g.map) : "–") + (g.decider ? ' <span class="mode">decider</span>' : g.picked_by ? ' <span class="mode">' + esc(tri(g.picked_by)) + " pick</span>" : "") + "</span>" +
+        var vetoBy = g.veto_by === "decider" ? "Decider" : g.veto_by ? tri(g.veto_by) + " pick" : "";
+        var mapSel = '<select data-pick-map="' + g.n + '"><option value="">' + (g.veto_map ? "From the veto: " + esc(g.veto_map) : "From the veto (not set)") + "</option>" +
+          poolMaps.map(function (m) { return "<option" + (m === g.set_map ? " selected" : "") + ">" + esc(m) + "</option>"; }).join("") + "</select>";
+        var bySel = '<select data-pick-by="' + g.n + '"><option value="">' + (vetoBy ? "From the veto: " + esc(vetoBy) : "From the veto (no one)") + "</option>" +
+          ["left", "right"].map(function (s) { return '<option value="' + s + '"' + (g.set_by === s ? " selected" : "") + ">" + esc(tri(s)) + " picked it</option>"; }).join("") +
+          '<option value="decider"' + (g.set_by === "decider" ? " selected" : "") + ">Decider</option></select>";
+        return '<div class="mb-result"><b>Map ' + g.n + "</b>" + mapSel + bySel +
           sc("left") + sc("right") + '<select data-winner="' + g.n + '"><option value="">' + (g.winner && !cur.winner ? "Winner: " + esc(tri(g.winner)) : "Winner: by score") + "</option>" +
           ["left", "right"].map(function (s) { return '<option value="' + s + '"' + (cur.winner === s ? " selected" : "") + ">" + esc(tri(s)) + " won</option>"; }).join("") + "</select></div>";
       }).join("");
+      var savePick = function (n, patch) {
+        var p = Object.assign({}, (cfg.map_bans.picks || {})[n] || {}, patch), picks = {};
+        picks[n] = p; mbSave({ picks: picks });
+      };
+      $$("[data-pick-map]", rbox).forEach(function (sel) { sel.onchange = function () { savePick(sel.dataset.pickMap, { map: sel.value }); }; });
+      $$("[data-pick-by]", rbox).forEach(function (sel) { sel.onchange = function () { savePick(sel.dataset.pickBy, { by: sel.value }); }; });
       var saveResult = function (n, patch) {
         var r = Object.assign({}, (cfg.map_bans.results || {})[n] || {}, patch);
         var res = {}; res[n] = r; mbSave({ results: res });

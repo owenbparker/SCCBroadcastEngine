@@ -124,7 +124,7 @@ DEFAULTS = {
     # format's steps and the maps' results.
     "map_bans": {"pool": None, "custom": [], "team_a": "left",
                  "bo1": {"steps": []}, "bo3": {"steps": []}, "bo5": {"steps": []},
-                 "results": {}, "tournament_logo": ""},
+                 "results": {}, "picks": {}, "tournament_logo": ""},
 
     # The SCC GFX Engine this HUD sends its match and series to (see r6hud/enginelink.py).
     "gfx_engine": {"url": "", "name": "", "connected": False},

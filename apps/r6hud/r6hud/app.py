@@ -143,6 +143,13 @@ class HudApp:
                 r["winner"] = flip[r["winner"]]
             results[k] = r
         self.config.set("map_bans.results", results)
+        picks = {}
+        for k, p in (mb.get("picks") or {}).items():
+            p = dict(p or {})
+            if p.get("by") in flip:
+                p["by"] = flip[p["by"]]
+            picks[k] = p
+        self.config.set("map_bans.picks", picks)
         self.config.set("map_bans.team_a", flip.get(mb.get("team_a"), "right"))
         self.changed_config()
         log(f"Sides swapped: {m['right']['name'] or 'right team'} on the left")

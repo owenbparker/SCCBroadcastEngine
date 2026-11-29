@@ -6,10 +6,12 @@
 <!--
   The overlay: a 1920x1080 browser source for vMix / OBS, laid over the
   game, in the style of a BLAST R6 broadcast:
-    - the top strip: the tournament logo and event name (left), the teams'
-      logos round the series score (middle), and the maps: each one played
-      with its score, the one being played LIVE with its picture, the ones
-      to come (right);
+    - the top bar (owen's Figma design, R6 Game 1/2/3): sponsors and the
+      event name (left), the teams' logos round the series pips and the
+      tournament logo (middle), and the maps (right): the one being played
+      wide (CURRENT, who picked it, its name, its picture), the others
+      narrow (played: the winner's logo and the score; to come: who picks
+      it, or DECIDER, and its name);
     - the score bar: each team's name in its colour, its side (attack or
       defence) and its rounds won on this map, the timer in the middle (or a
       see-through gap, so Siege's own timer shows), ROUND n under it;
@@ -29,39 +31,46 @@
   img.logo { object-fit: contain; display: block; }
   img.logo:not([src]), img.logo[src=""] { visibility: hidden; }
 
-  /* --- the top strip ------------------------------------------------------ */
-  #topbar { left: 0; top: 0; width: 1920px; height: 54px; background: var(--secondary); transform: translateY(-54px);
-            box-shadow: 0 1px 0 rgba(255, 255, 255, .06); }
-  #topbar .event { position: absolute; left: 36px; top: 0; height: 54px; display: flex; align-items: center; gap: 18px; }
-  #topbar .event img { height: 30px; max-width: 150px; }
-  #topbar .event .bar { width: 3px; height: 30px; background: var(--primary); }
-  #topbar .event span { font: 700 17px "SCC fallback", sans-serif; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; }
-  #topbar .series { position: absolute; left: 960px; top: 0; height: 54px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; }
-  #topbar .series img { width: 40px; height: 40px; }
-  #topbar .pips { display: flex; align-items: center; gap: 10px; }
-  #topbar .pip { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 2.5px var(--primary); }
-  #topbar .pip.won { background: var(--primary); }
-  #topbar .mapno { width: 36px; height: 36px; border-radius: 50%; background: var(--primary); display: grid; place-items: center;
-                   font: 400 25px "SCC condensed", sans-serif; box-shadow: 0 0 0 3px rgba(0, 0, 0, .35), 0 0 0 5px var(--primary); margin: 0 4px; }
-  #topbar .mapno span { transform: translateY(.06em); }
-  #topbar .maps { position: absolute; right: 14px; top: 4px; height: 46px; display: flex; gap: 8px; }
-  .mtile { position: relative; height: 46px; width: 92px; border-radius: 6px; overflow: hidden; background: #26201f center / cover no-repeat;
-           box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .25); }
-  .mtile.next { filter: grayscale(.85) brightness(.55); }
-  .mtile.done { width: 92px; background: #221c1d; display: flex; align-items: center; justify-content: center; gap: 6px; }
-  .mtile.done img { width: 30px; height: 30px; }
-  .mtile.done b { font: 400 25px "SCC condensed", sans-serif; letter-spacing: .02em; transform: translateY(.06em); }
-  .mtile.done b i { font-style: normal; color: var(--primary); }
-  .mtile.live { width: 300px; box-shadow: inset 0 0 0 2px var(--primary); }
-  .mtile.live::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0, 0, 0, .1), rgba(0, 0, 0, .75)); }
-  .mtile .tag { position: absolute; left: 10px; top: 11px; padding: 2px 8px; border-radius: 4px; background: var(--primary);
-                font: 800 14px "SCC fallback", sans-serif; letter-spacing: .08em; }
-  .mtile .name { position: absolute; right: 12px; top: 0; height: 46px; display: flex; align-items: center;
-                 font: 700 17px "SCC fallback", sans-serif; letter-spacing: .08em; text-transform: uppercase; text-shadow: 0 1px 3px #000; }
-  .mtile.next .name { left: 0; right: 0; justify-content: center; font-size: 12px; }
-  #sponsor { position: absolute; left: 600px; top: 7px; width: 150px; height: 40px; }
+  /* --- the top bar (Figma: R6 Game 1/2/3, 1920x53) ------------------------ */
+  @font-face { font-family: "R6 DIN"; font-weight: 400; src: local("DIN 2014 Narrow"), local("DIN2014-Narrow"), local("DIN 2014 Narrow Regular"),
+               url("/fonts/local/DIN%202014%20Narrow"), url("fonts/BarlowCondensed-500.woff2") format("woff2"); }
+  @font-face { font-family: "R6 DIN"; font-weight: 700; src: local("DIN 2014 Narrow Bold"), local("DIN2014-NarrowBold"),
+               url("fonts/BarlowCondensed-700.woff2") format("woff2"); }
+  #topbar { --tb-red: #FC003B; left: 0; top: 0; width: 1920px; height: 53px; overflow: hidden; transform: translateY(-53px);
+            background: #0a0d13 url("assets/topbar-bg.png") 0 0 / 1920px 53px no-repeat; font-family: "R6 DIN", "SCC fallback", sans-serif; }
+  #topbar .div { position: absolute; left: 211px; top: 10px; width: 1px; height: 32px; background: var(--tb-red); }
+  #topbar .event { position: absolute; left: 244px; top: 0; width: 556px; height: 53px; display: flex; align-items: center; }
+  #topbar .event span { font-weight: 700; font-size: 12px; text-transform: uppercase; white-space: nowrap; line-height: 1; }
+  #topbar > img.logo { position: absolute; }
+  #s-left, #s-right { top: 9.5px; width: 57px; height: 34px; }
+  #t-logo { left: 941.5px; top: 5px; width: 37px; height: 43px; }
+  .pip { position: absolute; top: 17.15px; width: 17.7px; height: 17.7px; box-sizing: border-box; border-radius: 50%;
+         border: 1.71px solid #fff; background: #111823; }
+  .pip.won::after { content: ""; position: absolute; left: 1.15px; top: 1.15px; width: 12px; height: 12px; border-radius: 50%; background: var(--pc); }
+  #sponsor { position: absolute; left: 24px; top: 9px; width: 163px; height: 35px; }
   #sponsor img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .4s ease; }
   #sponsor img.on { opacity: 1; }
+  /* the maps: each a card, its picture at half strength over the dark blue */
+  .tbm { position: absolute; top: 0; height: 53px; border-radius: 5px; background: #0d121a; overflow: hidden;
+         box-shadow: inset 0 0 0 1px var(--tb-red), 0 0 0 1px var(--tb-red); }
+  .tbm .art { position: absolute; inset: 0; background: center / cover no-repeat; opacity: .5; }
+  .tbm .tag { position: absolute; left: 0; top: 17px; width: 64px; height: 18px; border-radius: 0 3px 3px 0; background: var(--tb-red);
+              font-weight: 700; font-size: 12px; line-height: 18px; text-indent: 10px; }
+  .tbm .who { position: absolute; top: 9px; height: 34px; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 7px; }
+  .tbm .who img { position: static; width: 34px; height: 34px; object-fit: contain; }
+  .tbm .who b, .tbm .name { font-size: 20px; white-space: nowrap; text-transform: uppercase; line-height: 1; }
+  .tbm .who b { font-weight: 700; }
+  .tbm .name { position: absolute; left: 63.5%; right: 21px; top: 0; height: 53px; display: flex; align-items: center; justify-content: flex-end; font-weight: 400; }
+  .tbm.narrow .who { left: 74px; right: auto; justify-content: flex-start; }
+  .tbm.narrow .name { left: 66%; right: 14px; }
+  .tbm.small .lines { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+  .tbm.small .lines b { font-weight: 700; font-size: 16px; line-height: 1; white-space: nowrap; text-transform: uppercase; }
+  .tbm.small .lines i { font-style: normal; font-weight: 400; font-size: 14px; line-height: 1; color: var(--tb-red); white-space: nowrap; text-transform: uppercase; }
+  .tbm.small .res { position: absolute; left: 8px; top: 14.5px; height: 24px; display: flex; align-items: center; gap: 7px; }
+  .tbm.small .res img { position: static; width: 40px; height: 24px; }
+  .tbm.small .res span { font-size: 20px; font-weight: 400; line-height: 1; display: flex; gap: 9px; }
+  .tbm.small .res span i { font-style: normal; }
+  .tbm.small .res span i.w { color: var(--tb-red); }
 
   /* --- the score bar ------------------------------------------------------- */
   #scorebar { left: 960px; top: 58px; height: 68px; margin-left: -470px; width: 940px; transform: translateY(-20px); }
@@ -116,10 +125,14 @@
   <symbol id="i-bomb" viewBox="0 0 32 32"><path fill="#fff" d="M13 6h6v3h-6zm-4 5h14l2 3v12l-2 2H9l-2-2V14zm4 5v7h2v-7zm4 0v7h2v-7z"/></symbol>
 </svg>
 <div class="part" id="topbar">
-  <div class="event"><img class="logo" id="t-logo" alt=""><div class="bar"></div><span id="event"></span></div>
   <div id="sponsor"></div>
-  <div class="series"><img class="logo" id="s-left" alt=""><div class="pips" id="pips-left"></div><div class="mapno"><span id="mapno">1</span></div><div class="pips" id="pips-right"></div><img class="logo" id="s-right" alt=""></div>
-  <div class="maps" id="maps"></div>
+  <div class="div"></div>
+  <div class="event" id="event-box"><span id="event"></span></div>
+  <img class="logo" id="s-left" alt="">
+  <div id="pips"></div>
+  <img class="logo" id="t-logo" alt="">
+  <img class="logo" id="s-right" alt="">
+  <div id="maps"></div>
 </div>
 <div class="part" id="scorebar">
   <div class="side left"><div class="tname" id="name-left"><span></span></div><div class="tscore"><svg><use href="#i-attack"/></svg><b id="score-left">0</b></div></div>
@@ -150,17 +163,78 @@
   }
   // A long team name shrinks to fit its box (again every half second: its font can load later).
   function fit() {
-    Array.prototype.forEach.call(document.querySelectorAll(".tname, #event"), function (el) {
-      var span = el.tagName === "SPAN" ? el : el.firstChild, box = el.tagName === "SPAN" ? null : el;
-      if (!span || !box) return;
+    // [box, the text in it, the space kept free, the smallest size]
+    var jobs = [];
+    Array.prototype.forEach.call(document.querySelectorAll(".tname"), function (el) { jobs.push([el, el.firstChild, 36, 14]); });
+    jobs.push([$("event-box"), $("event"), 0, 8]);
+    Array.prototype.forEach.call(document.querySelectorAll("#maps [data-fit]"), function (el) { jobs.push([el.parentNode, el, Number(el.dataset.fit) || 0, 9]); });
+    jobs.forEach(function (j) {
+      var box = j[0], span = j[1];
+      if (!span || !box || span.nodeType !== 1) return;
       span.style.fontSize = "";
-      var max = parseFloat(getComputedStyle(span).fontSize), lo = 14, hi = max, room = box.clientWidth - 36;
+      var max = parseFloat(getComputedStyle(span).fontSize), lo = Math.min(j[3], max), hi = max, room = box.clientWidth - j[2];
       if (span.scrollWidth <= room) return;
       while (hi - lo > 0.5) { var mid = (lo + hi) / 2; span.style.fontSize = mid + "px"; if (span.scrollWidth <= room) lo = mid; else hi = mid; }
       span.style.fontSize = lo + "px";
     });
   }
   if (document.fonts) document.fonts.addEventListener("loadingdone", fit);
+
+  // --- the top bar -----------------------------------------------------------------
+  var RED = "#FC003B";
+  // The team's short name; with none, a short team name as it is, or its initials.
+  function tri(t) {
+    var n = String(t.tricode || t.name || "").trim();
+    if (!t.tricode && n.length > 6) n = n.split(/\s+/).map(function (w) { return w.charAt(0); }).join("").slice(0, 4);
+    return n.toUpperCase();
+  }
+  function logoImg(path, cls) { return path ? '<img class="logo' + (cls ? " " + cls : "") + '" src="' + esc(src(path)) + '" alt="">' : ""; }
+  function topbar(m) {
+    $("event").textContent = look.event || "";
+    setImg($("t-logo"), look.tournament_logo);
+    // The series: a pip per map needed to win, the inner ones lit first in the team's colour.
+    var need = Math.max(1, Math.ceil((Number(m.best_of) || 1) / 2)), pips = "";
+    ["left", "right"].forEach(function (side) {
+      var t = m[side] || {}, c = hex(t.color, side === "left" ? "#1A80AC" : "#E15936");
+      for (var k = 0; k < need; k++) {
+        var cx = side === "left" ? 918 - 28 * k : 1001 + 28 * k;
+        pips += '<div class="pip' + ((t.wins || 0) > k ? " won" : "") + '" style="left:' + (cx - 8.85).toFixed(2) + "px;--pc:" + c + '"></div>';
+      }
+    });
+    $("pips").innerHTML = pips;
+    // The logos sit 15px out from the outer pips (as in the design, for a best of 3).
+    var reach = 28 * (need - 1);
+    $("s-left").style.left = (809 - Math.max(0, reach - 28)) + "px";
+    $("s-right").style.left = (1053 + Math.max(0, reach - 28)) + "px";
+    // The maps, right to left from x 1837: the one being played wide, the others narrow.
+    var list = (look.maps || []).slice(), cur = list.filter(function (x) { return !x.done; })[0];
+    var gap = 16, small = 90, right = 1837, room = right - 1130;
+    var wide = Math.max(220, Math.min(409, room - (list.length - 1) * (small + gap)));
+    var widths = list.map(function (x) { return cur && x.n === cur.n ? wide : small; });
+    var total = widths.reduce(function (a, b) { return a + b; }, 0) + gap * Math.max(0, list.length - 1), x0 = right - total;
+    $("maps").innerHTML = list.map(function (x, i) {
+      var left = x0, art = (look.art || {})[x.map] || "", by = x.picked_by ? m[x.picked_by] || {} : null;
+      for (var j = 0; j < i; j++) left += widths[j] + gap;
+      var box = '<div class="tbm' + (widths[i] === small ? " small" : wide < 409 ? " narrow" : "") + '" data-map="' + x.n + '" style="left:' + left + "px;width:" + widths[i] + 'px">' +
+        '<div class="art"' + (art ? ' style="background-image:url(&quot;' + esc(art) + '&quot;)"' : "") + "></div>";
+      var who = x.decider ? "DECIDER" : by ? tri(by) + " PICK" : "MAP " + x.n;
+      if (widths[i] !== small) {
+        // CURRENT, who picked it (their logo), the map's name.
+        return box + '<div class="tag">CURRENT</div>' +
+          '<div class="who">' + (by ? logoImg(by.logo) : "") + "<b>" + esc(who) + "</b></div>" +
+          '<div class="name"><span data-fit="0">' + esc(wide < 409 ? x.short || x.map : x.map || "") + "</span></div></div>";
+      }
+      if (x.done) {
+        // Played: the winner's logo, the score (the winner's rounds in red).
+        var w = m[x.winner] || {}, s = x.score || {};
+        return box + '<div class="res">' + logoImg(w.logo) + "<span>" +
+          '<i class="' + (x.winner === "left" ? "w" : "") + '">' + (s.left == null ? "" : s.left) + "</i>" +
+          '<i class="' + (x.winner === "right" ? "w" : "") + '">' + (s.right == null ? "" : s.right) + "</i></span></div></div>";
+      }
+      // To come: who picks it (or DECIDER) over the map's name.
+      return box + '<div class="lines"><b data-fit="8">' + esc(who) + '</b><i data-fit="8">' + esc(x.short || x.map || "TBD") + "</i></div></div>";
+    }).join("");
+  }
 
   function build() {
     var m = look.match, g = look.game || {}, root = document.documentElement.style;
@@ -178,37 +252,16 @@
         el.parentNode.style.setProperty("--tc2", shade(c, .72));
         el.firstChild.textContent = t.name || "";
         setImg($("s-" + side), t.logo);
-        // The series: a pip per map needed to win, lit once won (inner ones first).
-        var need = Math.max(1, Math.ceil((Number(m.best_of) || 1) / 2)), html = "";
-        for (var k = 0; k < need; k++) html += '<div class="pip' + ((t.wins || 0) > k ? " won" : "") + '"></div>';
-        $("pips-" + side).innerHTML = html;
-        $("pips-" + side).style.flexDirection = side === "left" ? "row-reverse" : "row";
       });
-      setImg($("t-logo"), look.tournament_logo);
-      $("event").textContent = look.event || "";
-      // The maps: played (score, winner's logo), LIVE (the one being played), to come.
-      var cur = (look.maps || []).filter(function (x) { return !x.done; })[0];
-      $("maps").innerHTML = (look.maps || []).map(function (x) {
-        var art = (look.art || {})[x.map] || "";
-        if (x.done) {
-          var w = m[x.winner] || {}, s = x.score || {}, hi = Math.max(s.left || 0, s.right || 0), lo = Math.min(s.left || 0, s.right || 0);
-          return '<div class="mtile done">' + (w.logo ? '<img class="logo" src="' + esc(src(w.logo)) + '" alt="">' : "") + "<b><i>" + hi + "</i>-" + lo + "</b></div>";
-        }
-        var live = cur && x.n === cur.n;
-        if (!x.map && !live) return "";
-        return '<div class="mtile ' + (live ? "live" : "next") + '" style="background-image:' + (art ? 'url(&quot;' + esc(art) + '&quot;)' : "none") + '">' +
-          (live ? '<span class="tag">LIVE</span>' : "") + '<span class="name">' + esc(live ? x.map || "MAP " + x.n : x.short || x.map) + "</span></div>";
-      }).join("");
+      topbar(m);
       var lay = Object.assign({ cam_x: 812, cam_y: 856, cam_w: 296, cam_h: 166, cam_name: true }, (look.overlay || {}).layout), cs = $("cam").style;
       cs.left = lay.cam_x + "px"; cs.top = lay.cam_y + "px"; cs.width = lay.cam_w + "px"; cs.height = lay.cam_h + "px";
       $("scorebar").style.top = (Number(lay.bar_y) >= 0 && lay.bar_y !== "" && lay.bar_y != null ? Number(lay.bar_y) : 58) + "px";
-      $("topbar").querySelector(".event .bar").style.display = look.event || look.tournament_logo ? "" : "none";
       $("cam").classList.toggle("noname", lay.cam_name === false);
       fit();
       if (document.fonts) document.fonts.ready.then(fit);
     }
     // The map being played: rounds, sides, the round number, the timer.
-    $("mapno").textContent = g.map_n || "";
     ["left", "right"].forEach(function (side) {
       var b = $("score-" + side), v = String(g[side] == null ? 0 : g[side]);
       if (b.textContent !== v) b.textContent = v;
