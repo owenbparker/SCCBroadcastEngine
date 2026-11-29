@@ -10,9 +10,12 @@ import re
 import socket
 import threading
 import time
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse, urlsplit
 
+from scc_shared import remoteaccess   # (browser control from another device)
+from . import startpick
 from . import appearance, heroes, maps, scoreboard
 from .config import DATA_DIR, LOGO_DIR, PLAYER, STAT_KEYS, STYLES, web_file
 from hudbuilder import embed as hud_builder
@@ -26,7 +29,7 @@ mimetypes.add_type("font/otf", ".otf")
 mimetypes.add_type("image/svg+xml", ".svg")
 mimetypes.add_type("video/webm", ".webm")
 
-PAGES = {"/": "/control", "/start": "/control", "/control": "control.html", "/overlay": "overlay.html",
+PAGES = {"/": "/start", "/start": "start.html", "/observer": "observer.html", "/control": "control.html", "/overlay": "overlay.html",
          "/scoreboard": "overlay.html", "/map-bans": "mapbans.html", "/mapbans": "mapbans.html"}
 SIDES = ("left", "right")
 SIDE_NAMES = {"left": "Left team", "right": "Right team"}
@@ -35,6 +38,8 @@ SIDE_NAMES = {"left": "Left team", "right": "Right team"}
 class HudApp:
     def __init__(self, config):
         self.config = config
+        self.overlay_window = None   # the desktop app's "Show HUD on game" window (Observer Client)
+        self.role = None             # "gfx", "observer" (shows the GFX PC's HUD over the game) or None (the start screen)
         self.updater = Updater()
         self.server = None
         self.builder = None         # Custom design: HUD Builder, built in (hudbuilder/embed.py)
@@ -158,11 +163,28 @@ class HudApp:
 
     # --- what the pages see -------------------------------------------------------------
 
+    # --- GFX Controller or Observer Client --------------------------------------------
+
+    def set_role(self, role):
+        """"gfx" runs the HUD here; "observer" only shows the GFX PC's HUD over
+        the game on this PC (Show HUD on game); None is the start screen."""
+        if role not in ("gfx", "observer", None):
+            raise ValueError(f"Unknown client: {role}")
+        if role != self.role and self.overlay_window and self.overlay_window.window:
+            self.overlay_window.close()
+        if self.overlay_window:
+            self.overlay_window.url = None
+        self.role = role
+        # (Overwatch: nothing on this PC reads the game while it's an Observer Client)
+        if role:
+            log({"gfx": "GFX Controller", "observer": "Observer Client"}[role] + " started")
+
     def info(self):
         cfg = self.config.get()
         port = self.server.port if self.server else cfg["http_port"]
         lan = lan_ip() if cfg.get("allow_network") else None
-        return {"port": port, "lan_url": f"http://{lan}:{port}" if lan else None,
+        return {"role": self.role, "port": port, "lan_url": f"http://{lan}:{port}" if lan else None,
+                "overlay_window": self.overlay_window.info() if self.overlay_window else {"available": False},
                 "network": bool(cfg.get("allow_network")), "update": self.updater.info(), "data_dir": DATA_DIR}
 
     def snapshot(self):
@@ -310,6 +332,8 @@ class HudApp:
         return snap
 
     def stop(self):
+        if getattr(self, "_browser_watch", None):
+            self._browser_watch.set()   # (browser control: stop watching its switch)
         if self.builder:
             self.builder.stop()
         self.engine.stop()
@@ -318,7 +342,7 @@ class HudApp:
 
     def host(self):
         cfg = self.config.get()
-        return "0.0.0.0" if cfg.get("allow_network") else cfg["http_host"]
+        return "0.0.0.0" if remoteaccess.wants_network() or cfg.get("allow_network") else cfg["http_host"]
 
     def set_network(self, on):
         self.config.update({"allow_network": bool(on)})
@@ -356,6 +380,37 @@ def lan_ip():
 
 def _is_local(address):
     return address in ("127.0.0.1", "::1") or address.startswith("127.")
+
+
+def check_gfx(text):
+    """Observer Client: can this PC reach the GFX PC's HUD at text?"""
+    from .overlay_window import gfx_base_url
+    try:
+        base = gfx_base_url(text)
+    except ValueError as e:
+        return {"ok": False, "error": str(e)}
+    try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(base + "/api/state", timeout=3) as r:
+            ok = is_gfx(json.loads(r.read()))
+    except Exception as e:
+        return {"ok": False, "error": f"Can't reach the HUD at {base} ({getattr(e, 'reason', e)}). Check the address, that "
+                                      "Overwatch HUD is running there, and that \"Let other PCs on the network read the HUD\" is ticked."}
+    return {"ok": True, "overlay": base + "/overlay"} if ok else {"ok": False, "error": f"{base} isn't an Overwatch HUD (or it's an Observer Client)"}
+
+
+def is_gfx(state):
+    """A GFX Controller's /api/state (not another Observer Client's)."""
+    return isinstance(state, dict) and "map_bans" in state and "styles" in state and (state.get("app") or {}).get("role") != "observer"
+
+
+def find_gfx(port):
+    from .discover import find_huds
+    out = []
+    for hit in find_huds(port, is_gfx):
+        out.append({"ip": hit["ip"], "overlay": hit["url"] + "/overlay", "teams": " vs ".join(t for t in ((hit["state"].get("config") or {}).get("left", {}).get("name"), (hit["state"].get("config") or {}).get("right", {}).get("name")) if t)})
+    log(f"Looked for the HUD on the network: {len(out)} found" + "".join(f", {h['ip']}" for h in out))
+    return out
 
 
 def make_handler(app):
@@ -416,12 +471,24 @@ def make_handler(app):
             self.end_headers()
 
         def do_GET(self):
+            # A browser on another device: this PC's browser code first (scc_shared/remoteaccess.py).
+            if remoteaccess.handle(self, "GET", urlparse(self.path).path, app.config.get().get("allow_network")):
+                return
             url = urlparse(self.path)
             path = url.path
             if appearance.handle(self, "GET", path, DATA_DIR):
                 return
             if hudedit.handle(self, "GET", path, DATA_DIR):
                 return
+            if startpick.handle(self, "GET", path, DATA_DIR):
+                return
+            if path in ("/api/observer/check", "/api/observer/find"):
+                # Observer Client: finding the GFX PC's HUD (from this PC only).
+                if not _is_local(self.client_address[0]):
+                    return self._json({"error": "forbidden"}, 403)
+                if path.endswith("check"):
+                    return self._json(check_gfx((parse_qs(urlparse(self.path).query).get("url") or [""])[0]))
+                return self._json({"huds": find_gfx(app.config.get()["http_port"])})
             if path in PAGES:
                 target = PAGES[path]
                 if target.startswith("/"):
@@ -455,10 +522,15 @@ def make_handler(app):
             self._file(full)
 
         def do_POST(self):
+            # A browser on another device: this PC's browser code first (scc_shared/remoteaccess.py).
+            if remoteaccess.handle(self, "POST", urlparse(self.path).path, app.config.get().get("allow_network")):
+                return
             path = urlparse(self.path).path
             if appearance.handle(self, "POST", path, DATA_DIR):
                 return
             if hudedit.handle(self, "POST", path, DATA_DIR):
+                return
+            if startpick.handle(self, "POST", path, DATA_DIR):
                 return
             if not _is_local(self.client_address[0]):
                 return self._json({"error": "settings can only be changed on the HUD's own PC"}, 403)
@@ -503,6 +575,14 @@ def make_handler(app):
                         app.clear_stats(bool(body.get("names")))
                     else:
                         app.set_stats(side, body.get("players"))
+                elif path == "/api/role":
+                    # (a browser on another device never switches this PC's client: it opens the one this PC is on)
+                    if not (getattr(self, "remote_ip", None) and app.role and body.get("role") != app.role):
+                        app.set_role(body.get("role"))
+                elif path == "/api/overlay-window":
+                    if not app.overlay_window:
+                        raise ValueError("Show HUD on game needs the Windows desktop app")
+                    app.overlay_window.set(bool(body.get("open")), body.get("screen"), body.get("url"))
                 elif path == "/api/network":
                     app.set_network(bool(body.get("on")))
                 elif path == "/api/logo":
@@ -565,6 +645,8 @@ def start(app):
     """Start the web server (raises OSError if the port is taken)."""
     port = app.config.get()["http_port"]
     app.server = Server(app, app.host(), port)
+    # (browser control switched on or off in SCC Broadcast Engine: listen on the network, or stop)
+    app._browser_watch = remoteaccess.watch(lambda: app.server and app.server.restart(app.host()))
     app.heroes.fetch_missing()
     clean_up_old_update()
     app.updater.check_in_background()

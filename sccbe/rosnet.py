@@ -1,8 +1,11 @@
 """Run of show templates between PCs on the network.
 
-Each SCC Broadcast Engine listens on NET_PORT (all networks) for two things
-only: "who are you?" (GET /api/ros/hello) and "here are some templates"
-(POST /api/ros/receive). Everything else stays on 127.0.0.1:8770.
+Each SCC Broadcast Engine listens on NET_PORT (all networks) for "who are
+you?" (GET /api/ros/hello) and "here are some templates" (POST
+/api/ros/receive), and, when Browser control is on, for a browser on another
+device: its page (/) asks for this PC's browser code, then lists this PC's
+game HUDs to control (scc_shared/remoteaccess.py). Everything else stays on
+127.0.0.1:8770.
 
 Finding the other PCs: the GFX Engine's list of engines it has heard on the
 network (each is an SCC Broadcast Engine PC), the Control PC, and every
@@ -20,7 +23,9 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
-from scc_shared import netpeers
+import html
+
+from scc_shared import netpeers, remoteaccess
 
 from .log import log
 from .ros import read_doc
@@ -137,7 +142,19 @@ def send(to, doc, mode, timeout=6):
                          "Is it open on that PC? On another network (VLAN), Settings > Network > Check another PC says what's in the way.")
 
 
-def make_handler(ros):
+def hub_page(huds, host):
+    """Browser control: this PC's game HUDs, each a link to its control page."""
+    host = f"[{host}]" if ":" in host else host
+    rows = "".join(
+        f"<a class='hud' href='http://{html.escape(host)}:{int(h['port'])}{html.escape(h['path'])}'><span class='dot'></span>{html.escape(h['title'])}"
+        f"<small>{'Observer Client' if h.get('role') == 'observer' else 'Control'}</small></a>" for h in huds)
+    return remoteaccess.page("Browser control", (
+        f"<h1>{html.escape(pc_name())}</h1><p>Pick a game HUD to control from this browser.</p>"
+        + (rows or "<p>No game HUD is running on this PC. Switch one on in SCC Broadcast Engine there (Settings &gt; Parts on this PC).</p>")
+        + "<p class='foot'>The HUD works as it does on that PC: what you change here goes on air.</p>"))
+
+
+def make_handler(ros, huds=None):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
@@ -153,13 +170,33 @@ def make_handler(ros):
             self.end_headers()
             self.wfile.write(body)
 
+        def _browser(self, path):
+            """Browser control's own pages: True when it answered."""
+            if path == remoteaccess.LOGIN:
+                remoteaccess.login(self, "this PC's HUDs")
+                return True
+            if path in ("/", "/index.html") and self.command == "GET":
+                if not remoteaccess.load()["on"]:
+                    remoteaccess._write(self, 403, remoteaccess.off_page())
+                elif not remoteaccess.authorized(self):
+                    remoteaccess._write(self, 200, remoteaccess.login_page("/", "", "this PC's HUDs"))
+                else:
+                    host = remoteaccess._host_of(self.headers.get("Host")) or pc_name()
+                    remoteaccess._write(self, 200, hub_page(huds() if huds else [], host))
+                return True
+            return False
+
         def do_GET(self):
+            if self._browser(urlparse(self.path).path):
+                return
             if urlparse(self.path).path == "/api/ros/hello":
                 return self._json({"app": APP, "name": pc_name(), "version": VERSION,
                                    "templates": len(ros.data["templates"])})
             self._json({"error": "not found"}, 404)
 
         def do_POST(self):
+            if self._browser(urlparse(self.path).path):
+                return
             if urlparse(self.path).path != "/api/ros/receive":
                 return self._json({"error": "not found"}, 404)
             # JSON only: a web page can't send that to another PC without asking
@@ -183,9 +220,9 @@ def make_handler(ros):
     return Handler
 
 
-def start(ros, port=NET_PORT):
+def start(ros, port=NET_PORT, huds=None):
     try:
-        httpd = ThreadingHTTPServer(("0.0.0.0", port), make_handler(ros))
+        httpd = ThreadingHTTPServer(("0.0.0.0", port), make_handler(ros, huds))
     except OSError as e:
         log(f"Run of show: can't take templates from other PCs (port {port}: {e})", "warn")
         return None

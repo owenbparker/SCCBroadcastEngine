@@ -217,6 +217,24 @@ class Server(unittest.TestCase):
         self.assertEqual(snap["fields"]["left_score"], 1)
         self.assertEqual([g["path"] for g in snap["hud"]["graphics"]], ["/overlay", "/map-bans?bg=0"])
 
+    def test_observer_client(self):
+        """The start screen's two clients: the GFX Controller runs the HUD; the
+        Observer Client shows a GFX PC's HUD over the game on this PC."""
+        for path in ("/start", "/observer", "/start?pick=1"):
+            self.assertIn(b"Observer", self.get(path))
+        self.assertEqual(self.post("/api/role", {"role": "gfx"})["app"]["role"], "gfx")
+        check = json.loads(self.get("/api/observer/check?url=127.0.0.1:8797"))
+        self.assertEqual(check, {"ok": True, "overlay": "http://127.0.0.1:8797/overlay"})
+        state = self.post("/api/role", {"role": "observer"})
+        self.assertEqual(state["app"]["role"], "observer")
+        self.assertIn("overlay_window", state["app"])
+        self.assertFalse(json.loads(self.get("/api/observer/check?url=127.0.0.1:8797"))["ok"])   # (not another observer)
+        self.post("/api/config", {"observer_url": "http://192.168.2.40:8785/overlay"})
+        self.assertEqual(self.app.config.get()["observer_url"], "http://192.168.2.40:8785/overlay")
+        from owhud.overlay_window import gfx_base_url
+        self.assertEqual(gfx_base_url("192.168.2.40"), "http://192.168.2.40:8785")
+        self.assertIn(b"fit", self.get("/overlay"))
+
     def test_stats_and_hero_pictures(self):
         players = [{"name": "Saint1", "hero": "soldier 76", "kills": "22", "deaths": 6, "assists": 5,
                     "damage": 11234, "healing": 300}, {"name": "Saint2", "hero": "lucio", "healing": -4}]

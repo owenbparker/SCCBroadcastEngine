@@ -52,6 +52,8 @@ DEFAULTS = {
     "allow_network": False,
     # Which screen "Show HUD on screen" covers (0 = the main one).
     "overlay_screen": 0,
+    # Observer Client: the GFX PC's HUD address, shown over the game on this PC.
+    "observer_url": "",
 
     # Where the game's picture comes from. "window": the Call of Duty window
     # itself (read even while other windows cover it); "screen": a whole

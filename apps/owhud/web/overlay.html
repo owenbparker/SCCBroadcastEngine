@@ -158,6 +158,18 @@
     es.onerror = () => { if (!polling && es.readyState === EventSource.CLOSED) { polling = true; poll(); } };
   } catch (e) { polling = true; poll(); }
 })();
+
+// ?fit=1 (Show HUD on game, the Observer Client): the 1920x1080 overlay
+// scaled to the window, centred, for any screen size.
+if (new URLSearchParams(location.search).get("fit") === "1") {
+  const fitPage = () => {
+    const k = Math.min(innerHeight / 1080, innerWidth / 1920), root = document.documentElement.style;
+    root.transformOrigin = "0 0";
+    root.transform = `translate(${(innerWidth - 1920 * k) / 2}px,${(innerHeight - 1080 * k) / 2}px) scale(${k})`;
+  };
+  addEventListener("resize", fitPage);
+  fitPage();
+}
 </script>
 </body>
 </html>

@@ -80,8 +80,8 @@ def smoke_test(shell, port, out_dir):
         time.sleep(0.25)
     checks = [("shell", port, ["/", "/api/state", "/app.js", "/app.css"])]
     pages = {"engine": ["/control", "/output", "/api/state"], "lol": ["/start", "/control", "/overlay"],
-             "val": ["/start", "/control", "/overlay"], "cod": ["/control", "/overlay"], "rl": ["/start", "/control", "/overlay"],
-             "smash": ["/control", "/overlay"], "ow": ["/control", "/overlay"], "r6": ["/control", "/overlay"], "builder": ["/"], "stream": ["/"]}
+             "val": ["/start", "/control", "/overlay"], "cod": ["/start", "/control", "/observer", "/overlay"], "rl": ["/start", "/control", "/overlay"],
+             "smash": ["/control", "/overlay"], "ow": ["/start", "/control", "/observer", "/overlay"], "r6": ["/start", "/control", "/observer", "/overlay"], "builder": ["/"], "stream": ["/"]}
     for part in shell.parts:
         if part.status != "on":
             ok = False

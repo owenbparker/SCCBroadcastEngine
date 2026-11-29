@@ -29,6 +29,10 @@ DEFAULTS = {
     "http_host": "127.0.0.1",
     "http_port": 8785,
     "allow_network": False,
+    # Which screen "Show HUD on game" covers (0 = the main one).
+    "overlay_screen": 0,
+    # Observer Client: the GFX PC's HUD address, shown over the game on this PC.
+    "observer_url": "",
 
     # The teams: name, short name, logo ("logos/x.png"), colour and season
     # record (shown beside the name, e.g. "3-1").

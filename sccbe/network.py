@@ -31,7 +31,7 @@ from .log import log
 
 # Every port another SCC Broadcast Engine PC may use on this one: (port, what, part key or "").
 PORTS = [
-    (8771, "SCC Broadcast Engine (finding PCs, run of show)", ""),
+    (8771, "SCC Broadcast Engine (finding PCs, run of show, browser control)", ""),
     (8782, "GFX Engine (HUDs connect here, Control, Companion, Send to engine)", "engine"),
     (8777, "League of Legends HUD", "lol"),
     (8787, "League of Legends HUD (https, cams)", "lol"),

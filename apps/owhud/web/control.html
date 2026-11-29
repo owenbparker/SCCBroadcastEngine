@@ -149,6 +149,7 @@
     <button id="custom-design" title="Design your own HUD on this HUD's live data, or bring in a Photoshop, Figma or GFX Engine design (HUD Builder, built in)">Custom design</button>
     <button id="update" class="update" hidden></button>
     <span class="version" id="version"></span>
+  <a href="/start?pick=1" id="switch" style="color:var(--muted);text-decoration:none;font-size:13px" title="GFX Controller or Observer Client">Change client</a>
   </div>
 </header>
 <div class="layout">
@@ -602,6 +603,14 @@ document.getElementById("custom-design").addEventListener("click", async () => {
   const d = await r.json().catch(() => ({}));
   if (d.error) alert(d.error);
 });
+</script>
+<script>
+// The GFX Controller: this PC runs the HUD (the start screen's other client
+// is the Observer Client, which shows a GFX PC's HUD over the game).
+fetch("/api/state").then(r => r.json()).then(s => {
+  const role = "role" in s ? s.role : (s.app || {}).role;
+  if (role !== "gfx") fetch("/api/role", { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"role":"gfx"}' }).catch(() => {});
+}).catch(() => {});
 </script>
 </body>
 </html>

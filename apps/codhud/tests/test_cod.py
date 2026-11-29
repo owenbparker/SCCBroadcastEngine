@@ -274,6 +274,41 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(DEFAULTS["names"]["rows"][2]["w"], 338)
 
 
+class ObserverClientTests(unittest.TestCase):
+    def test_gfx_controller_or_observer_client(self):
+        """The Observer Client shows the GFX PC's HUD over the game; it reads nothing on this PC."""
+        from codhud.app import HudApp, start
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Config(os.path.join(tmp, "config.json"))
+            cfg.update({"http_port": 8794, "https_port": 0})
+            app = HudApp(cfg, demo=True)
+            app.updater.check_in_background = lambda: None
+            start(app)
+            base = "http://127.0.0.1:8794"
+            try:
+                def post(path, body):
+                    req = urllib.request.Request(base + path, json.dumps(body).encode(), {"Content-Type": "application/json"})
+                    return json.loads(urllib.request.urlopen(req, timeout=5).read())
+
+                self.assertTrue(urllib.request.urlopen(base + "/", timeout=5).geturl().endswith("/start"))
+                for path in ("/start", "/observer"):
+                    self.assertIn(b"Observer", urllib.request.urlopen(base + path, timeout=5).read())
+                state = post("/api/role", {"role": "observer"})
+                self.assertEqual(state["role"], "observer")
+                self.assertTrue(app.scanner.paused)
+                post("/api/config", {"changes": {"observer_url": "http://10.0.0.5:8780/overlay"}})
+                self.assertEqual(cfg.get()["observer_url"], "http://10.0.0.5:8780/overlay")
+                self.assertFalse(json.loads(urllib.request.urlopen(base + "/api/observer/check?url=127.0.0.1:8794", timeout=5).read())["ok"])
+                post("/api/role", {"role": "gfx"})
+                self.assertFalse(app.scanner.paused)
+                check = json.loads(urllib.request.urlopen(base + "/api/observer/check?url=127.0.0.1:8794", timeout=5).read())
+                self.assertEqual(check, {"ok": True, "overlay": "http://127.0.0.1:8794/overlay"})
+                from codhud.overlay_window import gfx_base_url
+                self.assertEqual(gfx_base_url("10.0.0.5"), "http://10.0.0.5:8780")
+            finally:
+                app.stop()
+
+
 class ServerTests(unittest.TestCase):
     def test_overlay_stream_and_settings(self):
         from codhud.app import HudApp, start
