@@ -45,8 +45,9 @@
   #topbar > img.logo { position: absolute; }
   /* (Figma: the logos hug the pips, 15px out from the outer ring: a wide logo grows outwards) */
   #s-left, #s-right { top: 9px; width: 57px; height: 34px; }
-  #s-left { object-position: right center; }
-  #s-right { object-position: left center; }
+  /* (Figma: the left logo in white, the right one in a 34px circle) */
+  #s-left { object-position: right center; filter: brightness(0) invert(1); }
+  #s-right { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }
   #t-logo { left: 941.5px; top: 5px; width: 37px; height: 43px; }
   .pip { position: absolute; top: 17.15px; width: 17.7px; height: 17.7px; box-sizing: border-box; border-radius: 50%;
          border: 1.71px solid #fff; background: #111823; }
