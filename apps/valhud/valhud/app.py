@@ -17,6 +17,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
+from scc_shared import remoteaccess   # (browser control from another device)
 from . import appearance, game, mapbans, outputs, recolor, startpick
 from .teamsides import AttackFirst, AutoSides, Rosters, norm as _norm, roster_flipped, swap_reading
 from .agentselect import AgentSelect, AgentSelectDemo
@@ -825,6 +826,8 @@ class HudApp:
         return snap
 
     def stop(self):
+        if getattr(self, "_browser_watch", None):
+            self._browser_watch.set()   # (browser control: stop watching its switch)
         if self.builder:
             self.builder.stop()
         self.riot.stop()
@@ -989,7 +992,7 @@ class HudApp:
 
     def host(self):
         cfg = self.config.get()
-        return "0.0.0.0" if cfg.get("allow_network") else cfg["http_host"]
+        return "0.0.0.0" if remoteaccess.wants_network() or cfg.get("allow_network") else cfg["http_host"]
 
     def problem_report(self):
         """One zip to send in after a show: the frames the reader saved by
@@ -1175,6 +1178,9 @@ def make_handler(app):
                 pass  # the browser stopped reading (normal while seeking)
 
         def do_GET(self):
+            # A browser on another device: this PC's browser code first (scc_shared/remoteaccess.py).
+            if remoteaccess.handle(self, "GET", urlparse(self.path).path, app.config.get().get("allow_network")):
+                return
             url = urlparse(self.path)
             path = url.path
             if appearance.handle(self, "GET", path, DATA_DIR):
@@ -1285,6 +1291,9 @@ def make_handler(app):
             self.end_headers()
 
         def do_POST(self):
+            # A browser on another device: this PC's browser code first (scc_shared/remoteaccess.py).
+            if remoteaccess.handle(self, "POST", urlparse(self.path).path, app.config.get().get("allow_network")):
+                return
             try:
                 self._do_post()
             finally:
@@ -1406,7 +1415,9 @@ def make_handler(app):
                 elif path == "/api/agent-select/demo":
                     app.agent_select_demo(bool(body.get("on")))
                 elif path == "/api/role":
-                    app.set_role(body.get("role"))
+                    # (a browser on another device never switches this PC's client: it opens the one this PC is on)
+                    if not (getattr(self, "remote_ip", None) and app.role and body.get("role") != app.role):
+                        app.set_role(body.get("role"))
                 else:
                     return self._send('{"error":"not found"}', status=404)
                 app.refresh(fetch=False)
@@ -1479,6 +1490,8 @@ def start(app):
     cfg = app.config.get()
     port = cfg["http_port"]
     app.server = Server(app, app.host(), port, cfg.get("https_port") or port + 10)
+    # (browser control switched on or off in SCC Broadcast Engine: listen on the network, or stop)
+    app._browser_watch = remoteaccess.watch(lambda: app.server and app.server.restart(app.host()))
     if app.config.get().get("screen_reader"):
         app.reader.set_enabled(True)
     clean_up_old_update()

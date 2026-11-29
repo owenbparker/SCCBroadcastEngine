@@ -168,6 +168,28 @@ class AppTests(unittest.TestCase):
         req = urllib.request.Request(self.base + path, json.dumps(body or {}).encode(), {"Content-Type": "application/json"})
         return json.loads(urllib.request.urlopen(req, timeout=5).read())
 
+    def test_observer_client(self):
+        """GFX Controller or Observer Client (shows the GFX PC's HUD over the game; reads nothing here)."""
+        for path in ("/start", "/observer"):
+            self.assertIn(b"Observer", urllib.request.urlopen(self.base + path, timeout=5).read())
+        port = self.app.server.port
+        try:
+            state = self.post("/api/role", {"role": "observer"})
+            self.assertEqual(state["role"], "observer")
+            self.assertTrue(self.app.scanner.paused)
+            self.post("/api/config", {"changes": {"observer_url": "10.0.0.5"}})
+            self.assertEqual(self.app.config.get()["observer_url"], "10.0.0.5")
+            check = json.loads(urllib.request.urlopen(f"{self.base}/api/observer/check?url=127.0.0.1:{port}", timeout=5).read())
+            self.assertFalse(check["ok"])
+            state = self.post("/api/role", {"role": "gfx"})
+            self.assertFalse(self.app.scanner.paused)
+            check = json.loads(urllib.request.urlopen(f"{self.base}/api/observer/check?url=127.0.0.1:{port}", timeout=5).read())
+            self.assertTrue(check["ok"], check)
+            from r6hud.overlay_window import gfx_base_url
+            self.assertEqual(gfx_base_url("10.0.0.5"), "http://10.0.0.5:8786")
+        finally:
+            self.post("/api/role", {"role": None})
+
     def test_pages(self):
         for path in ("/control", "/overlay", "/map-bans?bo=3", "/series-summary", "/api/summary", "/api/map-bans?bo=5",
                      "/cams.js", "/camlinks.js", "/ops/ash.png", "/mapbans/maps/" + mapbans.slug("Bank") + ".jpg"):

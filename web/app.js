@@ -585,6 +585,17 @@ function renderSettings() {
   $("#control-pc-status").innerHTML = e.remote
     ? (e.base ? `<span class="dot ${e.ok ? "g" : "r"}"></span> ${e.ok ? "Connected to " + esc(e.base) : "Can't reach " + esc(e.base) + (e.error ? " (" + esc(e.error) + ")" : "")}` : "Not set")
     : "This PC runs its own GFX Engine, so this isn't used.";
+  const bc = S.browser || { on: false, code: "", urls: [] };
+  $("#browser-on").classList.toggle("on", !!bc.on);
+  $("#browser-on").setAttribute("aria-pressed", String(!!bc.on));
+  $("#browser-code").textContent = bc.on ? bc.code || "–" : "Off";
+  $("#browser-urls").textContent = bc.urls.length ? bc.urls.join("  ") : "No network";
+  $("#browser-copy").disabled = !bc.on || !bc.urls.length;
+  $("#browser-renew").disabled = !bc.on;
+  $("#browser-note").textContent = !bc.on ? "" : !bc.listening
+    ? "Port 8771 is taken on this PC, so browsers can't reach the page. Close whatever uses it and restart the app."
+    : "Open the address on the other device, type the code, then pick a HUD. A wrong code 8 times locks that device out for 15 minutes. "
+      + "Windows Firewall must let SCC Broadcast Engine through (Network, above).";
   for (const b of document.querySelectorAll("#bg-seg button")) b.classList.toggle("on", b.dataset.bg === s.background);
   const sc = $("#solid-colour");
   if (document.activeElement !== sc) sc.value = s.solid_colour || "#0c0c0e";
@@ -615,6 +626,14 @@ $("#parts-list").addEventListener("click", e => {
   if (r) post("/api/part/restart", { key: r.dataset.restart });
 });
 $("#save-control-pc").onclick = () => post("/api/settings", { control_pc: $("#control-pc").value });
+$("#browser-on").onclick = () => post("/api/browser-control", { on: !(S.browser && S.browser.on) });
+$("#browser-renew").onclick = () => {
+  if (confirm("Make a new browser code? Every browser using the old one has to type the new one.")) post("/api/browser-control", { renew: true });
+};
+$("#browser-copy").onclick = () => {
+  const u = ((S.browser || {}).urls || [])[0];
+  if (u && navigator.clipboard) navigator.clipboard.writeText(u).catch(() => {});
+};
 $("#separate-huds").onclick = () => post("/api/settings", { separate_huds: !S.settings.separate_huds });
 $("#save-control-pc-key").onclick = () => post("/api/settings", { control_pc_key: $("#control-pc-key").value });
 $("#control-pc-key").addEventListener("keydown", e => { if (e.key === "Enter") $("#save-control-pc-key").click(); });

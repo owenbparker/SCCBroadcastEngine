@@ -21,6 +21,8 @@ from urllib.parse import parse_qs, quote, urlparse
 from . import parts as P
 from .config import APP_DIR, DATA_DIR, FROZEN, ROLES, Settings, control_pc_url, web_file
 from .log import log, lines
+from scc_shared import remoteaccess
+
 from . import network, rosnet
 from .ros import EXT, RunOfShow, clean_template, export_doc, graphic_rows, read_doc
 from .companion import Companion
@@ -379,7 +381,34 @@ class Shell:
                 "parts": [p.info() for p in self.parts],
                 "engine": self.engine_summary(),
                 "update": self.updater.info(),
-                "imported": self._imported()}
+                "imported": self._imported(),
+                "browser": self.browser_control()}
+
+    def browser_control(self):
+        """Browser control (Settings > Network): its switch, this PC's code and
+        the addresses a browser on another device opens."""
+        s = remoteaccess.load()
+        return {"on": s["on"], "code": remoteaccess.pretty(s["code"]),
+                "urls": [f"http://{ip}:{rosnet.NET_PORT}/" for ip in rosnet.own_addresses()],
+                "listening": getattr(self, "ros_net", None) is not None}
+
+    def browser_huds(self):
+        """The game HUDs on this PC a browser can open (the page on port 8771)."""
+        out = []
+        for p in self.parts:
+            if p.kind != "game" or p.status != "on":
+                continue
+            role = None
+            try:
+                with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(
+                        f"http://127.0.0.1:{p.port}/api/state", timeout=1.5) as r:
+                    st = json.loads(r.read())
+                role = st.get("role") if "role" in st else (st.get("app") or {}).get("role")
+            except Exception:
+                pass
+            out.append({"key": p.key, "title": p.title, "port": p.port, "role": role,
+                        "path": "/observer" if role == "observer" else "/control"})
+        return out
 
     def _imported(self):
         from . import migrate
@@ -648,6 +677,11 @@ def make_handler(shell):
                     shell.set_part(body.get("key"), body.get("on"))
                 elif path == "/api/part/restart":
                     shell.restart_part(body.get("key"))
+                elif path == "/api/browser-control":
+                    # Browser control: {"on": bool} and/or {"renew": true} (a new code signs every browser out)
+                    remoteaccess.save(on=body["on"] if "on" in body else None, renew=bool(body.get("renew")))
+                    log("Browser control: " + ("new code made" if body.get("renew") else
+                                               "on" if body.get("on") else "off" if "on" in body else "saved"))
                 elif path == "/api/settings":
                     allowed = {"name", "background", "solid_colour", "control_pc", "control_pc_key", "separate_huds"}
                     changes = {k: v for k, v in body.items() if k in allowed}
@@ -692,7 +726,7 @@ def start(shell, port=None):
     # (the GFX Engine passes /sccbe/... from browsers on the network on to here)
     os.environ["SCCBE_SHELL"] = f"http://127.0.0.1:{port}"
     threading.Thread(target=shell.httpd.serve_forever, name="shell-http", daemon=True).start()
-    shell.ros_net = rosnet.start(shell.ros)
+    shell.ros_net = rosnet.start(shell.ros, huds=shell.browser_huds)
     threading.Thread(target=shell.feed_run_of_show, name="ros-to-engine", daemon=True).start()
     clean_up_old_update()
     shell.updater.check_in_background()

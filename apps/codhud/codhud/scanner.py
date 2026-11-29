@@ -76,6 +76,8 @@ class Scanner:
         self.colours = [None, None, None]
         self.fps = 0.0
         self._stop = threading.Event()
+        # Observer Client: this PC only shows the GFX PC's HUD, so it reads nothing.
+        self.paused = False
         self._thread = None
         self._last_status = None
 
@@ -116,6 +118,11 @@ class Scanner:
     def _run(self):
         frames, counted_at = 0, time.monotonic()
         while not self._stop.is_set():
+            if self.paused:
+                self.frame = None
+                self._set_status("Observer Client: the GFX PC reads the game")
+                self._stop.wait(0.5)
+                continue
             t0 = time.monotonic()
             cfg = self.config.get()
             try:

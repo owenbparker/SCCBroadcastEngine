@@ -172,6 +172,16 @@
             <div class="row"><input id="control-pc-key" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="Its pairing code, if it asks (Outputs &amp; Network there)"><button id="save-control-pc-key">Save</button></div>
             <p class="mut small note" id="control-pc-status"></p>
           </div>
+          <div class="card glass2" id="card-browser">
+            <h3>Browser control</h3>
+            <p class="mut">Control this PC's game HUDs from a browser on another device (a laptop, tablet or phone on the network) with this PC's browser code.</p>
+            <div class="part-set"><div class="nm"><b>Let browsers control the HUDs</b><span>A browser needs the code below. Off: only this PC can change the HUDs.</span></div>
+              <button class="toggle" id="browser-on" title="Browser control"></button></div>
+            <div class="li"><span>Browser code</span><span class="v mono" id="browser-code" style="font-size:16px;letter-spacing:.12em;color:var(--text)">–</span></div>
+            <div class="li"><span>Open in the browser</span><span class="v mono" id="browser-urls">–</span></div>
+            <div class="row end"><button id="browser-copy">Copy address</button><button id="browser-renew" title="Every browser that has the old code is signed out">New code</button></div>
+            <p class="mut small note" id="browser-note"></p>
+          </div>
           <div class="card glass2">
             <h3>Appearance</h3>
             <div class="li"><span>Background</span>

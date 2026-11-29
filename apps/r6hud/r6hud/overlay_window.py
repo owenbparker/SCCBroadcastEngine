@@ -12,6 +12,7 @@ import ctypes
 import sys
 import threading
 import time
+from urllib.parse import urlparse
 
 from .log import log
 
@@ -114,6 +115,41 @@ def place(hwnd, rect):
         pass
 
 
+def gfx_base_url(text):
+    """The GFX PC's address as http://host:port from whatever was typed:
+    "192.168.2.40", "192.168.2.40:8786" or "http://192.168.2.40:8786/overlay"."""
+    text = (text or "").strip()
+    if not text:
+        raise ValueError("Enter the GFX PC's address, e.g. http://192.168.2.40:8786/overlay")
+    if "://" not in text:
+        text = "http://" + text
+    try:
+        u = urlparse(text)
+        port = u.port or 8786
+    except ValueError:
+        raise ValueError(f"That doesn't look like an address: {text}")
+    if u.scheme not in ("http", "https") or not u.hostname:
+        raise ValueError(f"That doesn't look like an address: {text}")
+    host = f"[{u.hostname}]" if ":" in u.hostname else u.hostname
+    return f"{u.scheme}://{host}:{port}"
+
+
+def secure_base(base):
+    """The https address a GFX PC's HUD is also served on, or None (an older
+    version, or https unavailable there)."""
+    import json
+    import urllib.request
+    try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(base + "/api/state", timeout=3) as r:
+            port = json.loads(r.read())["app"].get("https_port")
+    except Exception:
+        return None
+    host = urlparse(base).hostname
+    host = f"[{host}]" if ":" in host else host
+    return f"https://{host}:{int(port)}" if port else None
+
+
 def exclude_from_capture(hwnd, exclude):
     """Leave the window out of screen captures, so that in whole screen mode
     the HUD reads the game and not its own overlay (Windows 10 2004 or later)."""
@@ -124,6 +160,8 @@ class OverlayWindow:
     def __init__(self, config, port, title=TITLE):
         self.config, self.port, self.title = config, port, title
         self.window = None
+        self.url = None  # another PC's HUD (Observer Client); None for this PC's
+        self.secure_url = None  # the same over https, when that PC serves it
         self.rect = None
         self.click_through = True
         # "transparent": a see-through page over the cut-out background.
@@ -139,9 +177,18 @@ class OverlayWindow:
                 "screens": [f"Screen {i + 1} ({w}×{h})" for i, (_, _, w, h) in enumerate(screens)],
                 "screen": min(int(self.config.get().get("overlay_screen") or 0), max(len(screens) - 1, 0))}
 
-    def set(self, open_it, screen=None):
+    def set(self, open_it, screen=None, url=None):
+        """Open or close the window; url is a GFX PC's address to show its
+        HUD instead of this PC's ("" for this PC's)."""
         if not self.available:
             raise ValueError("Show HUD on screen needs the Windows desktop app")
+        if url is not None:
+            target = gfx_base_url(url) if url else None
+            if target != self.url:
+                self.url = target
+                self.secure_url = secure_base(target) if target else None
+                if self.window:
+                    self.window.load_url(self._target())
         if screen is not None:
             self.config.update({"overlay_screen": int(screen)})
             if self.window:
@@ -152,7 +199,12 @@ class OverlayWindow:
             self.close()
 
     def _target(self):
-        return f"http://127.0.0.1:{self.port}/overlay?fit=1"
+        # Another PC's HUD over https where it can: over plain http from
+        # another address the page isn't "secure", and cam links (VDO.Ninja)
+        # show blank in it. (This PC's own address counts as secure.)
+        if self.url and not self.secure_url:
+            self.secure_url = secure_base(self.url)
+        return f"{self.secure_url or self.url or f'http://127.0.0.1:{self.port}'}/overlay?fit=1"
 
     def _screen_rect(self):
         screens = monitors() or [(0, 0, 1920, 1080)]
@@ -208,7 +260,7 @@ class OverlayWindow:
                 if not painted:
                     painted = bool(step("background", paint_background, window))
                 step("click-through", make_click_through, hwnd, self.click_through)
-                step("capture", exclude_from_capture, hwnd, self.config.get()["capture"].get("mode") == "screen")
+                step("capture", exclude_from_capture, hwnd, not self.url and self.config.get()["capture"].get("mode") == "screen")
                 rect = self._screen_rect()
                 if rect != self.rect:
                     self.rect = rect
