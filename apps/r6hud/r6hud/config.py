@@ -79,7 +79,8 @@ DEFAULTS = {
         "best_of": 3,
     },
     "global": {"follow": True},
-    # The event's name in the top bar (the GFX Engine's Global event when following).
+    # The series information in the top bar's left end, typed on Match & Teams
+    # (never taken from the GFX Engine's Global event).
     "event": "",
 
     # The map being played: the rounds each team has won, which side the left

@@ -490,7 +490,7 @@ class HudApp:
     def _engine_apply_global(self, g, fetch, force=True):
         """The GFX Engine's Global information into the HUD: the teams' names,
         short names, colours, logos and series scores, how many it's best of,
-        the event, the primary and secondary colours, the tournament logo and
+        the primary and secondary colours, the tournament logo and
         the sponsors. force: logos fetched again even when unchanged. Returns
         a short summary of what changed ("" for nothing)."""
         cfg = self.config.get()
@@ -522,10 +522,7 @@ class HudApp:
         if g.get("best_of") and int(g["best_of"]) != int(cfg["match"]["best_of"]):
             changes["best_of"] = int(g["best_of"])
             done.append(f"best of {changes['best_of']}")
-        event = str(g.get("event") or "")[:80]
-        if "event" in g and event != (cfg.get("event") or ""):
-            self.config.update({"event": event})
-            done.append(f"event {event or '(none)'}")
+        # (the event text in the top bar is typed on Match & Teams only: never Global's)
         for key, ours in (("accent", "global_accent"), ("accent2", "global_accent2")):
             c = str(g.get(key) or "").lower()
             if re.fullmatch(r"#[0-9a-f]{6}", c) and c != (cfg["overlay"].get(ours) or "").lower():
