@@ -9,6 +9,14 @@
 (function () {
   var SCOREBOARD = location.pathname.indexOf("/scoreboard") === 0;
   var params = new URLSearchParams(location.search);
+  // ?hide=sides,board (an observer PC's own HUD-on-the-game window): leaves
+  // out the player side bars and/or the buy-phase scoreboard (cams: cams.js).
+  var HIDE = (params.get("hide") || "").split(",");
+  if (HIDE.indexOf("sides") >= 0) {
+    var noSides = document.createElement("style");
+    noSides.textContent = "#teamIzquierda, #teamDerecha { display: none !important; }";
+    document.head.appendChild(noSides);
+  }
   var sent = {};
 
   // Call fn(args...) unless it was last called with the same arguments.
@@ -356,7 +364,7 @@
   // The buy-phase scoreboard is its own page (web/scoreboard): it shows
   // itself after each round and hides for the next one. The HUD carries it,
   // so the HUD window (and a single browser source) has it too.
-  if (!SCOREBOARD && params.get("scoreboard") !== "0") {
+  if (!SCOREBOARD && params.get("scoreboard") !== "0" && HIDE.indexOf("board") < 0) {
     var board = document.createElement("iframe");
     board.src = "/scoreboard";
     board.title = "Scoreboard";

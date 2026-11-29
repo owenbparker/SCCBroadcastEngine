@@ -16,6 +16,15 @@
   var params = new URLSearchParams(location.search);
   var BOARD_ONLY = params.get("part") === "board";
   var NO_BOARD = params.get("scoreboard") === "0";
+  // ?hide=cams,sides,board: an observer PC's own HUD-on-the-game window
+  // without those parts (the player tabs stay put with no board to make way for).
+  var HIDE = (params.get("hide") || "").split(",");
+  var HIDE_BOARD = HIDE.indexOf("board") >= 0 && !BOARD_ONLY;
+  if (HIDE.indexOf("sides") >= 0) {
+    var noSides = document.createElement("style");
+    noSides.textContent = "#side-left, #side-right { display: none !important; }";
+    document.head.appendChild(noSides);
+  }
   var stage = document.getElementById("stage");
   var SIDES = ["left", "right"];
   var COL = { left: "var(--left)", right: "var(--right)" };
@@ -1017,7 +1026,7 @@
     checkAce(s);
     editorShows(s, st);
     var aceOn = ui.ace.classList.contains("on");
-    var board = !NO_BOARD && !listenSide && wantBoard(m, cfg);
+    var board = !NO_BOARD && !HIDE_BOARD && !listenSide && wantBoard(m, cfg);
     if (NO_BOARD && !BOARD_ONLY) {
       // (the board is its own source: the tabs still make way for it)
       var b2 = wantBoard(m, cfg);
@@ -1026,6 +1035,9 @@
         sent.away = b2;
         toggle(ui.side.left, "away", b2); toggle(ui.side.right, "away", b2);
       }
+    } else if (HIDE_BOARD) {
+      toggle(ui.board, "hidden", true);
+      setBoard(false);
     } else if (st === "everything") {   // (the board and the player tabs both out, to see and change them)
       boardOn = "editor"; clearTimeout(boardTimer);
       toggle(ui.board, "away", false); toggle(ui.side.left, "away", false); toggle(ui.side.right, "away", false);

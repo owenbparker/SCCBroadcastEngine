@@ -43,6 +43,16 @@
   .found button:hover { border-color: var(--accent); }
   .found button small { color: var(--muted); margin-left: 8px; }
   .note { color: var(--muted); font-size: 12px; margin: 14px 0 0; }
+  /* What this PC's HUD window shows (this PC only). */
+  .parts { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .parts > span { color: var(--muted); font-size: 12px; margin-right: 2px; }
+  .parts button { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; background: var(--bg); color: var(--muted);
+                  border: 1px solid var(--line); border-radius: 999px; font: 600 13px "Inter", system-ui, sans-serif; cursor: pointer; }
+  .parts button::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #3a3f45; }
+  .parts button:hover { border-color: var(--muted); }
+  .parts button.on { color: var(--text); border-color: var(--accent); }
+  .parts button.on::before { background: var(--accent); }
+  .parts button[disabled] { opacity: .5; cursor: default; }
   .update { padding: 6px 12px; background: var(--accent); color: #06231a; border: 0; border-radius: 6px; font: 700 13px "Inter", system-ui, sans-serif; cursor: pointer; }
   .update:hover { filter: brightness(1.1); }
   .update[disabled] { background: #2c3a35; color: var(--text); cursor: default; }
@@ -80,6 +90,12 @@
       <button id="show">Show HUD on game</button>
       <button id="spectate" title="Watches who you're spectating in VALORANT and highlights them on the HUD">Scan Additional Info</button>
       <select id="screen" title="Which screen the HUD covers" hidden></select>
+    </div>
+    <div class="parts" id="parts" title="Only changes the HUD window on this PC: the stream and other observers are unchanged">
+      <span>On this PC's HUD:</span>
+      <button data-part="cams">Player cams</button>
+      <button data-part="sides">Side bars</button>
+      <button data-part="board">Scoreboard</button>
     </div>
     <p class="note" id="spectate-status" style="margin-top:16px"></p>
     <p class="note" id="note"></p>
@@ -121,6 +137,13 @@ function apply(s) {
   if ($("screen").dataset.opts !== opts) { $("screen").innerHTML = opts; $("screen").dataset.opts = opts; }
   $("screen").hidden = (ow.screens || []).length < 2;
   if (document.activeElement !== $("screen")) $("screen").value = String(ow.screen || 0);
+  const shown = ow.show || {};
+  document.querySelectorAll("#parts button").forEach(b => {
+    const on = shown[b.dataset.part] !== false;
+    b.classList.toggle("on", on);
+    b.disabled = !ow.available;
+    b.setAttribute("aria-pressed", on);
+  });
   if (first) {
     if ($("url").value.trim()) check(); else findHud();
     if (s.app.role !== "observer") fetch("/api/role", { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"role":"observer"}' }).catch(() => {});
@@ -195,6 +218,11 @@ $("show").onclick = () => {
   const open = !state.app.overlay_window.open;
   post("/api/overlay-window", { open, url: $("url").value.trim() });
 };
+// Player cams / Side bars / Scoreboard: this PC's window only (saved on this PC).
+document.querySelectorAll("#parts button").forEach(b => b.onclick = () => {
+  const on = ((state.app.overlay_window.show || {})[b.dataset.part]) !== false;
+  post("/api/overlay-window", { show: { [b.dataset.part]: !on } });
+});
 $("screen").onchange = e => post("/api/overlay-window",
   { open: state.app.overlay_window.open, screen: Number(e.target.value), url: $("url").value.trim() });
 

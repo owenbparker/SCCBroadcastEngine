@@ -1402,7 +1402,8 @@ def make_handler(app):
                         raise ValueError("The HUD window is only available in the desktop app")
                     if body.get("url") is not None:
                         app.config.update({"observer_url": body["url"]})
-                    app.overlay_window.set(bool(body.get("open")), body.get("screen"), body.get("url"))
+                    app.overlay_window.set(None if body.get("open") is None else bool(body.get("open")),
+                                           body.get("screen"), body.get("url"), body.get("show"))
                 elif path == "/api/reader/names":
                     names, missed = app.reader.scan_names()
                     if app.config.get().get("team_size") == 2:
