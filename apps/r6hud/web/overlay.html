@@ -84,7 +84,7 @@
   .tname.font span { font-family: var(--f-name); }
   .tscore { width: 120px; display: flex; align-items: center; justify-content: center; gap: 10px; background: var(--tc2); }
   .side.right .tscore { flex-direction: row-reverse; }
-  .tscore svg { width: 30px; height: 30px; }
+  .tscore img.sideicon { width: 30px; height: 30px; object-fit: contain; display: block; }
   .tscore b { font: 400 60px "SCC condensed", sans-serif; transform: translateY(.06em); min-width: 34px; text-align: center; }
   .tlogo { width: 0; }
   #timer { position: absolute; left: 400px; top: 0; width: 140px; height: 68px; background: var(--secondary); display: grid; place-items: center; }
@@ -135,9 +135,9 @@
   <div id="maps"></div>
 </div>
 <div class="part" id="scorebar">
-  <div class="side left"><div class="tname" id="name-left"><span></span></div><div class="tscore"><svg><use href="#i-attack"/></svg><b id="score-left">0</b></div></div>
+  <div class="side left"><div class="tname" id="name-left"><span></span></div><div class="tscore"><img class="sideicon" src="assets/side-attack.png" alt=""><b id="score-left">0</b></div></div>
   <div id="timer" class="gap"><b></b><svg><use href="#i-bomb"/></svg></div>
-  <div class="side right"><div class="tname" id="name-right"><span></span></div><div class="tscore"><svg><use href="#i-defence"/></svg><b id="score-right">0</b></div></div>
+  <div class="side right"><div class="tname" id="name-right"><span></span></div><div class="tscore"><img class="sideicon" src="assets/side-defence.png" alt=""><b id="score-right">0</b></div></div>
   <div id="round"></div>
 </div>
 <div class="part" id="cam"><div class="videos"></div><div class="dummy"><b></b><i>DEMO CAM</i></div><div class="cam-name"><span></span></div></div>
@@ -265,8 +265,9 @@
     ["left", "right"].forEach(function (side) {
       var b = $("score-" + side), v = String(g[side] == null ? 0 : g[side]);
       if (b.textContent !== v) b.textContent = v;
-      var use = b.previousElementSibling.firstElementChild, want = "#i-" + (g[side + "_side"] === "defence" ? "defence" : "attack");
-      if (use.getAttribute("href") !== want) use.setAttribute("href", want);
+      // The side it's on: owen's crossed swords (attack) or shield (defence).
+      var icon = b.previousElementSibling, want = "assets/side-" + (g[side + "_side"] === "defence" ? "defence" : "attack") + ".png";
+      if (icon.getAttribute("src") !== want) icon.setAttribute("src", want);
     });
     var r = $("round"), rt = g.overtime ? "OVERTIME · ROUND " + g.round : "ROUND " + (g.round || 1);
     if (r.textContent !== rt) r.textContent = rt;
