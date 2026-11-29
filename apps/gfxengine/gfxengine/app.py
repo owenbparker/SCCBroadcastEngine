@@ -43,6 +43,7 @@ from .project import Workspace, blank_comp, blank_layer, new_id
 from .gameflow import GameFlow
 from .stats import GAMES, Stats, read as read_stats, rows as stats_rows
 from .teams import Teams, flag, ign_key, player_named, roster_rows
+from .teams import mains as team_mains
 from . import data as data_mod, matchup, results, schedule, standings, tournament, tournaments
 from .updater import Updater, clean_up_old_update
 from .workspaces import Workspaces
@@ -385,6 +386,7 @@ class Engine:
                 tournaments.clean(copy.deepcopy(p.get("tournaments")), globalcfg.clean(p.get("global"))))),
             "teams": self.teams.list(),
             "games": list(GAMES.values()),   # (the games there are HUDs for)
+            "mains": team_mains(),            # (the agents a player's most played can be: Teams tab)
             "camera_looks": s.get("camera_looks") or [],
             "fonts": self._fonts(), "adobe_fonts": self.adobe_info(), "jobs": self.jobs.list(), "update": self.updater.info(),
         }

@@ -23,8 +23,8 @@ import threading
 from .config import WEB_DIR
 
 COLUMNS = ("Name", "Short name", "Logo", "Colour", "Game")
-PLAYER_COLUMNS = ("Player {n}", "Player {n} ID", "Player {n} country", "Player {n} headshot")
-PLAYER_KEYS = ("name", "ign", "country", "photo")
+PLAYER_COLUMNS = ("Player {n}", "Player {n} ID", "Player {n} country", "Player {n} headshot", "Player {n} agent")
+PLAYER_KEYS = ("name", "ign", "country", "photo", "main")
 MAX_PLAYERS = 10
 # Column titles other spreadsheets use.
 ALIASES = {"name": ("name", "team", "team name", "school"),
@@ -34,7 +34,8 @@ ALIASES = {"name": ("name", "team", "team name", "school"),
            "game": ("game", "title", "esport", "division")}
 PLAYER_ALIASES = {"name": ("", " name"), "ign": (" id", " ign", " in-game id", " gamertag", " tag"),
                   "country": (" country", " flag", " region", " country/region"),
-                  "photo": (" headshot", " photo", " picture", " avatar")}
+                  "photo": (" headshot", " photo", " picture", " avatar"),
+                  "main": (" agent", " main", " most played", " most played agent")}
 MAX = 1000
 PICTURE = re.compile(r"^(https?:|assets/|library/|flags/)")
 
@@ -77,7 +78,55 @@ def _picture(p):
 def _player(p):
     p = p if isinstance(p, dict) else {}
     return {"name": str(p.get("name") or "").strip()[:80], "ign": str(p.get("ign") or "").strip()[:80],
-            "country": country_code(p.get("country")), "photo": _picture(p.get("photo"))}
+            "country": country_code(p.get("country")), "photo": _picture(p.get("photo")),
+            "main": main_name(p.get("main"))}
+
+
+# A player's most played agent (the Teams tab): their picture on the lineup
+# graphics when they have no headshot (owen, 2026-11-29). VALORANT agents, from
+# the waist up (web/agents/bust, made by tools/build_agent_busts.py).
+BUSTS_DIR = os.path.join(WEB_DIR, "agents", "bust")
+
+
+_MAINS = None
+
+
+def mains():
+    """{game: [agent names]} of the games a player's most played can be picked for."""
+    global _MAINS
+    if _MAINS is None:
+        try:
+            agents = sorted(os.path.splitext(f)[0] for f in os.listdir(BUSTS_DIR) if f.endswith(".png"))
+        except OSError:
+            agents = []
+        _MAINS = {"VALORANT": agents} if agents else {}
+    return _MAINS
+
+
+def main_name(v):
+    """An agent as it's kept: its own spelling ("jett" -> "Jett"); another name as it's written."""
+    v = str(v or "").strip()[:40]
+    low = re.sub(r"[^a-z0-9]", "", v.lower())
+    for agents in mains().values():
+        for a in agents:
+            if re.sub(r"[^a-z0-9]", "", a.lower()) == low:
+                return a
+    return v
+
+
+def main_picture(game, main):
+    """The picture of a player's most played agent, "" if there isn't one."""
+    main = str(main or "").strip()
+    if not main or main not in mains().get(game_name(game), []):
+        return ""
+    return f"agents/bust/{main}.png"
+
+
+def player_picture(p, game):
+    """A player's picture on the graphics: their headshot (always first), else
+    their most played agent, else ""."""
+    p = p or {}
+    return p.get("photo") or main_picture(game, p.get("main"))
 
 
 def game_name(g):
@@ -334,12 +383,14 @@ def roster_rows(team, side, stats_names=None, slots=5):
     stats_names = stats_names or []
     out = [["Field", "Value"], ["Side", side], ["Team", team.get("name", "")], ["Team short", team.get("short", "")],
            ["Team logo", team.get("logo", "")], ["Game", team.get("game", "")], ["Players", str(len(players))],
-           ["No headshots", "" if any(p["photo"] for p in players) else "1"]]
+           ["No headshots", "" if any(player_picture(p, team.get("game")) for p in players) else "1"]]
     for i in range(max(slots, len(players))):
-        p = players[i] if i < len(players) else {"name": "", "ign": "", "country": "", "photo": ""}
+        p = players[i] if i < len(players) else {"name": "", "ign": "", "country": "", "photo": "", "main": ""}
         shown = p["name"] or p["ign"] or (stats_names[i] if i < len(stats_names) else "")
         n = i + 1
         out += [[f"Player {n}", shown], [f"Player {n} name", p["name"]], [f"Player {n} ID", p["ign"]],
                 [f"Player {n} country", p["country"]], [f"Player {n} flag", flag(p["country"])],
-                [f"Player {n} headshot", p["photo"]]]
+                [f"Player {n} headshot", player_picture(p, team.get("game"))],
+                [f"Player {n} agent", p.get("main", "")],
+                [f"Player {n} agent picture", main_picture(team.get("game"), p.get("main"))]]
     return out
