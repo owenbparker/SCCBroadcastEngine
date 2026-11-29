@@ -285,6 +285,19 @@ def fields(state, cfg):
     f["TIMEOUT SECONDS"] = "" if secs is None else secs
     f["TIMEOUT TIMER"] = "" if secs is None else f"{int(secs) // 60}:{int(secs) % 60:02d}"
     f["TECH PAUSE"] = "1" if cfg.get("tech_pause") else ""
+    # The series' maps (MAP 1..5): name, each team's score once it's known,
+    # the winner's tri-code. Set by the reader, or by hand on Control >
+    # Series & maps (owen 2026-11-29: a backup when a map's end isn't read).
+    maps = cfg.get("maps") or []
+    for n in range(1, 6):
+        m = maps[n - 1] if n <= len(maps) and isinstance(maps[n - 1], dict) else {}
+        sc = m.get("score") if isinstance(m.get("score"), dict) else {}
+        win = m.get("winner") if m.get("winner") in SIDES else ""
+        f[f"MAP {n} NAME"] = m.get("name") or ""
+        f[f"MAP {n} SCORE LEFT"] = "" if sc.get("left") is None else sc["left"]
+        f[f"MAP {n} SCORE RIGHT"] = "" if sc.get("right") is None else sc["right"]
+        f[f"MAP {n} WINNER"] = (cfg[win].get("tricode") or cfg[win].get("name") or win.upper()) if win else ""
+    f["CURRENT MAP"] = int(cfg.get("current_map") or 0) + 1
     for p in state["players"]:
         k = f"{p['team'].upper()} P{p['slot']}"
         f[f"{k} NAME"] = p["name"]

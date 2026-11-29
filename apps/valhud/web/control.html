@@ -140,6 +140,28 @@
   .maps .row { margin-bottom: 6px; }
   .maps .row > span { flex: 0 0 52px; color: var(--muted); font-size: 12px; }
   .maps input[type=radio] { flex: 0 0 auto; width: auto; accent-color: var(--accent); }
+  /* Each map: name, the score each team got, the winner; set by hand it's
+     marked, and the reader leaves it alone until put back to auto. */
+  .maps .mrow { display: grid; grid-template-columns: 18px 46px minmax(0, 1fr) auto; grid-template-areas: "cur lbl name tools" ". res res res" ". hand hand hand";
+                 gap: 6px 8px; align-items: center; padding: 8px 0 8px 8px; border-bottom: 1px solid var(--line); border-left: 3px solid transparent; }
+  .maps .mrow > input[type=radio] { grid-area: cur; }
+  .maps .mrow > span { grid-area: lbl; color: var(--muted); font-size: 12px; }
+  .maps .mname { grid-area: name; min-width: 0; }
+  .maps .tools { grid-area: tools; display: flex; gap: 4px; }
+  .maps .tools button { padding: 5px 0; width: 30px; }
+  .maps .handrow { grid-area: hand; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .maps .handrow button.auto { padding: 4px 10px; font-size: 12px; white-space: nowrap; }
+  .maps .tools button[disabled] { opacity: .3; cursor: default; }
+  .maps .res { grid-area: res; display: flex; align-items: center; gap: 6px; }
+  .maps .score { display: flex; align-items: center; gap: 4px; }
+  .maps .score input { width: 46px; text-align: center; padding: 6px 2px; }
+  .maps .score small { color: var(--muted); font-size: 11px; min-width: 26px; text-align: center; }
+  .maps .mwin { flex: 1 1 0; min-width: 0; }
+  .maps .hand { font-size: 11px; color: #ffcf66; }
+  .maps .mrow.manual { border-left-color: #ffcf66; }
+  .maps-foot { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+  .maps-foot button { white-space: nowrap; flex: 0 0 auto; }
+  .maps-foot small { color: var(--muted); font-size: 12px; }
   .btns { display: flex; flex-wrap: wrap; gap: 8px; }
   .btns button.on { background: var(--accent); color: #06231a; border-color: var(--accent); font-weight: 600; }
   .feed { font-size: 13px; }
@@ -199,8 +221,10 @@
       <div><label>Attacks first</label><select id="attack-first"><option value="left">Left team</option><option value="right">Right team</option></select></div>
       <div><label>Players</label><select id="team-size" title="2v2: two player tabs a side, each with the player's webcam under it"><option value="5">5v5</option><option value="2">2v2 skirmish</option></select></div>
     </div>
-    <label>Maps (pick the one being played; set the winner when a map ends)</label>
+    <label>Maps (pick the one being played; the scores and winners are read by themselves, or type them in)</label>
     <div class="maps" id="maps"></div>
+    <div class="maps-foot"><button id="map-add">+ Add map</button>
+      <small>A map you change here is marked <b style="color:#ffcf66">Set by hand</b>: the reader won't change it until you press ↺ Auto.</small></div>
   </section>
 
   <section data-page="live">
@@ -510,31 +534,98 @@ $("best-of").onchange = e => {
 };
 $("attack-first").onchange = e => post("/api/config", { attack_first: e.target.value });
 $("team-size").onchange = e => post("/api/config", { team_size: Number(e.target.value) });
+// A map's winner from its score: 13 with a lead of 2 (overtime: win by two).
+function mapWinner(sc) {
+  if (!sc) return "";
+  const l = Number(sc.left) || 0, r = Number(sc.right) || 0;
+  return Math.max(l, r) >= 13 && Math.abs(l - r) >= 2 ? (l > r ? "left" : "right") : "";
+}
+// The series' maps edited by hand: the whole list goes to /api/maps (the
+// series score follows the winners; a map changed here is "manual", which
+// the reader, Map Bans and agent select leave alone until ↺ Auto).
+function saveMaps(list, current) {
+  post("/api/maps", { maps: list, current_map: current == null ? state.config.current_map : current });
+}
 function renderMaps(cfg) {
   const box = $("maps");
-  const key = JSON.stringify([cfg.maps, cfg.current_map, cfg.left.tricode, cfg.right.tricode]);
+  const key = JSON.stringify([cfg.maps, cfg.current_map, cfg.best_of, cfg.left.tricode, cfg.right.tricode]);
+  $("map-add").disabled = cfg.maps.length >= Math.min(5, Number(cfg.best_of) || 3);
+  $("map-add").title = $("map-add").disabled ? `A best of ${cfg.best_of} has ${cfg.best_of} map${cfg.best_of > 1 ? "s" : ""}` : "Add a map to the end of the series";
   if (box.dataset.key === key || box.contains(document.activeElement)) return;
   box.dataset.key = key;
-  box.innerHTML = cfg.maps.map((m, i) => `
-    <div class="row">
+  const esc = t => String(t ?? "").replace(/[&<>"]/g, c => "&#" + c.charCodeAt(0) + ";");
+  const n = cfg.maps.length;
+  box.innerHTML = cfg.maps.map((m, i) => {
+    const sc = m.score || {}, names = MAPS.includes(m.name) || !m.name ? MAPS : [m.name, ...MAPS];
+    return `
+    <div class="mrow${m.manual ? " manual" : ""}" data-i="${i}">
       <input type="radio" name="current-map" value="${i}" ${i === cfg.current_map ? "checked" : ""} title="Being played">
       <span>Map ${i + 1}</span>
-      <select data-map="${i}">${MAPS.map(n => `<option ${n === m.name ? "selected" : ""}>${n}</option>`).join("")}</select>
-      <select data-winner="${i}">
-        <option value="" ${!m.winner ? "selected" : ""}>Not played yet</option>
-        <option value="left" ${m.winner === "left" ? "selected" : ""}>Won by ${cfg.left.tricode}</option>
-        <option value="right" ${m.winner === "right" ? "selected" : ""}>Won by ${cfg.right.tricode}</option>
-      </select>
-    </div>`).join("");
-  const maps = () => state.config.maps.map(m => ({ ...m }));
+      <select class="mname" data-map="${i}">${names.map(x => `<option ${x === m.name ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>
+      <div class="tools">
+        <button data-up ${i === 0 ? "disabled" : ""} title="Move up">▲</button>
+        <button data-down ${i === n - 1 ? "disabled" : ""} title="Move down">▼</button>
+        <button data-del ${n <= 1 ? "disabled" : ""} title="Remove this map">✕</button>
+      </div>
+      <div class="res">
+        <div class="score" title="Rounds each team won on this map">
+          <small>${esc(cfg.left.tricode)}</small><input type="number" min="0" max="99" data-score="left" value="${sc.left ?? ""}" placeholder="–">
+          <input type="number" min="0" max="99" data-score="right" value="${sc.right ?? ""}" placeholder="–"><small>${esc(cfg.right.tricode)}</small>
+        </div>
+        <select class="mwin" data-winner="${i}">
+          <option value="" ${!m.winner ? "selected" : ""}>Not yet</option>
+          <option value="left" ${m.winner === "left" ? "selected" : ""}>${esc(cfg.left.tricode)} won</option>
+          <option value="right" ${m.winner === "right" ? "selected" : ""}>${esc(cfg.right.tricode)} won</option>
+        </select>
+      </div>
+      ${m.manual ? `<div class="handrow"><span class="hand">Set by hand (the reader leaves it)</span>
+        <button class="auto" data-auto title="Back to auto: the reader can set this map's score and winner again (what's here stays until it does)">↺ Auto</button></div>` : ""}
+    </div>`;
+  }).join("");
+  const maps = () => state.config.maps.map(m => ({ ...m, score: m.score ? { ...m.score } : null }));
+  const rowOf = el => Number(el.closest("[data-i]").dataset.i);
   box.querySelectorAll("[data-map]").forEach(s => s.onchange = () => {
-    const list = maps(); list[s.dataset.map].name = s.value; post("/api/config", { maps: list });
+    const list = maps(), m = list[rowOf(s)]; m.name = s.value; m.manual = true; saveMaps(list);
   });
   box.querySelectorAll("[data-winner]").forEach(s => s.onchange = () => {
-    const list = maps(); list[s.dataset.winner].winner = s.value; post("/api/config", { maps: list });
+    const list = maps(), m = list[rowOf(s)]; m.winner = s.value; m.manual = true; saveMaps(list);
+  });
+  box.querySelectorAll("[data-score]").forEach(inp => inp.onchange = () => {
+    const i = rowOf(inp), row = box.querySelector(`[data-i="${i}"]`);
+    const l = row.querySelector('[data-score=left]').value, r = row.querySelector('[data-score=right]').value;
+    const list = maps(), m = list[i];
+    m.score = l === "" && r === "" ? null : { left: Number(l) || 0, right: Number(r) || 0 };
+    m.winner = mapWinner(m.score) || (m.score ? m.winner : "");
+    m.manual = true;
+    saveMaps(list);
+  });
+  box.querySelectorAll("[data-auto]").forEach(b => b.onclick = () => {
+    const list = maps(); delete list[rowOf(b)].manual; saveMaps(list);
+  });
+  const move = (i, j) => {
+    const list = maps(), cur = state.config.current_map;
+    const [m] = list.splice(i, 1); list.splice(j, 0, m); m.manual = true;
+    // (the map being played stays the current one wherever it goes)
+    const order = cfg.maps.map((_, k) => k); const [c] = order.splice(i, 1); order.splice(j, 0, c);
+    saveMaps(list, order.indexOf(cur));
+  };
+  box.querySelectorAll("[data-up]").forEach(b => b.onclick = () => { const i = rowOf(b); if (i > 0) move(i, i - 1); });
+  box.querySelectorAll("[data-down]").forEach(b => b.onclick = () => { const i = rowOf(b); if (i < n - 1) move(i, i + 1); });
+  box.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
+    const i = rowOf(b), m = state.config.maps[i];
+    const sc = m.score ? ` (${m.score.left}-${m.score.right})` : "";
+    if (!confirm(`Remove map ${i + 1}, ${m.name || "?"}${sc}?` + (m.winner ? " Its win comes off the series score." : ""))) return;
+    const list = maps(); list.splice(i, 1);
+    const cur = state.config.current_map;
+    saveMaps(list, cur > i ? cur - 1 : Math.min(cur, list.length - 1));
   });
   box.querySelectorAll("[name=current-map]").forEach(r => r.onchange = () => post("/api/config", { current_map: Number(r.value) }));
 }
+$("map-add").onclick = () => {
+  const list = state.config.maps.map(m => ({ ...m })), used = new Set(list.map(m => m.name));
+  list.push({ name: MAPS.find(x => !used.has(x)) || MAPS[0], winner: "", score: null, manual: true });
+  saveMaps(list);
+};
 
 // Broadcast controls.
 document.querySelectorAll("[data-to]").forEach(b => b.addEventListener("click", () => {

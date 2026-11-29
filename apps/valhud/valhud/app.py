@@ -29,6 +29,7 @@ from .enginelink import EngineLink, save_logo_bytes, save_sponsors
 from .log import log, since
 from . import reader as reader_mod
 from .reader import ScreenReader
+from . import series as series_mod
 from .series import Series
 from .riotclient import RiotClient, map_from_id as riot_map_name
 from .source import LiveFeed
@@ -145,6 +146,9 @@ class HudApp:
                 # it's the current one, rather than renaming the last.
                 self.config.update({"current_map": later})
                 log(f"Agent select: the map is {new_map}, map {later + 1} of the series, now the current map")
+            elif 0 <= i < len(maps) and maps[i].get("name") != new_map and maps[i].get("manual"):
+                log(f"Agent select: the map is {new_map}, but map {i + 1} was set by hand "
+                    f"({maps[i].get('name') or '?'}): left as it is", "warn")
             elif 0 <= i < len(maps) and maps[i].get("name") != new_map:
                 maps[i]["name"] = new_map
                 self.config.update({"maps": maps})
@@ -956,6 +960,19 @@ class HudApp:
                 names.update(f for f in os.listdir(folder) if not f.startswith("."))
         return [f"assets/logos/{n}" for n in sorted(names)]
 
+    def edit_maps(self, maps, current_map=None):
+        """The series' maps edited by hand on the Control page (Series & maps):
+        names, scores and winners, maps added, removed or moved. The series
+        score follows the winners."""
+        if not isinstance(maps, list):
+            raise ValueError("maps must be a list")
+        cfg = self.config.get()
+        changes = series_mod.edit_maps(cfg, maps, current_map)
+        self.config.update(changes)
+        shown = ", ".join(f"{m['name'] or '?'}" + (f" {m['score']['left']}-{m['score']['right']}" if m["score"] else "")
+                          + (" (by hand)" if m.get("manual") else "") for m in changes["maps"])
+        log(f"Maps edited on the Control page: {shown or 'none'}")
+
     def swap_sides(self, engine=True):
         """The teams change sides: their names, logos, colours and series wins,
         the maps they've won, timeouts, typed player names, who attacks first
@@ -965,7 +982,10 @@ class HudApp:
         names = cfg.get("player_names") or {}
         self.config.update({
             "left": cfg["right"], "right": cfg["left"],
-            "maps": [dict(m, winner=flip.get(m.get("winner"), m.get("winner") or "")) for m in cfg.get("maps") or []],
+            "maps": [dict(m, winner=flip.get(m.get("winner"), m.get("winner") or ""),
+                          **({"score": {"left": m["score"].get("right"), "right": m["score"].get("left")}}
+                             if isinstance(m.get("score"), dict) else {}))
+                     for m in cfg.get("maps") or []],
             "timeouts": {"left": cfg["timeouts"]["right"], "right": cfg["timeouts"]["left"]},
             "timeout_call": flip.get(cfg.get("timeout_call"), ""),
             "player_names": {"left": names.get("right") or [""] * 5, "right": names.get("left") or [""] * 5},
@@ -1336,6 +1356,8 @@ def make_handler(app):
                     app.config.update(body)
                     if app.mode == "demo" and app.config.get().get("team_size") != was:
                         app.set_mode("demo")   # the demo match again, with the new team size
+                elif path == "/api/maps":
+                    app.edit_maps(body.get("maps"), body.get("current_map"))
                 elif path == "/api/swap":
                     app.swap_sides()
                 elif path == "/api/team-ign":

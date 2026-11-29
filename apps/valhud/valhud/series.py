@@ -9,6 +9,9 @@ after a map.
       the GFX Engine) stay until the next map's agent select starts, which
       also makes the next map the current one.
     - Once the Map Bans picks (and decider) are in, they're the series' maps.
+    - A map set by hand on Control > Series & maps ("manual": True) is the
+      operator's: the reader, Map Bans and agent select leave it as it is
+      until it's put back to auto (owen 2026-11-29).
 """
 
 import time
@@ -55,6 +58,52 @@ def attack_first_from_bans(cfg, index):
         return None
     other = "right" if step["side_team"] == "left" else "left"
     return step["side_team"] if step["side"] == "attack" else other
+
+
+def _score(value):
+    """{"left", "right"} as whole numbers 0-99, or None (not known)."""
+    if not isinstance(value, dict):
+        return None
+    try:
+        left, right = value.get("left"), value.get("right")
+        if left in (None, "") and right in (None, ""):
+            return None
+        return {"left": max(0, min(99, int(left or 0))), "right": max(0, min(99, int(right or 0)))}
+    except (TypeError, ValueError):
+        return None
+
+
+def clean_map(m):
+    """One map of the series as edited on the Control page, tidied up."""
+    m = m if isinstance(m, dict) else {}
+    out = {"name": str(m.get("name") or "")[:40],
+           "picked_by": m.get("picked_by") if m.get("picked_by") in ("left", "right") else "",
+           "winner": m.get("winner") if m.get("winner") in ("left", "right") else "",
+           "score": _score(m.get("score"))}
+    if m.get("manual"):
+        out["manual"] = True
+    return out
+
+
+def edit_maps(cfg, maps, current_map=None):
+    """The changes to the config for the series' maps edited by hand (the
+    whole list: names, scores, winners, added, removed, moved). Each team's
+    series score moves by the maps it gained or lost. Nothing else changes."""
+    new = [clean_map(m) for m in (maps or [])][:5]
+    old = cfg.get("maps") or []
+    changes = {"maps": new}
+    need = wins_needed(cfg)
+    for side in ("left", "right"):
+        delta = sum(m["winner"] == side for m in new) - sum((m or {}).get("winner") == side for m in old)
+        if delta:
+            wins = max(0, min(need, int((cfg.get(side) or {}).get("wins") or 0) + delta))
+            changes[side] = {"wins": wins}
+    try:
+        cur = int(current_map if current_map is not None else cfg.get("current_map") or 0)
+    except (TypeError, ValueError):
+        cur = 0
+    changes["current_map"] = max(0, min(cur, len(new) - 1)) if new else 0
+    return changes
 
 
 def wins_needed(cfg):
@@ -122,6 +171,9 @@ class Series:
         out = []
         for i, p in enumerate(picked):
             old = maps[i] if i < len(maps) else {}
+            if old.get("manual"):
+                out.append(dict(old))   # (set by hand: the operator's, left as it is)
+                continue
             keep = old.get("name") == p["name"]
             out.append({"name": p["name"], "picked_by": p["picked_by"],
                         "winner": old.get("winner", "") if keep else "",
@@ -250,6 +302,15 @@ class Series:
         cfg = self.config.get()
         maps = [dict(m) for m in cfg.get("maps") or []]
         i = int(cfg.get("current_map") or 0)
+        if 0 <= i < len(maps) and maps[i].get("manual"):
+            # Set by hand on the Control page: the operator's result stands
+            # (the HUD still clears a minute on, as for any won map).
+            self.won_at = time.time()
+            self._won_score = score
+            self.stats = dict(fields)
+            self.log(f"Map {i + 1} ({maps[i].get('name') or '?'}) read as won {score[0]}-{score[1]}: "
+                     "kept as set by hand on the Control page")
+            return
         if not 0 <= i < len(maps) or maps[i].get("winner"):
             return
         maps[i]["winner"] = winner
