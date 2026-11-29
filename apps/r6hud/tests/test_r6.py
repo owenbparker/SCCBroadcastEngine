@@ -120,6 +120,16 @@ class ConfigUpgradeTests(unittest.TestCase):
             lay = Config(path).get()["overlay"]["layout"]
             self.assertEqual((lay["cam_x"], lay["cam_y"]), (700, 900))
 
+    def test_reading_boxes_move_only_if_never_moved(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "config.json")
+            with open(path, "w") as f:
+                json.dump({"reader": {"score_left": {"x": 812, "y": 14, "w": 70, "h": 52, "enabled": True},
+                                      "score_right": {"x": 1000, "y": 30, "w": 70, "h": 52, "enabled": True}}}, f)
+            rd = Config(path).get()["reader"]
+            self.assertEqual((rd["score_left"]["x"], rd["score_left"]["y"]), (846, 62))
+            self.assertEqual((rd["score_right"]["x"], rd["score_right"]["y"]), (1000, 30))
+
 
 def rnd(kills, plants=(), team=None):
     """A round in r6-dissect's shape: kills [(killer, victim, time)]."""

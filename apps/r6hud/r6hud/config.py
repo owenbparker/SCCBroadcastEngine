@@ -59,9 +59,11 @@ DEFAULTS = {
     # pixels. Set them on the Calibration page (drag them over the preview).
     "reader": {"enabled": True,
                "every_ms": 250,
-               "score_left": _box(812, 14, 70, 52),
-               "score_right": _box(1038, 14, 70, 52),
-               "timer": _box(892, 14, 136, 52),
+               # (measured on a 1080p spectator frame, BLAST R6 Osaka Major:
+               # the rounds either side of the timer, under the broadcast's top bar)
+               "score_left": _box(846, 62, 58, 52),
+               "score_right": _box(1014, 62, 56, 52),
+               "timer": _box(912, 62, 94, 52),
                "spectated": _box(760, 1000, 400, 50),
                # The game's round wins replace the HUD's ones (off: typed by hand).
                "scores": True,
@@ -169,6 +171,13 @@ def _upgrade(data):
         if (lay.get("cam_x"), lay.get("cam_y"), lay.get("cam_w"), lay.get("cam_h")) == (812, 856, 296, 166):
             lay["cam_y"] = 878
         lay["v"] = 2
+    # The reading boxes: the first guesses (y 14) replaced by the measured spots, unless moved by hand.
+    rd = data.get("reader") or {}
+    old = {"score_left": (812, 14, 70, 52), "score_right": (1038, 14, 70, 52), "timer": (892, 14, 136, 52)}
+    for key, xywh in old.items():
+        b = rd.get(key)
+        if isinstance(b, dict) and (b.get("x"), b.get("y"), b.get("w"), b.get("h")) == xywh:
+            b.update({k: DEFAULTS["reader"][key][k] for k in ("x", "y", "w", "h")})
 
 
 class Config:
