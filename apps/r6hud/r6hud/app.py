@@ -261,6 +261,22 @@ class HudApp:
                 hit = next((n for n in names if same_player(n, p["name"])), None)
         return hit or ""
 
+    def live_side(self, links=None, live=None):
+        """The team ("left"/"right") of the player whose cam is on air, else
+        of the spectated player (from the rosters); "" when it isn't known."""
+        links = self.links() if links is None else links
+        live = self.live_cam() if live is None else live
+        if live:
+            team = next(((l.get("player") or {}).get("team") for l in links if l["riot_id"] == live), None)
+            if team:
+                return team
+        spec = self.hub.state.get("spec_name") or ""
+        if spec:
+            p = next((p for p in self.players() if same_player(spec, p["name"]) or any(same_player(spec, a) for a in p["also"])), None)
+            if p:
+                return p["team"]
+        return ""
+
     def refresh_roster(self):
         """The two teams' rosters from the GFX Engine (for matching names)."""
         try:
@@ -718,8 +734,9 @@ def make_handler(app):
             try:
                 while True:
                     new, state = app.hub.wait(version, timeout=1)
-                    links = [l for l in app.links() if l["link"]]
-                    msg = dict(state, links=links, live=app.live_cam(), demo=app.scanner.demo)
+                    all_links, live = app.links(), app.live_cam()
+                    links = [l for l in all_links if l["link"]]
+                    msg = dict(state, links=links, live=live, live_side=app.live_side(all_links, live), demo=app.scanner.demo)
                     if app.config.version != config_version:
                         config_version = app.config.version
                         msg["look"] = app.look()

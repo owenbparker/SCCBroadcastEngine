@@ -107,6 +107,30 @@ class MapBansTests(unittest.TestCase):
         self.assertEqual((mapbans.maps(self.cfg, 3)[0]["map"], mapbans.maps(self.cfg, 3)[0]["picked_by"]), (p[4], "left"))
 
 
+class ConfigUpgradeTests(unittest.TestCase):
+    def test_cam_moves_down_only_if_never_moved(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "config.json")
+            with open(path, "w") as f:
+                json.dump({"overlay": {"layout": {"v": 1, "bar_y": 58, "cam_x": 812, "cam_y": 856, "cam_w": 296, "cam_h": 166}}}, f)
+            lay = Config(path).get()["overlay"]["layout"]
+            self.assertEqual((lay["cam_y"], lay["v"], lay["names_y"]), (878, 2, 56))
+            with open(path, "w") as f:
+                json.dump({"overlay": {"layout": {"v": 1, "cam_x": 700, "cam_y": 900, "cam_w": 296, "cam_h": 166}}}, f)
+            lay = Config(path).get()["overlay"]["layout"]
+            self.assertEqual((lay["cam_x"], lay["cam_y"]), (700, 900))
+
+    def test_reading_boxes_move_only_if_never_moved(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "config.json")
+            with open(path, "w") as f:
+                json.dump({"reader": {"score_left": {"x": 812, "y": 14, "w": 70, "h": 52, "enabled": True},
+                                      "score_right": {"x": 1000, "y": 30, "w": 70, "h": 52, "enabled": True}}}, f)
+            rd = Config(path).get()["reader"]
+            self.assertEqual((rd["score_left"]["x"], rd["score_left"]["y"]), (846, 62))
+            self.assertEqual((rd["score_right"]["x"], rd["score_right"]["y"]), (1000, 30))
+
+
 def rnd(kills, plants=(), team=None):
     """A round in r6-dissect's shape: kills [(killer, victim, time)]."""
     names = ["a1", "a2", "a3", "a4", "a5", "b1", "b2", "b3", "b4", "b5"]
@@ -242,6 +266,20 @@ class AppTests(unittest.TestCase):
         self.assertEqual(picks["2"], {"by": "decider"})
         self.app.swap_sides()
         self.post("/api/config", {"path": "map_bans.picks", "value": {}})
+
+    def test_live_side_follows_the_spectated_player(self):
+        old_roster, old_spec = self.app.roster, self.app.hub.state.get("spec_name")
+        try:
+            self.app.roster = {"left": {"members": [{"ign": "Nuers"}]}, "right": {"members": [{"ign": "Spoit"}]}}
+            self.app.hub.state["spec_name"] = "Spoit"
+            self.assertEqual(self.app.live_side(), "right")
+            self.app.hub.state["spec_name"] = "nuers"
+            self.assertEqual(self.app.live_side(), "left")
+            self.app.hub.state["spec_name"] = "nobody"
+            self.assertEqual(self.app.live_side(), "")
+        finally:
+            self.app.roster = old_roster
+            self.app.hub.state["spec_name"] = old_spec
 
     def test_engine_fields(self):
         snap = self.app._engine_snapshot()

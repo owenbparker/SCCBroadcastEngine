@@ -59,9 +59,11 @@ DEFAULTS = {
     # pixels. Set them on the Calibration page (drag them over the preview).
     "reader": {"enabled": True,
                "every_ms": 250,
-               "score_left": _box(812, 14, 70, 52),
-               "score_right": _box(1038, 14, 70, 52),
-               "timer": _box(892, 14, 136, 52),
+               # (measured on a 1080p spectator frame, BLAST R6 Osaka Major:
+               # the rounds either side of the timer, under the broadcast's top bar)
+               "score_left": _box(846, 62, 58, 52),
+               "score_right": _box(1014, 62, 56, 52),
+               "timer": _box(912, 62, 94, 52),
                "spectated": _box(760, 1000, 400, 50),
                # The game's round wins replace the HUD's ones (off: typed by hand).
                "scores": True,
@@ -88,8 +90,9 @@ DEFAULTS = {
     "game": {"left": 0, "right": 0, "left_side": "attack", "swap_after": 6, "win": 7,
              "ot_left_side": "", "map": "", "planted": False, "recorded": False},
 
-    # What the overlay shows (the BLAST style top bar and score bar).
-    "overlay": {"topbar": True, "scorebar": True, "maps": True, "round": True, "timer": True, "cam": True,
+    # What the overlay shows (the top bar and the webcam; Siege draws the names and round score).
+    # (scorebar, round, timer and layout.bar_y: the old score bar, gone; kept as saved; names and layout.names_y: the team names bar, gone too)
+    "overlay": {"topbar": True, "names": True, "scorebar": True, "maps": True, "round": True, "timer": True, "cam": True,
                 "sponsor": True,
                 # The HUD's primary colour (the top bar's accents) and secondary
                 # (its background); global_colour: the GFX Engine's Global primary
@@ -97,7 +100,8 @@ DEFAULTS = {
                 "colour": "#E4002B", "colour2": "#120C0F", "global_colour": True,
                 "global_accent": "", "global_accent2": "",
                 # The webcam: bottom middle (1920x1080 pixels).
-                "layout": {"v": 1, "bar_y": 58, "cam_x": 812, "cam_y": 856, "cam_w": 296, "cam_h": 166, "cam_name": True}},
+                "layout": {"v": 2, "bar_y": 58, "names_y": 56, "cam_x": 812, "cam_y": 878, "cam_w": 296, "cam_h": 166,
+                           "cam_name": True}},
     # The team names' font (installed on this PC, sent to the overlay so it
     # shows on any PC; the built-in condensed font when it isn't installed).
     "fonts": {"name": ""},
@@ -158,6 +162,24 @@ def set_path(data, path, value):
     return data
 
 
+def _upgrade(data):
+    """Saved settings from an older version, brought up to date (only what
+    was never changed by hand)."""
+    lay = (data.get("overlay") or {}).get("layout")
+    if isinstance(lay, dict) and (lay.get("v") or 1) < 2:
+        # The webcam moved down a little (as on BLAST R6 broadcasts): only if it's still where it started.
+        if (lay.get("cam_x"), lay.get("cam_y"), lay.get("cam_w"), lay.get("cam_h")) == (812, 856, 296, 166):
+            lay["cam_y"] = 878
+        lay["v"] = 2
+    # The reading boxes: the first guesses (y 14) replaced by the measured spots, unless moved by hand.
+    rd = data.get("reader") or {}
+    old = {"score_left": (812, 14, 70, 52), "score_right": (1038, 14, 70, 52), "timer": (892, 14, 136, 52)}
+    for key, xywh in old.items():
+        b = rd.get(key)
+        if isinstance(b, dict) and (b.get("x"), b.get("y"), b.get("w"), b.get("h")) == xywh:
+            b.update({k: DEFAULTS["reader"][key][k] for k in ("x", "y", "w", "h")})
+
+
 class Config:
     def __init__(self, path=CONFIG_PATH):
         self.path = path
@@ -174,6 +196,7 @@ class Config:
                 except OSError:
                     pass
             self.data = _merge(DEFAULTS, {k: v for k, v in saved.items() if k in DEFAULTS})
+            _upgrade(self.data)
         self.version = 0
 
     def get(self):
