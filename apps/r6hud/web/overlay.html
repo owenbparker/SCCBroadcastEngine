@@ -104,7 +104,7 @@
                   letter-spacing: .12em; color: #fff9; font-style: normal; }
   #cam .dummy b { position: absolute; left: 0; right: 0; top: calc(50% - 16px); text-align: center; font: 800 20px "SCC fallback", sans-serif; }
   #cam .cam-name { position: absolute; left: 0; right: 0; top: 100%; height: 26px; background: var(--secondary); display: flex;
-                   align-items: center; justify-content: center; box-shadow: inset 0 3px 0 var(--primary); }
+                   align-items: center; justify-content: center; box-shadow: inset 0 3px 0 var(--cam-line, var(--primary)); }
   #cam .cam-name span { font: 700 16px "SCC fallback", sans-serif; letter-spacing: .1em; text-transform: uppercase; transform: translateY(1px); }
   #cam.noname .cam-name { display: none; }
 </style>
@@ -283,6 +283,9 @@
       var o = look.overlay || {};
       $("topbar").classList.toggle("on", o.topbar !== false);
       $("names").classList.toggle("on", o.names !== false);
+      // The line over the cam's name: the spectated player's team colour.
+      var ls = state.live_side, lt = (look.match || {})[ls];
+      $("cam").style.setProperty("--cam-line", ls === "left" || ls === "right" ? hex((lt || {}).color, ls === "left" ? "#2C8DC4" : "#E8702A") : "var(--primary)");
       window.renderCam(state, look, o.cam !== false && look.cams !== false);
     }
     requestAnimationFrame(frame);

@@ -267,6 +267,20 @@ class AppTests(unittest.TestCase):
         self.app.swap_sides()
         self.post("/api/config", {"path": "map_bans.picks", "value": {}})
 
+    def test_live_side_follows_the_spectated_player(self):
+        old_roster, old_spec = self.app.roster, self.app.hub.state.get("spec_name")
+        try:
+            self.app.roster = {"left": {"members": [{"ign": "Nuers"}]}, "right": {"members": [{"ign": "Spoit"}]}}
+            self.app.hub.state["spec_name"] = "Spoit"
+            self.assertEqual(self.app.live_side(), "right")
+            self.app.hub.state["spec_name"] = "nuers"
+            self.assertEqual(self.app.live_side(), "left")
+            self.app.hub.state["spec_name"] = "nobody"
+            self.assertEqual(self.app.live_side(), "")
+        finally:
+            self.app.roster = old_roster
+            self.app.hub.state["spec_name"] = old_spec
+
     def test_engine_fields(self):
         snap = self.app._engine_snapshot()
         f = snap["fields"] if "fields" in snap else snap
