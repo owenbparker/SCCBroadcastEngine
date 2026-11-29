@@ -188,3 +188,90 @@ class SeriesTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ManualMapsTests(unittest.TestCase):
+    """Maps set by hand on the Control page (owen 2026-11-29): a backup for a
+    map's end the reader didn't catch, and kept over what the reader sees."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.cfg = Config(os.path.join(self.tmp.name, "config.json"))
+        self.series = series.Series(self.cfg, lambda *a: None)
+        self.cfg.update({"best_of": 3, "current_map": 1, "maps": [
+            {"name": "Haven", "picked_by": "left", "winner": "right", "score": {"left": 9, "right": 13}},
+            {"name": "Lotus", "picked_by": "right", "winner": "", "score": None},
+            {"name": "Sunset", "picked_by": "", "winner": "", "score": None}],
+            "right": {"wins": 1}})
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def edit(self, maps, current=None):
+        self.cfg.update(series.edit_maps(self.cfg.get(), maps, current))
+        return self.cfg.get()
+
+    def test_fixing_a_wrong_result_moves_the_series_score(self):
+        maps = self.cfg.get()["maps"]
+        maps[0].update(score={"left": 14, "right": 12}, winner="left", manual=True)
+        cfg = self.edit(maps)
+        self.assertEqual(cfg["maps"][0]["score"], {"left": 14, "right": 12})
+        self.assertTrue(cfg["maps"][0]["manual"])
+        self.assertEqual((cfg["left"]["wins"], cfg["right"]["wins"]), (1, 0))
+
+    def test_a_missed_map_typed_in(self):
+        maps = self.cfg.get()["maps"]
+        maps[1].update(score={"left": "13", "right": "7"}, winner="left", manual=True)
+        cfg = self.edit(maps)
+        self.assertEqual(cfg["maps"][1]["score"], {"left": 13, "right": 7})
+        self.assertEqual((cfg["left"]["wins"], cfg["right"]["wins"]), (1, 1))
+        f = game.fields(game.empty_state(), cfg)
+        self.assertEqual((f["MAP 2 NAME"], f["MAP 2 SCORE LEFT"], f["MAP 2 SCORE RIGHT"]), ("Lotus", 13, 7))
+        self.assertEqual(f["MAP 2 WINNER"], cfg["left"]["tricode"])
+        self.assertEqual(f["MAP 3 SCORE LEFT"], "")
+
+    def test_remove_and_reorder(self):
+        maps = self.cfg.get()["maps"]
+        cfg = self.edit([maps[1], maps[0]], current=0)   # (Sunset removed, Lotus first)
+        self.assertEqual([m["name"] for m in cfg["maps"]], ["Lotus", "Haven"])
+        self.assertEqual(cfg["current_map"], 0)
+        self.assertEqual(cfg["right"]["wins"], 1)          # (Haven's win still counts)
+        cfg = self.edit([cfg["maps"][0]])
+        self.assertEqual(cfg["right"]["wins"], 0)          # (its map removed)
+
+    def test_the_reader_leaves_a_manual_map_alone(self):
+        maps = self.cfg.get()["maps"]
+        maps[1].update(score={"left": 13, "right": 11}, winner="left", manual=True)
+        self.edit(maps)
+        for score in ((11, 12), (12, 12), (12, 13), (12, 14)):
+            self.series.watch(state(*score), {})
+        cfg = self.cfg.get()
+        self.assertEqual((cfg["maps"][1]["winner"], cfg["maps"][1]["score"]), ("left", {"left": 13, "right": 11}))
+        self.assertEqual((cfg["left"]["wins"], cfg["right"]["wins"]), (1, 1))
+        self.assertTrue(self.series.won_at)               # (the HUD still clears after it)
+        # Back to auto: the reader's next win counts again.
+        maps = self.cfg.get()["maps"]
+        maps[1].pop("manual")
+        maps[1].update(winner="", score=None)
+        self.edit(maps)
+        self.series = series.Series(self.cfg, lambda *a: None)
+        for score in ((12, 12), (12, 13), (12, 14)):
+            self.series.watch(state(*score), {})
+        cfg = self.cfg.get()
+        self.assertEqual((cfg["maps"][1]["winner"], cfg["maps"][1]["score"]), ("right", {"left": 12, "right": 14}))
+
+    def test_map_bans_keep_a_manual_map(self):
+        maps = self.cfg.get()["maps"]
+        maps[0].update(name="Bind", manual=True)
+        self.edit(maps)
+        steps = [{"map": m} for m in ("Abyss", "Ascent", "Haven", "Lotus", "Corrode", "Summit", "")]
+        self.cfg.update({"map_bans": {"team_a": "left", "bo3": {"steps": steps}}})
+        self.series.sync_maps()
+        names = [m["name"] for m in self.cfg.get()["maps"]]
+        self.assertEqual(names[0], "Bind")
+        self.assertEqual(self.cfg.get()["maps"][0]["score"], {"left": 9, "right": 13})
+
+    def test_clean_map(self):
+        m = series.clean_map({"name": "Pearl", "winner": "up", "score": {"left": "x"}, "picked_by": 3})
+        self.assertEqual(m, {"name": "Pearl", "picked_by": "", "winner": "", "score": None})
+        self.assertEqual(series.clean_map({"score": {"left": "", "right": ""}})["score"], None)
