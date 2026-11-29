@@ -273,7 +273,6 @@
     <div class="row" style="flex-wrap: wrap">
       <label class="toggle"><input type="checkbox" data-k="overlay.topbar"> Top bar</label>
       <label class="toggle"><input type="checkbox" data-k="overlay.maps"> Maps in the top bar</label>
-      <label class="toggle"><input type="checkbox" data-k="overlay.names"> Team names, sides and round score</label>
       <label class="toggle"><input type="checkbox" data-k="overlay.cam"> Webcam</label>
       <label class="toggle"><input type="checkbox" data-k="overlay.sponsor"> Sponsors</label>
     </div>
@@ -284,9 +283,8 @@
     </div>
     <label class="toggle"><input type="checkbox" data-k="overlay.global_colour"> Use the GFX Engine's Global primary and secondary colours instead</label>
     <p class="note" id="colour-note"></p>
-    <h3>Team names and webcam <button class="reset" data-reset="overlay.layout">Reset</button></h3>
-    <p class="note" style="margin-top:0">In 1920×1080 pixels. Move the team names and round scores up or down to line up with Siege's own timer, which shows between them.</p>
-    <table class="cal"><tr><th></th><th>Top</th></tr><tr><td>Team names</td><td><input type="number" data-k="overlay.layout.names_y"></td></tr></table>
+    <h3>Webcam <button class="reset" data-reset="overlay.layout">Reset</button></h3>
+    <p class="note" style="margin-top:0">In 1920×1080 pixels.</p>
     <table class="cal">
       <tr><th></th><th>X</th><th>Top</th><th>Width</th><th>Height</th></tr>
       <tr><td>Webcam</td><td><input type="number" data-k="overlay.layout.cam_x"></td><td><input type="number" data-k="overlay.layout.cam_y"></td>
@@ -322,7 +320,7 @@
     </div>
     <p class="note" id="mb-order"></p>
     <div class="mb-steps" id="mb-steps"></div>
-    <p class="note">BLAST R6 veto (Global Rulebook 2026), with four bans before the first pick. The team that didn't pick a map chooses its starting side (the other team picks the overtime side); on the decider, the team with the better round difference over the series picks (set it above). The top bar, the score bar's sides and the graphic follow as you fill it in, live on air too.</p>
+    <p class="note">BLAST R6 veto (Global Rulebook 2026), with four bans before the first pick. The team that didn't pick a map chooses its starting side (the other team picks the overtime side); on the decider, the team with the better round difference over the series picks (set it above). The top bar and the graphic follow as you fill it in, live on air too.</p>
   </section>
 
   <section class="wide" data-page="mapbans">
@@ -405,7 +403,7 @@
     <div class="out" id="lan-box" hidden><span>From another PC on the network:</span>
       <div class="row"><code id="url-lan"></code><button data-copy="url-lan">Copy</button></div></div>
     <label class="toggle"><input type="checkbox" id="network"> Let other PCs on the network load the overlay</label>
-    <p class="note">Lay it over the game feed: the top bar and score bar sit over Siege's own spectator HUD's top.</p>
+    <p class="note">Lay it over the game feed: the top bar sits above Siege's own spectator HUD, which shows the team names, round score and timer.</p>
   </section>
   <section data-page="overview">
     <h2>Log</h2>

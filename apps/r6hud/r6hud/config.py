@@ -90,8 +90,8 @@ DEFAULTS = {
     "game": {"left": 0, "right": 0, "left_side": "attack", "swap_after": 6, "win": 7,
              "ot_left_side": "", "map": "", "planted": False, "recorded": False},
 
-    # What the overlay shows (the BLAST style top bar and score bar).
-    # (scorebar, round, timer and layout.bar_y: the old score bar, gone; kept as saved)
+    # What the overlay shows (the top bar and the webcam; Siege draws the names and round score).
+    # (scorebar, round, timer and layout.bar_y: the old score bar, gone; kept as saved; names and layout.names_y: the team names bar, gone too)
     "overlay": {"topbar": True, "names": True, "scorebar": True, "maps": True, "round": True, "timer": True, "cam": True,
                 "sponsor": True,
                 # The HUD's primary colour (the top bar's accents) and secondary
