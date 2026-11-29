@@ -43,7 +43,10 @@
   #topbar .event { position: absolute; left: 244px; top: 0; width: 556px; height: 53px; display: flex; align-items: center; }
   #topbar .event span { font-weight: 700; font-size: 12px; text-transform: uppercase; white-space: nowrap; line-height: 1; }
   #topbar > img.logo { position: absolute; }
-  #s-left, #s-right { top: 9.5px; width: 57px; height: 34px; }
+  /* (Figma: the logos hug the pips, 15px out from the outer ring: a wide logo grows outwards) */
+  #s-left, #s-right { top: 9px; width: 57px; height: 34px; }
+  #s-left { object-position: right center; }
+  #s-right { object-position: left center; }
   #t-logo { left: 941.5px; top: 5px; width: 37px; height: 43px; }
   .pip { position: absolute; top: 17.15px; width: 17.7px; height: 17.7px; box-sizing: border-box; border-radius: 50%;
          border: 1.71px solid #fff; background: #111823; }
@@ -57,17 +60,19 @@
   .tbm .art { position: absolute; inset: 0; background: center / cover no-repeat; opacity: .5; }
   .tbm .tag { position: absolute; left: 0; top: 17px; width: 64px; height: 18px; border-radius: 0 3px 3px 0; background: var(--tb-red);
               font-weight: 700; font-size: 12px; line-height: 18px; text-indent: 10px; }
-  .tbm .who { position: absolute; top: 9px; height: 34px; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 7px; }
+  .tbm .who { position: absolute; top: 9px; height: 34px; left: 147px; display: flex; align-items: center; gap: 7px; }
   .tbm .who img { position: static; width: 34px; height: 34px; object-fit: contain; }
   .tbm .who b, .tbm .name { font-size: 20px; white-space: nowrap; text-transform: uppercase; line-height: 1; }
   .tbm .who b { font-weight: 700; }
   .tbm .name { position: absolute; left: 63.5%; right: 21px; top: 0; height: 53px; display: flex; align-items: center; justify-content: flex-end; font-weight: 400; }
-  .tbm.narrow .who { left: 74px; right: auto; justify-content: flex-start; }
+  .tbm.narrow .who { left: 74px; }
   .tbm.narrow .name { left: 66%; right: 14px; }
-  .tbm.small .lines { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
-  .tbm.small .lines b { font-weight: 700; font-size: 16px; line-height: 1; white-space: nowrap; text-transform: uppercase; }
-  .tbm.small .lines i { font-style: normal; font-weight: 400; font-size: 14px; line-height: 1; color: var(--tb-red); white-space: nowrap; text-transform: uppercase; }
-  .tbm.small .res { position: absolute; left: 8px; top: 14.5px; height: 24px; display: flex; align-items: center; gap: 7px; }
+  /* (Figma: DECIDER's baseline at y 26, the map's at y 39.7, both centred) */
+  .tbm.small .lines { position: absolute; inset: 0; }
+  .tbm.small .lines b, .tbm.small .lines i { position: absolute; left: 4px; right: 4px; text-align: center; white-space: nowrap; text-transform: uppercase; line-height: 1; }
+  .tbm.small .lines b { top: 13px; font-weight: 700; font-size: 16px; }
+  .tbm.small .lines i { top: 28.5px; font-style: normal; font-weight: 400; font-size: 14px; color: var(--tb-red); }
+  .tbm.small .res { position: absolute; left: 8px; top: 15px; height: 24px; display: flex; align-items: center; gap: 7px; }
   .tbm.small .res img { position: static; width: 40px; height: 24px; }
   .tbm.small .res span { font-size: 20px; font-weight: 400; line-height: 1; display: flex; gap: 9px; }
   .tbm.small .res span i { font-style: normal; }
