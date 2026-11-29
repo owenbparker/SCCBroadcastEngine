@@ -22,7 +22,7 @@
 <style>
   @font-face { font-family: "SCC condensed"; src: url("fonts/BebasNeue.ttf") format("truetype"); }
   @font-face { font-family: "SCC fallback"; src: url("fonts/Inter.ttf") format("truetype"); font-weight: 100 900; }
-  :root { --primary: #E4002B; --secondary: #120C0F; --left: #2C8DC4; --right: #E8702A; --f-name: "SCC condensed", "SCC fallback", sans-serif; }
+  :root { --primary: #E4002B; --secondary: #120C0F; --left: #1880AC; --right: #E05834; --f-name: "SCC condensed", "SCC fallback", sans-serif; }
   html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
   body { font-family: "SCC fallback", sans-serif; color: #fff; }
   .part { position: absolute; opacity: 0; transition: opacity .3s ease, transform .45s cubic-bezier(.2, .8, .2, 1); pointer-events: none; }
@@ -156,7 +156,7 @@
     // The series: a pip per map needed to win, the inner ones lit first in the team's colour.
     var need = Math.max(1, Math.ceil((Number(m.best_of) || 1) / 2)), pips = "";
     ["left", "right"].forEach(function (side) {
-      var t = m[side] || {}, c = hex(t.color, side === "left" ? "#1A80AC" : "#E15936");
+      var t = m[side] || {}, c = side === "left" ? "#1880AC" : "#E05834";   // (Siege's own blue and orange sides)
       for (var k = 0; k < need; k++) {
         var cx = side === "left" ? 918 - 28 * k : 1001 + 28 * k;
         pips += '<div class="pip' + ((t.wins || 0) > k ? " won" : "") + '" style="left:' + (cx - 8.85).toFixed(2) + "px;--pc:" + c + '"></div>';
@@ -241,9 +241,9 @@
       if (now - fittedAt > 500) { fittedAt = now; fit(); }
       var o = look.overlay || {};
       $("topbar").classList.toggle("on", o.topbar !== false);
-      // The line over the cam's name: the spectated player's team colour.
-      var ls = state.live_side, lt = (look.match || {})[ls];
-      $("cam").style.setProperty("--cam-line", ls === "left" || ls === "right" ? hex((lt || {}).color, ls === "left" ? "#2C8DC4" : "#E8702A") : "var(--primary)");
+      // The line over the cam's name: the spectated player's side colour (Siege's blue or orange).
+      var ls = state.live_side;
+      $("cam").style.setProperty("--cam-line", ls === "left" ? "#1880AC" : ls === "right" ? "#E05834" : "var(--primary)");
       window.renderCam(state, look, o.cam !== false && look.cams !== false);
     }
     requestAnimationFrame(frame);
