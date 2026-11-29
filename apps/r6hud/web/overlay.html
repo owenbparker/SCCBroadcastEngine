@@ -12,9 +12,8 @@
       wide (CURRENT, who picked it, its name, its picture), the others
       narrow (played: the winner's logo and the score; to come: who picks
       it, or DECIDER, and its name);
-    - the score bar: each team's name in its colour, its side (attack or
-      defence) and its rounds won on this map, the timer in the middle (or a
-      see-through gap, so Siege's own timer shows), ROUND n under it;
+    (no score bar: Siege's own spectator HUD shows the names, rounds,
+      sides and timer; the round score read off it only feeds the series);
     - the spectated player's webcam (a cam link), bottom middle.
   Teams, logos, colours, the event and the series follow the GFX Engine's
   Global information; the maps follow the Map Bans page; the round score is
@@ -27,7 +26,7 @@
   html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
   body { font-family: "SCC fallback", sans-serif; color: #fff; }
   .part { position: absolute; opacity: 0; transition: opacity .3s ease, transform .45s cubic-bezier(.2, .8, .2, 1); pointer-events: none; }
-  .part.on, #topbar.on, #scorebar.on, #cam.on { opacity: 1; transform: none; }
+  .part.on, #topbar.on, #cam.on { opacity: 1; transform: none; }
   img.logo { object-fit: contain; display: block; }
   img.logo:not([src]), img.logo[src=""] { visibility: hidden; }
 
@@ -72,31 +71,6 @@
   .tbm.small .res span i { font-style: normal; }
   .tbm.small .res span i.w { color: var(--tb-red); }
 
-  /* --- the score bar ------------------------------------------------------- */
-  #scorebar { left: 960px; top: 58px; height: 68px; margin-left: -470px; width: 940px; transform: translateY(-20px); }
-  .side { position: absolute; top: 0; height: 68px; display: flex; align-items: stretch; }
-  .side.left { right: 540px; flex-direction: row; }
-  .side.right { left: 540px; flex-direction: row-reverse; }
-  .tname { width: 290px; display: flex; align-items: center; background: var(--tc); padding: 0 18px; box-sizing: border-box; overflow: hidden; }
-  .side.left .tname { justify-content: flex-end; clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%); }
-  .side.right .tname { clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
-  .tname span { font: 400 46px var(--f-name); text-transform: uppercase; white-space: nowrap; line-height: 1; transform: translateY(.04em); }
-  .tname.font span { font-family: var(--f-name); }
-  .tscore { width: 120px; display: flex; align-items: center; justify-content: center; gap: 10px; background: var(--tc2); }
-  .side.right .tscore { flex-direction: row-reverse; }
-  .tscore img.sideicon { width: 30px; height: 30px; object-fit: contain; display: block; }
-  .tscore b { font: 400 60px "SCC condensed", sans-serif; transform: translateY(.06em); min-width: 34px; text-align: center; }
-  .tlogo { width: 0; }
-  #timer { position: absolute; left: 400px; top: 0; width: 140px; height: 68px; background: var(--secondary); display: grid; place-items: center; }
-  #timer.gap { background: transparent; }
-  #timer b { font: 400 54px "SCC condensed", sans-serif; letter-spacing: .02em; transform: translateY(.06em); }
-  #timer svg { width: 40px; height: 40px; display: none; }
-  #timer.planted b { display: none; }
-  #timer.planted svg { display: block; }
-  #round { position: absolute; left: 400px; top: 70px; width: 140px; text-align: center; font: 600 16px "SCC fallback", sans-serif;
-           letter-spacing: .08em; text-transform: uppercase; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
-  #round.ot { color: var(--primary); }
-
   /* --- the webcam: bottom middle, the player's name under it ---------------- */
   #cam { left: 812px; top: 856px; width: 296px; height: 166px; transform: translateY(14px); }
   #cam .videos, #cam .dummy { position: absolute; inset: 0; overflow: hidden; }
@@ -118,12 +92,6 @@
 <script src="/hudedit.js" data-design="r6-topbar"></script>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute">
-  <!-- (drawn for this HUD: attack = two crossed blades, defence = a shield) -->
-  <symbol id="i-attack" viewBox="0 0 32 32"><path fill="#fff" d="M5 3l12.5 12.5-2.2 2.2L3 5.4V3zm22 0h2v2.4L16.7 17.7l-2.2-2.2zM8.2 20.6l3.2 3.2-3.1 3.1 1.4 1.4-1.6 1.6-2.4-2.4-2.3 2.3-1.3-1.3 2.3-2.3-2.4-2.4 1.6-1.6 1.4 1.4zm15.6 0l3.1 3.1 1.4-1.4 1.6 1.6-2.4 2.4 2.3 2.3-1.3 1.3-2.3-2.3-2.4 2.4-1.6-1.6 1.4-1.4-3.1-3.1zM11 19.4l1.6-1.6 1.6 1.6-1.6 1.6zm9.8-1.6l1.6 1.6-1.6 1.6-1.6-1.6z"/></symbol>
-  <symbol id="i-defence" viewBox="0 0 32 32"><path fill="#fff" d="M16 2l11 4v8.5c0 7-4.7 12.6-11 15.5C9.7 27.1 5 21.5 5 14.5V6zm0 3.2L8 8.1v6.4c0 5.3 3.3 9.8 8 12.2z"/></symbol>
-  <symbol id="i-bomb" viewBox="0 0 32 32"><path fill="#fff" d="M13 6h6v3h-6zm-4 5h14l2 3v12l-2 2H9l-2-2V14zm4 5v7h2v-7zm4 0v7h2v-7z"/></symbol>
-</svg>
 <div class="part" id="topbar">
   <div id="sponsor"></div>
   <div class="div"></div>
@@ -133,12 +101,6 @@
   <img class="logo" id="t-logo" alt="">
   <img class="logo" id="s-right" alt="">
   <div id="maps"></div>
-</div>
-<div class="part" id="scorebar">
-  <div class="side left"><div class="tname" id="name-left"><span></span></div><div class="tscore"><img class="sideicon" src="assets/side-attack.png" alt=""><b id="score-left">0</b></div></div>
-  <div id="timer" class="gap"><b></b><svg><use href="#i-bomb"/></svg></div>
-  <div class="side right"><div class="tname" id="name-right"><span></span></div><div class="tscore"><img class="sideicon" src="assets/side-defence.png" alt=""><b id="score-right">0</b></div></div>
-  <div id="round"></div>
 </div>
 <div class="part" id="cam"><div class="videos"></div><div class="dummy"><b></b><i>DEMO CAM</i></div><div class="cam-name"><span></span></div></div>
 <script src="camlinks.js"></script>
@@ -155,17 +117,10 @@
   function src(path) { return /^(https?:|data:)/.test(path || "") ? path : path ? "/" + String(path).split("/").map(encodeURIComponent).join("/") : ""; }
   function setImg(el, path) { var s = src(path); if (el.getAttribute("src") !== s) { if (s) el.setAttribute("src", s); else el.removeAttribute("src"); } }
   function hex(c, fallback) { return /^#[0-9a-f]{6}$/i.test(c || "") ? c : fallback; }
-  // A shade of a colour (k < 1 darker), for the score boxes beside the names.
-  function shade(c, k) {
-    var n = parseInt(c.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
-    var f = function (v) { return Math.max(0, Math.min(255, Math.round(k < 1 ? v * k : v + (255 - v) * (k - 1)))); };
-    return "#" + [f(r), f(g), f(b)].map(function (v) { return ("0" + v.toString(16)).slice(-2); }).join("");
-  }
   // A long team name shrinks to fit its box (again every half second: its font can load later).
   function fit() {
     // [box, the text in it, the space kept free, the smallest size]
     var jobs = [];
-    Array.prototype.forEach.call(document.querySelectorAll(".tname"), function (el) { jobs.push([el, el.firstChild, 36, 14]); });
     jobs.push([$("event-box"), $("event"), 0, 8]);
     Array.prototype.forEach.call(document.querySelectorAll("#maps [data-fit]"), function (el) { jobs.push([el.parentNode, el, Number(el.dataset.fit) || 0, 9]); });
     jobs.forEach(function (j) {
@@ -246,38 +201,14 @@
       var fam = String((look.fonts || {}).name || "").replace(/["\\]/g, "");
       $("fonts").textContent = (fam ? '@font-face { font-family: "SCC name"; src: local("' + fam + '"), url("/fonts/local/' + encodeURIComponent(fam) + '"); font-weight: 100 900; }' : "") +
         (fam ? ':root { --f-name: "' + fam + '", "SCC name", "SCC condensed", sans-serif; }' : "");
-      ["left", "right"].forEach(function (side) {
-        var t = m[side] || {}, c = hex(t.color, side === "left" ? "#2C8DC4" : "#E8702A"), el = $("name-" + side);
-        el.parentNode.style.setProperty("--tc", c);
-        el.parentNode.style.setProperty("--tc2", shade(c, .72));
-        el.firstChild.textContent = t.name || "";
-        setImg($("s-" + side), t.logo);
-      });
+      ["left", "right"].forEach(function (side) { setImg($("s-" + side), (m[side] || {}).logo); });
       topbar(m);
       var lay = Object.assign({ cam_x: 812, cam_y: 856, cam_w: 296, cam_h: 166, cam_name: true }, (look.overlay || {}).layout), cs = $("cam").style;
       cs.left = lay.cam_x + "px"; cs.top = lay.cam_y + "px"; cs.width = lay.cam_w + "px"; cs.height = lay.cam_h + "px";
-      $("scorebar").style.top = (Number(lay.bar_y) >= 0 && lay.bar_y !== "" && lay.bar_y != null ? Number(lay.bar_y) : 58) + "px";
       $("cam").classList.toggle("noname", lay.cam_name === false);
       fit();
       if (document.fonts) document.fonts.ready.then(fit);
     }
-    // The map being played: rounds, sides, the round number, the timer.
-    ["left", "right"].forEach(function (side) {
-      var b = $("score-" + side), v = String(g[side] == null ? 0 : g[side]);
-      if (b.textContent !== v) b.textContent = v;
-      // The side it's on: owen's crossed swords (attack) or shield (defence).
-      var icon = b.previousElementSibling, want = "assets/side-" + (g[side + "_side"] === "defence" ? "defence" : "attack") + ".png";
-      if (icon.getAttribute("src") !== want) icon.setAttribute("src", want);
-    });
-    var r = $("round"), rt = g.overtime ? "OVERTIME · ROUND " + g.round : "ROUND " + (g.round || 1);
-    if (r.textContent !== rt) r.textContent = rt;
-    r.classList.toggle("ot", !!g.overtime);
-    r.style.display = (look.overlay || {}).round === false ? "none" : "";
-    var t = $("timer"), showTimer = !!look.timer_on && (look.overlay || {}).timer !== false;
-    t.classList.toggle("gap", !showTimer);
-    t.classList.toggle("planted", showTimer && !!g.planted);
-    var tt = showTimer ? state.timer || "" : "";
-    if (t.firstChild.textContent !== tt) t.firstChild.textContent = tt;
   }
 
   // The sponsors: one after another, each for its seconds.
@@ -304,7 +235,6 @@
       if (now - fittedAt > 500) { fittedAt = now; fit(); }
       var o = look.overlay || {};
       $("topbar").classList.toggle("on", o.topbar !== false);
-      $("scorebar").classList.toggle("on", o.scorebar !== false);
       window.renderCam(state, look, o.cam !== false && look.cams !== false);
     }
     requestAnimationFrame(frame);

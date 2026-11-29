@@ -273,9 +273,6 @@
     <div class="row" style="flex-wrap: wrap">
       <label class="toggle"><input type="checkbox" data-k="overlay.topbar"> Top bar</label>
       <label class="toggle"><input type="checkbox" data-k="overlay.maps"> Maps in the top bar</label>
-      <label class="toggle"><input type="checkbox" data-k="overlay.scorebar"> Score bar</label>
-      <label class="toggle"><input type="checkbox" data-k="overlay.round"> Round number</label>
-      <label class="toggle"><input type="checkbox" data-k="overlay.timer"> Timer gap</label>
       <label class="toggle"><input type="checkbox" data-k="overlay.cam"> Webcam</label>
       <label class="toggle"><input type="checkbox" data-k="overlay.sponsor"> Sponsors</label>
     </div>
@@ -286,9 +283,8 @@
     </div>
     <label class="toggle"><input type="checkbox" data-k="overlay.global_colour"> Use the GFX Engine's Global primary and secondary colours instead</label>
     <p class="note" id="colour-note"></p>
-    <h3>Score bar and webcam <button class="reset" data-reset="overlay.layout">Reset</button></h3>
-    <p class="note" style="margin-top:0">In 1920×1080 pixels. Move the score bar up or down so its see-through middle sits on Siege's own round timer.</p>
-    <table class="cal"><tr><th></th><th>Top</th></tr><tr><td>Score bar</td><td><input type="number" data-k="overlay.layout.bar_y"></td></tr></table>
+    <h3>Webcam <button class="reset" data-reset="overlay.layout">Reset</button></h3>
+    <p class="note" style="margin-top:0">In 1920×1080 pixels.</p>
     <table class="cal">
       <tr><th></th><th>X</th><th>Top</th><th>Width</th><th>Height</th></tr>
       <tr><td>Webcam</td><td><input type="number" data-k="overlay.layout.cam_x"></td><td><input type="number" data-k="overlay.layout.cam_y"></td>
@@ -385,7 +381,6 @@
       <tr><th></th><th>X</th><th>Y</th><th>Width</th><th>Height</th><th>Read</th><th>Now</th></tr>
       <tbody id="box-rows"></tbody>
     </table>
-    <label class="toggle"><input type="checkbox" data-k="reader.timer_on"> Show the timer read off the game in the score bar (off: a see-through gap where Siege's own timer shows)</label>
     <label class="toggle"><input type="checkbox" data-k="reader.names"> Read the spectated player's name (for the webcam)</label>
   </section>
 </main>
@@ -954,7 +949,7 @@
       (cfg.reader.scores ? (rd.left != null || rd.right != null ? " · read " + (rd.left == null ? "?" : rd.left) + "–" + (rd.right == null ? "?" : rd.right) : "") : " · set by hand");
     $("#r-sides").textContent = tri("left") + " " + SIDE[g.left_side].toLowerCase() + ", " + tri("right") + " " + SIDE[g.right_side].toLowerCase();
     $("#r-spec").textContent = rd.spectated || "–";
-    $("#r-timer").textContent = (rd.timer || "–") + (cfg.reader.timer_on ? "" : " (the overlay leaves a gap for Siege's own timer)");
+    $("#r-timer").textContent = (rd.timer || "–") + "";
     var nLinks = (info.links || []).filter(function (l) { return l.link; }).length;
     $("#r-cams").textContent = !cfg.cams.enabled ? "off" : (info.live_cam || "none") + (cfg.cams.live ? " (picked by hand)" : "") + " · " + nLinks + " cam link" + (nLinks === 1 ? "" : "s");
     $("#r-stats").textContent = info.stats_status || "–";
