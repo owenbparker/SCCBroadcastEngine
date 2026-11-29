@@ -547,6 +547,8 @@ table.sheet td.c:hover { background: #1d3b5e; }
   display: flex; align-items: center; justify-content: center; color: var(--muted); cursor: pointer; font-size: 18px; }
 .t-head.has { border-style: solid; }
 .t-head:hover, .t-head.over { border-color: var(--gold); }
+.t-head.agent { border-style: dashed; filter: saturate(.75); }   /* (no headshot: their most played agent stands in) */
+.t-roster select.t-main { min-width: 120px; }
 .t-country { display: flex; align-items: center; gap: 8px; }
 .t-flag { width: 26px; height: 19px; border-radius: 3px; object-fit: cover; flex: 0 0 26px; }
 .t-acts { white-space: nowrap; width: 1%; }

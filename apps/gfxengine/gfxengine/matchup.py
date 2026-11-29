@@ -18,6 +18,7 @@ kills, KP%, ACS):
 import re
 
 from .stats import _kd, _show, _values
+from .teams import player_picture
 
 SIDES = ("left", "right")
 # The four rows for each game; "adr|fk": ADR when the HUD reports it, else first kills.
@@ -64,7 +65,7 @@ def spotlight_rows(g, find, flag):
     short = gt.get("short") or team.get("short") or gt.get("name") or ""
     game = _game_name(team.get("game") or gt.get("game") or "")
     return [["Field", "Value"], ["Pick", pick], ["Side", side], ["Name", p["name"] or p["ign"]], ["ID", p["ign"]],
-            ["Headshot", p["photo"]], ["Country", p["country"]], ["Flag", flag(p["country"]) if p["country"] else ""],
+            ["Headshot", player_picture(p, team.get("game") or gt.get("game"))], ["Country", p["country"]], ["Flag", flag(p["country"]) if p["country"] else ""],
             ["Team", gt.get("name") or team.get("name", "")], ["Team short", short],
             ["Team logo", gt.get("logo") or team.get("logo", "")], ["Team color", gt.get("color", "")],
             ["Game", game], ["Line", " ".join(x for x in (short, game) if x)]] + _names(find)
@@ -135,7 +136,7 @@ def h2h_rows(g, stats, find, ign_match):
         roster_p = roster_p or {}
         name = roster_p.get("name") or roster_p.get("ign") or (stat_p or {}).get("name", "")
         out += [[f"{S} name", name], [f"{S} ID", roster_p.get("ign") or (stat_p or {}).get("name", "")],
-                [f"{S} headshot", roster_p.get("photo", "")], [f"{S} role", (stat_p or {}).get("character", "")],
+                [f"{S} headshot", player_picture(roster_p, team.get("game") or game)], [f"{S} role", (stat_p or {}).get("character", "")],
                 [f"{S} team", gt.get("name") or team.get("name", "")],
                 [f"{S} team short", gt.get("short") or team.get("short", "") or gt.get("name", "")],
                 [f"{S} team logo", gt.get("logo") or team.get("logo", "")], [f"{S} pick", pick]]

@@ -1029,7 +1029,7 @@ class TeamsTests(unittest.TestCase):
                              "St. Clair Saints,Rocket League,Jason,Jazii,Germany,jazii.png,Pzy,at\n"
                              "St. Clair Saints,Valorant,,Ace,ca,,,\n")
             rl = again.find("St. Clair Saints", "rocket league")
-            self.assertEqual(rl["players"][0], {"name": "Jason", "ign": "Jazii", "country": "de", "photo": "library/teams/jazii.png"})
+            self.assertEqual(rl["players"][0], {"name": "Jason", "ign": "Jazii", "country": "de", "photo": "library/teams/jazii.png", "main": ""})
             self.assertEqual(rl["players"][1]["country"], "at")
             self.assertEqual(again.find("St. Clair Saints", "Valorant")["players"][0]["ign"], "Ace")
             self.assertEqual(len(again.list()), 5)
@@ -2081,5 +2081,47 @@ class NewPackGraphicsTests(unittest.TestCase):
             files = [l["src"] for l in comp["layers"] if l.get("src", "").startswith("assets/")]
             self.assertTrue(files and all(os.path.isfile(ws.asset_path(f)) for f in files))
             ws.close()
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+class MostPlayedAgentTests(unittest.TestCase):
+    """owen 2026-11-29: a player's most played agent (Teams tab) stands in for a
+    missing headshot on the lineup graphics; a headshot always wins."""
+
+    def test_agent_stands_in_for_a_missing_headshot(self):
+        from gfxengine.teams import Teams, mains, roster_rows
+        self.assertIn("Jett", mains()["VALORANT"])
+        for agent in mains()["VALORANT"]:
+            self.assertTrue(os.path.isfile(os.path.join(ROOT, "web", "agents", "bust", agent + ".png")))
+        tmp = tempfile.mkdtemp()
+        try:
+            teams = Teams(tmp)
+            teams.save([{"name": "Saints", "game": "valorant", "players": [
+                {"name": "A", "ign": "a", "photo": "library/teams/players/a.png", "main": "Jett"},
+                {"name": "B", "ign": "b", "main": "sova"},       # (spelt any way: kept as the agent is)
+                {"name": "C", "ign": "c"},
+                {"name": "D", "ign": "d", "main": "Someone"}]}])
+            again = Teams(tmp)                                    # (kept in teams.csv)
+            ps = again.find("Saints", "VALORANT")["players"]
+            self.assertEqual([p["main"] for p in ps], ["Jett", "Sova", "", "Someone"])
+            self.assertIn("Player 1 agent", open(os.path.join(tmp, "teams.csv"), encoding="utf-8").readline())
+            r = dict(roster_rows(again.find("Saints", "VALORANT"), "left")[1:])
+            self.assertEqual(r["Player 1 headshot"], "library/teams/players/a.png")   # headshot wins
+            self.assertEqual(r["Player 1 agent picture"], "agents/bust/Jett.png")
+            self.assertEqual(r["Player 2 headshot"], "agents/bust/Sova.png")
+            self.assertEqual((r["Player 3 headshot"], r["Player 4 headshot"]), ("", ""))
+            self.assertEqual(r["Player 2 agent"], "Sova")
+            # a team with only agents still shows them, not the "no headshots" silhouettes
+            teams.save([{"name": "Hawks", "game": "VALORANT", "players": [{"name": "E", "main": "Omen"}]},
+                        {"name": "Rockets", "game": "Rocket League", "players": [{"name": "F", "main": "Jett"}]}])
+            self.assertEqual(dict(roster_rows(teams.find("Hawks", "VALORANT"), "left")[1:])["No headshots"], "")
+            rl = dict(roster_rows(teams.find("Rockets", "Rocket League"), "left")[1:])   # (agents are VALORANT's)
+            self.assertEqual((rl["Player 1 headshot"], rl["No headshots"]), ("", "1"))
+            # an old teams.csv (no agent columns) reads as before
+            with open(os.path.join(tmp, "teams.csv"), "w", encoding="utf-8") as f:
+                f.write("Name,Game,Player 1,Player 1 ID,Player 1 country,Player 1 headshot\nSaints,VALORANT,A,a,ca,a.png\n")
+            p = Teams(tmp).find("Saints", "VALORANT")["players"][0]
+            self.assertEqual((p["name"], p["photo"], p["main"]), ("A", "library/teams/a.png", ""))
         finally:
             shutil.rmtree(tmp, ignore_errors=True)

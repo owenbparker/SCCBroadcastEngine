@@ -97,15 +97,41 @@
     sel.value = p.country || "";
     return h("div", { class: "t-country" }, flag, sel);
   }
+  // A player's most played agent (VALORANT): their picture on the lineup graphics
+  // when they have no headshot. (A headshot always comes first.)
+  const agentsFor = t => ((App.state.mains || {})[t.game] || null);
+  const agentPic = name => name ? `agents/bust/${name}.png` : "";
+  function headshotBox(t, p) {
+    const box = dropZone("t-head", p.photo, "+", f => uploadHeadshot(t, p, f));
+    if (!p.photo && p.main && agentsFor(t) && agentsFor(t).includes(p.main)) {
+      box.classList.add("agent");
+      box.style.backgroundImage = `url("${pic(agentPic(p.main))}")`;
+      box.firstChild && box.firstChild.nodeType === 3 && box.firstChild.remove();
+      box.title = `No headshot: the graphics show ${p.main}. Click or drop a picture to use a headshot instead.`;
+    }
+    return box;
+  }
+  function mainSelect(t, p) {
+    const agents = agentsFor(t);
+    const sel = h("select", { class: "t-main", title: "Their most played agent: shown on the lineup graphics when they have no headshot",
+      onchange: e => { p.main = e.target.value; teamChanged(); renderTeamEditor(); } },
+      h("option", { value: "" }, "—"),
+      // (one typed in a spreadsheet that isn't an agent here: kept, as written)
+      ...(p.main && !agents.includes(p.main) ? [h("option", { value: p.main }, p.main)] : []),
+      ...agents.map(a => h("option", { value: a }, a)));
+    sel.value = p.main || "";
+    return sel;
+  }
   function playerRow(t, p, i) {
     const players = t.players;
     const move = d => { const j = i + d; if (j < 0 || j >= players.length) return; [players[i], players[j]] = [players[j], players[i]]; teamChanged(); renderTeamEditor(); };
     return h("tr", {},
       h("td", { class: "t-num" }, String(i + 1)),
-      h("td", {}, dropZone("t-head", p.photo, "+", f => uploadHeadshot(t, p, f))),
+      h("td", {}, headshotBox(t, p)),
       h("td", {}, h("input", { value: p.name, placeholder: "Player name", oninput: e => { p.name = e.target.value; teamChanged(); } })),
       h("td", {}, h("input", { value: p.ign, placeholder: "Name in the game", oninput: e => { p.ign = e.target.value; teamChanged(); } })),
       h("td", {}, countrySelect(p)),
+      agentsFor(t) ? h("td", {}, mainSelect(t, p)) : null,
       h("td", { class: "t-acts" },
         h("button", { class: "ghost small", title: "Move up", disabled: i === 0, onclick: () => move(-1) }, "↑"),
         h("button", { class: "ghost small", title: "Move down", disabled: i === players.length - 1, onclick: () => move(1) }, "↓"),
@@ -149,10 +175,11 @@
         h("div", { class: "t-sect-head row-gap" }, h("div", {}, h("h4", {}, "Team members"),
           h("p", { class: "muted small" }, "In-game ID is the player's name in the game, exactly (a game HUD's \"Save IGN to player\" fills it in): it's how the game's stats find them. Player name is only how graphics show them (blank: the in-game ID). The player graphics show these in this order.")),
           h("div", { class: "spacer" }),
-          h("button", { class: "small", onclick: () => { t.players.push({ name: "", ign: "", country: "", photo: "" }); teamChanged(); renderTeamEditor();
+          h("button", { class: "small", onclick: () => { t.players.push({ name: "", ign: "", country: "", photo: "", main: "" }); teamChanged(); renderTeamEditor();
             const rows = box.querySelectorAll(".t-roster tbody tr"); rows[rows.length - 1].querySelector("input").focus(); } }, "+ Add player")),
         t.players.length ? h("table", { class: "t-roster" },
-          h("thead", {}, h("tr", {}, h("th", {}, "#"), h("th", {}, "Headshot"), h("th", {}, "Player name"), h("th", {}, "In-game ID"), h("th", {}, "Country"), h("th", {}))),
+          h("thead", {}, h("tr", {}, h("th", {}, "#"), h("th", {}, "Headshot"), h("th", {}, "Player name"), h("th", {}, "In-game ID"), h("th", {}, "Country"),
+            agentsFor(t) ? h("th", { title: "Shown on the lineup graphics when the player has no headshot" }, "Most played agent") : null, h("th", {}))),
           h("tbody", {}, ...t.players.map((p, i) => playerRow(t, p, i))))
           : h("div", { class: "empty" }, "No players yet: + Add player.")));
     return head;
