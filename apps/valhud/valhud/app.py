@@ -436,6 +436,11 @@ class HudApp:
                 if self.mode == "live":
                     self.refresh()
                 return {"ok": True}
+        if isinstance(update, dict) and isinstance(update.get("summary"), list):
+            # The client's end-of-match SUMMARY scoreboard: the game's own
+            # final K/D/A and first bloods.
+            self.summary_reading(update["summary"])
+            return {"ok": True}
         if isinstance(update, dict) and isinstance(update.get("agent_select"), dict):
             update = dict(update)
             source = str(update.get("source") or "screen")
@@ -494,6 +499,75 @@ class HudApp:
         if self.mode == "live":
             self.refresh()
         return self.observed_name()
+
+    # A number on the end-of-match summary is only taken when it's this
+    # close to the live reading (the live one's a kill or two out at worst;
+    # further off, it's the summary that was misread: "14" read as "1").
+    SUMMARY_CLOSE = 3
+
+    def summary_reading(self, rows, now=None):
+        """The client's end-of-match SUMMARY scoreboard ([{"name", "kills",
+        "deaths", "assists", "first_bloods"}], reader.read_summary): the
+        game's own final numbers replace the live reading's for the map's
+        stats (owen 2026-12-01: post-game stats were still a kill or two
+        out). Each row goes to the seat whose player has that name; a number
+        is only taken when it's close to the live one. Returns the seats
+        changed."""
+        if self.mode != "live":
+            return []
+        from .teamsides import norm
+        import difflib
+        raw = self.feed.state
+        with self._lock:
+            shown = self.state
+            stats = self.series.stats
+        names = {}
+        for state in (shown, raw):
+            for p in state.get("players") or []:
+                if p.get("name"):
+                    names.setdefault((p["team"], p["slot"]), set()).add(norm(p["name"]))
+        live = {(p["team"], p["slot"]): p for p in raw.get("players") or []}
+        changed, patch, used = [], [], set()
+        for row in rows if isinstance(rows, list) else []:
+            if not isinstance(row, dict) or not norm(row.get("name")):
+                continue
+            want = norm(row["name"])
+            def close(n):   # (a team tag left on one of them: "flyjazzy" is "jazzy")
+                if min(len(n), len(want)) >= 4 and (n in want or want in n):
+                    return 0.95
+                return difflib.SequenceMatcher(None, want, n).ratio()
+            score = {seat: max(close(n) for n in ns) for seat, ns in names.items() if seat not in used}
+            ranked = sorted(score.items(), key=lambda kv: -kv[1])
+            if not ranked or ranked[0][1] < 0.75 or (len(ranked) > 1 and ranked[1][1] >= ranked[0][1] - 0.1):
+                continue
+            seat = ranked[0][0]
+            used.add(seat)
+            p = live.get(seat) or {}
+            fix = {}
+            for key, field in (("kills", "kills"), ("deaths", "deaths"), ("assists", "assists")):
+                value, have = row.get(key), p.get(field)
+                if isinstance(value, int) and isinstance(have, int) and value != have \
+                        and abs(value - have) <= self.SUMMARY_CLOSE:
+                    fix[field] = value
+            fb, had = row.get("first_bloods"), self.series.first_kills.get(seat, 0)
+            if isinstance(fb, int) and fb != had and abs(fb - had) <= 2:
+                self.series.first_kills[seat] = fb
+                fix["first_kills"] = fb
+            if not fix:
+                continue
+            changed.append(seat)
+            log(f"End-of-match summary: {seat[0]} player {seat[1]} ({row['name']}) "
+                + ", ".join(f"{k} {p.get(k, had if k == 'first_kills' else '?')} -> {v}" for k, v in fix.items()))
+            patch.append(dict({k: v for k, v in fix.items() if k != "first_kills"}, team=seat[0], slot=seat[1]))
+            if stats is not None:
+                key = f"{seat[0].upper()} P{seat[1]}"
+                for field, short in (("kills", "K"), ("deaths", "D"), ("assists", "A"), ("first_kills", "FK")):
+                    if field in fix:
+                        stats[f"{key} {short}"] = fix[field]
+        if patch:
+            self.feed.apply({"source": "summary", "players": [q for q in patch if len(q) > 2]})
+            self.refresh()
+        return changed
 
     # The observer PC's timeout readings count over this PC's reader's for
     # this long after the last one (then this PC's reader takes over again).

@@ -905,6 +905,43 @@ def shield_reading(cell):
 SHIELD_KINDS = {"light": (25, False), "heavy": (50, False), "regen": (25, True)}
 
 
+_ult_ready_ref = None
+
+
+def ult_ready(cell):
+    """Does a scoreboard row's ultimate cell say READY? A full ult shows the
+    word in place of "7 / 8" (owen 2026-12-01: ults read 1 or 2 points
+    short when they were ready: the word was never read, so the last
+    numbers stood). The word is matched by its shape against a real one
+    (web/reader_refs/ult-ready.png): five letters about four times as wide
+    as they're tall, where "7 / 8" is three pieces under three times."""
+    global _ult_ready_ref
+    np = _np()
+    from PIL import Image
+    gray = np.asarray(cell.convert("L"), dtype=np.int16)
+    for level in (150, 115):   # (a dead player's row is dimmed)
+        mask = gray > level
+        ys, xs = np.nonzero(mask.any(axis=1))[0], np.nonzero(mask.any(axis=0))[0]
+        if len(xs) and len(ys):
+            break
+    else:
+        return False
+    w, h = int(xs[-1] - xs[0] + 1), int(ys[-1] - ys[0] + 1)
+    if not 6 <= h <= 20 or not 3.4 <= w / h <= 5.6:
+        return False
+    runs = 1 + int((np.diff(xs) > 1).sum())
+    if not 4 <= runs <= 6:
+        return False
+    if _ult_ready_ref is None:
+        _ult_ready_ref = np.asarray(Image.open(os.path.join(REFS_DIR, "ult-ready.png")).convert("L")) > 150
+    rh, rw = _ult_ready_ref.shape
+    word = Image.fromarray((mask[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1] * 255).astype("uint8"))
+    word = np.asarray(word.resize((rw - 2, rh - 2), Image.BILINEAR)) > 100
+    seen = np.zeros_like(_ult_ready_ref)
+    seen[1:-1, 1:-1] = word
+    return _overlap(seen, _ult_ready_ref, 1) >= 0.45
+
+
 def shield_level(cell):
     """0 / 25 / 50, or None (see shield_reading)."""
     seen = shield_reading(cell)
@@ -1183,6 +1220,121 @@ def read_scoreboard(frame, ocr):
     return rows
 
 
+# --- the end-of-match summary -------------------------------------------------
+# After a match the client shows its SUMMARY screen: the scoreboard of all
+# ten players, best first, each row in their team's colour, with the game's
+# own final K / D / A and first bloods (owen's recording of 2026-11-19). The
+# in-game reading can be a kill or two out by the end (the kill feed misses
+# one now and then, and the last round's are never checked on a Tab board),
+# so these numbers are the map's final stats (owen 2026-12-01).
+SUMMARY_ROW0, SUMMARY_ROW_H, SUMMARY_ROWS = 336, 48, 10
+SUMMARY_ACCENT = (419, 428)        # the team colour strip at each row's left
+SUMMARY_COLS = {"name": (476, 900), "kda": (900, 1112), "fb": (1140, 1286)}
+SUMMARY_HEADER = (420, 298, 1730, 330)   # "INDIVIDUALLY SORTED  KDA  FIRST BLOODS ..." (a dark bar)
+
+
+def _summary_colour(frame, i):
+    """"teal" / "red" for the colour of summary row i (None: neither)."""
+    np = _np()
+    y = SUMMARY_ROW0 + SUMMARY_ROW_H * i
+    a = np.asarray(frame.crop(600, y + 6, 880, y + SUMMARY_ROW_H - 8).convert("RGB"), dtype=np.int16).reshape(-1, 3)
+    r, g = a[:, 0], a[:, 1]
+    teal = float(((g > r + 25) & (g > 60)).mean())
+    red = float(((r > g + 25) & (r > 60)).mean())
+    return "teal" if teal > 0.6 else "red" if red > 0.6 else None
+
+
+def summary_open(frame):
+    """Is the client's end-of-match SUMMARY scoreboard on screen? Ten rows,
+    five of each team's colour, under a dark header bar."""
+    np = _np()
+    colours = [_summary_colour(frame, i) for i in range(SUMMARY_ROWS)]
+    if colours.count("teal") != 5 or colours.count("red") != 5:
+        return False
+    head = np.asarray(frame.crop(*SUMMARY_HEADER).convert("RGB"), dtype=np.int16).reshape(-1, 3)
+    return float((head.max(axis=1) < 90).mean()) > 0.7
+
+
+def _slash(mask):
+    """Is a glyph's ink (True = ink) a "/"? A stroke from bottom left to
+    top right: nothing in its top left or bottom right quarter (a 7 has its
+    bar top left, a 1 or 4 its stem bottom right)."""
+    np = _np()
+    ys, xs = np.nonzero(mask)
+    if len(xs) < 4:
+        return False
+    m = mask[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    h, w = m.shape
+    if w < 3 or h < 6:
+        return False
+    qh, qw = max(1, h // 3), max(1, w // 3)
+    return not m[:qh, :qw].any() and not m[h - qh:, w - qw:].any()
+
+
+def _kda_numbers(cell):
+    """The three numbers of "18 / 11 / 5" (ink, dark on white) as their own
+    images, split at the two slashes; None when it isn't three."""
+    np = _np()
+    mask = np.asarray(cell) < 128
+    xs = np.nonzero(mask.any(axis=0))[0]
+    if not len(xs):
+        return None
+    glyphs, start = [], xs[0]
+    for a, b in zip(xs, xs[1:]):
+        if b - a > 1:
+            glyphs.append((start, a + 1))
+            start = b
+    glyphs.append((start, xs[-1] + 1))
+    nums, cur = [], []
+    for x0, x1 in glyphs:
+        if _slash(mask[:, x0:x1]):
+            nums.append(cur)
+            cur = []
+        else:
+            cur.append((x0, x1))
+    nums.append(cur)
+    if len(nums) != 3 or not all(nums):
+        return None
+    return [cell.crop((max(0, n[0][0] - 1), 0, n[-1][1] + 1, cell.height)) for n in nums]
+
+
+def read_summary(frame, ocr, level=150):
+    """[{"name", "team" ("teal"/"red"), "kills", "deaths", "assists",
+    "first_bloods"}] off the SUMMARY screen, best first; a number not read
+    is None."""
+    h, spacing = SUMMARY_ROW_H * 2, 24
+    rows, lines = [], []
+    for i in range(SUMMARY_ROWS):
+        y = SUMMARY_ROW0 + SUMMARY_ROW_H * i
+        cell = lambda c, at=level: ink(frame.crop(SUMMARY_COLS[c][0], y + 6, SUMMARY_COLS[c][1], y + SUMMARY_ROW_H - 6),
+                                        2, at)
+        # (the grey team tag before a name is dimmer than the name: left out)
+        name = " ".join(t for t, _, _ in sorted(ocr.words(cell("name", 200)), key=lambda w: w[1]))
+        rows.append({"name": player_name(name.replace("|", " | ")).strip(), "team": _summary_colour(frame, i)})
+        nums = _kda_numbers(cell("kda"))
+        if nums:
+            lines.append(_line([_label("kills", h), _fit(nums[0]), _label("deaths", h), _fit(nums[1]),
+                                _label("assists", h), _fit(nums[2]), _label("first", h), _fit(cell("fb")),
+                                _label("end", h)], h))
+        else:
+            lines.append(_line([_label("first", h), _fit(cell("fb")), _label("end", h)], h))
+            rows[-1]["_kda"] = cell("kda")
+    texts = _lines_of(ocr.words(_stack(lines, spacing)), h, spacing)
+    for i, row in enumerate(rows):
+        text = texts.get(i, "")
+        row["kills"], row["deaths"], row["assists"] = (_field(text, k) for k in ("kills", "deaths", "assists"))
+        row["first_bloods"] = _field(text, "first")
+        loose = row.pop("_kda", None)
+        if loose is not None:   # (the numbers didn't split three ways: read as they are)
+            m = re.search(r"(\S+)\s*/\s*(\S+)\s*/\s*(\S+)", " ".join(t for t, _, _ in ocr.words(loose)))
+            if m:
+                row["kills"], row["deaths"], row["assists"] = (number(g) for g in m.groups())
+        for k in ("kills", "deaths", "assists", "first_bloods"):
+            if row[k] is not None and row[k] > 99:
+                row[k] = None
+    return rows
+
+
 # --- who the observer is spectating -----------------------------------------
 
 # Spectating a player, the game shows their name: in tournament spectating
@@ -1376,7 +1528,14 @@ def read_frame(image, ocr=None, known_agents=None, bank=None):
             shape[s_] = bank.read("score", cell, 170)
         if shape["left"] is not None and shape["right"] is not None and max(shape.values()) <= 30:
             update["match"]["score_shape"] = shape
-    if scoreboard_open(frame):
+    covered = bool(update["match"].get("timeout"))
+    if scoreboard_open(frame) and covered:
+        # A timeout's banner is drawn across the board: its big letters over
+        # the left team's numbers and its bar over the round history (owen
+        # 2026-12-01: the round history popped out for the whole timeout).
+        # Nothing on the board is read till it's gone; what was read stands.
+        update["match"]["scoreboard_open"] = True
+    elif scoreboard_open(frame):
         board = read_scoreboard(frame, ocr) if ocr else {}
         by_slot = {(p["team"], p["slot"]): p for p in players}
         for side in ("left", "right"):
@@ -1397,7 +1556,14 @@ def read_frame(image, ocr=None, known_agents=None, bank=None):
                 info = board.get((side, r)) or {}
                 if info.get("name"):
                     p["name"] = info["name"]
-                if info.get("ult"):
+                if ult_ready(row_cell(frame, side, r, "ult", 3)):
+                    # READY in place of the points: full (the points needed
+                    # are the agent's, or the last read for the seat).
+                    p["ult_ready"] = True
+                    need = game.ULT_MAX.get(game.agent_name(p.get("agent") or ""))
+                    if need:
+                        p["ult_points"] = p["ult_max"] = need
+                elif info.get("ult"):
                     p["ult_points"], p["ult_max"] = info["ult"]
                 for key, field in (("k", "kills"), ("d", "deaths"), ("a", "assists"), ("creds", "credits")):
                     if info.get(key) is not None:
@@ -2470,6 +2636,97 @@ class ScreenReader:
                     and not _close_names(text, shown) and not NameKeeper._tagged(text, shown):
                 self._held("name", f"{p['team']} {p['slot']}: \"{text}\" for {shown}")
 
+    SUMMARY_EVERY = 2.0   # seconds between reads of the end-of-match summary
+
+    def _read_summary(self, image):
+        """The client's end-of-match SUMMARY scoreboard, when it's up: read
+        at two ink levels, and a number only counts where both agree; sent
+        (to the HUD app's summary_reading) when it's read the same twice
+        running and differs from what was last sent."""
+        if self.ocr is None or time.time() - getattr(self, "_summary_at", 0.0) < self.SUMMARY_EVERY:
+            return
+        self._summary_at = time.time()
+        frame = Frame(image)
+        if not summary_open(frame):
+            return
+        a, b = read_summary(frame, self.ocr), read_summary(frame, self.ocr, level=115)
+        rows = []
+        for x, y in zip(a, b):
+            row = {"name": x["name"] or y["name"], "team": x["team"]}
+            for k in ("kills", "deaths", "assists", "first_bloods"):
+                row[k] = x[k] if x[k] == y[k] else None
+            rows.append(row)
+        self.detail = "End-of-match summary on screen: reading the final K/D/A."
+        if rows != getattr(self, "_summary_seen", None):
+            self._summary_seen = rows
+            return
+        if rows != getattr(self, "_summary_sent", None):
+            self._summary_sent = rows
+            log("End-of-match summary read: " + "; ".join(
+                f"{r['name']} {r['kills']}/{r['deaths']}/{r['assists']}" for r in rows))
+            self.send({"source": "screen", "summary": rows})
+
+    def _steady_ults(self, update):
+        """A seat's ult points only change once read the same twice running
+        (READY counts as full): one misread digit ("6 / 8" as "8 / 8", a
+        board fading in) doesn't flash the HUD's ult. The points shown
+        meanwhile are the last ones that held."""
+        kept = self.__dict__.setdefault("_ults", {})
+        pending = self.__dict__.setdefault("_ults_pending", {})
+        for p in update["players"]:
+            seat = (p["team"], p["slot"])
+            if p.get("ult_ready") and "ult_points" not in p:
+                got = ("ready",)
+            elif p.get("ult_points") is not None and p.get("ult_max") is not None:
+                got = (p["ult_points"], p["ult_max"])
+            else:
+                continue
+            if seat not in kept or got == kept[seat] or pending.get(seat) == got:
+                kept[seat] = got
+                pending.pop(seat, None)
+                continue
+            pending[seat] = got
+            p.pop("ult_points", None)
+            p.pop("ult_max", None)
+            p.pop("ult_ready", None)
+
+    def _steady_rounds(self, update):
+        """The round history only gets longer through a map: a reading with
+        fewer rounds than are kept, or with a round already kept read the
+        other way, is a board half covered (a timeout's bar, a fade, a
+        highlight) and is turned away, unless it's read the same three times
+        running (a misread round that got in). The kept history stands
+        meanwhile (owen 2026-12-01: it popped out for a whole timeout and
+        back in after). A new map (the score back to 0-0) starts it again."""
+        m = update["match"]
+        rounds = m.get("rounds")
+        if rounds is None:
+            return
+        played = self._rounds_started()
+        played = None if played is None else played - 1
+        kept = getattr(self, "_rounds", None) or []
+        if played is not None and len(kept) > played:
+            kept = kept[:played]   # (a new map, or a misread round)
+        key = [(r["winner"], r["win_type"]) for r in rounds]
+        mine = [(r["winner"], r["win_type"]) for r in kept]
+        if played is not None and len(key) > played:
+            key, rounds = key[:played], rounds[:played]
+        grows = key[:len(mine)] == mine
+        if not grows:
+            self._rounds_seen = getattr(self, "_rounds_seen", 0) + 1 if key == getattr(self, "_rounds_pending", None) else 1
+            self._rounds_pending = key
+            if self._rounds_seen < 3:
+                if self._rounds_seen == 1:
+                    self._held("rounds", f"round history of {len(key)} after {len(mine)}")
+                if kept:
+                    m["rounds"] = [dict(r) for r in kept]
+                else:
+                    m.pop("rounds", None)
+                self._rounds = kept
+                return
+        self._rounds, self._rounds_pending, self._rounds_seen = [dict(r) for r in rounds], None, 0
+        m["rounds"] = [dict(r) for r in rounds]
+
     def _learn_agents(self, update):
         """An agent counts once it's been seen three times in the same seat on
         the top bar (the scoreboard's rows are in score order, so they don't
@@ -2588,6 +2845,7 @@ class ScreenReader:
                     # learned again)
                     self.agents, self._agent_votes = {}, {}
                     self.names = NameKeeper()
+                    self._rounds, self._ults, self._ults_pending = [], {}, {}
                     if self.select.empty_for() > 20:
                         self._keep_frame(image, "agent-select-unread")
                     elif self.select.unread_for() > 8:
@@ -2604,6 +2862,7 @@ class ScreenReader:
                     # (a loading screen, a menu, the end of the match: nothing to read)
                     self.health.frame("other")
                     self.detail = "No match on screen (a menu, loading, or the match is over): waiting for the top bar."
+                    self._read_summary(image)
                 else:
                     self.health.frame("match")
                     self._held_now = []
@@ -2625,6 +2884,8 @@ class ScreenReader:
                     self._steady_score(update)
                     self._shadow_check(update)
                     self._steady_names(update)
+                    self._steady_ults(update)
+                    self._steady_rounds(update)
                     if update["match"].get("scoreboard_open"):
                         for p in update["players"]:
                             if all(p.get(k) is not None for k in ("kills", "deaths", "assists")):
