@@ -325,6 +325,8 @@
     kda.style.fontSize = (Number(cams.kda_size) || 18) + "px";
   }
 
+  var OFF_AFTER = 700, offSince = 0;   // ms with no cam before the box goes
+
   // Called by driver.js with each state; hide: the buy-phase scoreboard is up.
   window.renderCams = function (s, hide) {
     var cfg = s.config, m = s.game.match;
@@ -390,8 +392,17 @@
       }
     }
     var show = on && !hide && (ready || fake) && !!player;
-    box.classList.toggle("on", show);
-    if (!player) return;
+    // A moment with no cam to show (the spectated player read as nobody, a
+    // cam's picture stalling) keeps the box up a little: it only goes once
+    // it's stayed that way (owen, 2026-12-01: cams popping out and back in).
+    // The buy-phase board, or cams turned off, takes it down straight away.
+    var now = Date.now();
+    if (show || !on || hide) offSince = 0;
+    else if (!offSince) offSince = now;
+    box.classList.toggle("on", show || (!!offSince && now - offSince < OFF_AFTER && box.classList.contains("on")));
+    // (held up with no cam: the last player's name and cam stay in it)
+    if (!player || !show) return;
+    box.dataset.seat = player.team + player.slot;
     // The bar by the name is in their side's colour (the sides swap at half time).
     var colour = player.team === m.attackers ? cfg.attack_color : cfg.defense_color;
     box.style.setProperty("--team", colour || "#00ffcc");

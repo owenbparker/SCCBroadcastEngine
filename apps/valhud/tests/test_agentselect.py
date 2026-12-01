@@ -157,18 +157,22 @@ class ScreenTests(unittest.TestCase):
             self.assertEqual(v["map"], "Ascent")
 
     def test_tracker_needs_two_reads_to_change(self):
+        from unittest import mock
         from PIL import Image
+        from valhud import selectreader
         from valhud.reader import SelectTracker
         sent = []
         t = SelectTracker(sent.append)
         frame = lambda n: Image.open(os.path.join(FIXTURES, n + ".webp"))
-        t.check(frame("hover_62"), None)
-        t.check(frame("locked_00"), None)      # one read of the locks: not yet
-        last = {(p["team"], p["slot"]): p for p in sent[-1]["agent_select"]["players"]}
-        self.assertFalse(last[("attackers", 5)]["locked"])
-        t.check(frame("locked_00"), None)      # seen again: now it counts
-        last = {(p["team"], p["slot"]): p for p in sent[-1]["agent_select"]["players"]}
-        self.assertTrue(last[("attackers", 5)]["locked"])
+        # (the LOCKED IN squares not read: the cards alone)
+        with mock.patch.object(selectreader, "locked_count", lambda f: {}):
+            t.check(frame("hover_62"), None)
+            t.check(frame("locked_00"), None)      # one read of the locks: not yet
+            last = {(p["team"], p["slot"]): p for p in sent[-1]["agent_select"]["players"]}
+            self.assertFalse(last[("attackers", 5)]["locked"])
+            t.check(frame("locked_00"), None)      # seen again: now it counts
+            last = {(p["team"], p["slot"]): p for p in sent[-1]["agent_select"]["players"]}
+            self.assertTrue(last[("attackers", 5)]["locked"])
         from valhud.reader import Frame
         self.assertFalse(t.check(Image.open(os.path.join(os.path.dirname(__file__), "fixtures", "tab_scoreboard.png")), None))
         self.assertEqual(sent[-1]["agent_select"], {"active": False})
