@@ -1,5 +1,5 @@
 # Builds SCC Broadcast Engine (SCCBroadcastEngine.exe) on Windows and publishes
-# it as a GitHub release (v1.0.<run number>) with SCCBroadcastEngine-windows.zip
+# it as a GitHub release (v2.0.<run number - V2_FROM>; v1.0.<run number> before v2.0) with SCCBroadcastEngine-windows.zip
 # and SCC-Broadcast-Engine-Setup.exe (an installer that downloads the latest
 # release when it runs). The app checks the latest release on launch and
 # offers to update itself: the engine, every game HUD, HUD Builder and
@@ -33,13 +33,21 @@ jobs:
   build:
     runs-on: windows-latest
     env:
-      VERSION: v1.0.${{ github.run_number }}
+      # (VERSION, v2.0.N, is set by the first step: N counts runs from V2_FROM, the run that released v2.0.0)
+      V2_FROM: 325
       # Only main makes a normal (stable) release, the one installed apps update to.
       # Any other branch publishes a test build: a GitHub pre-release, which the
       # apps' update check (releases/latest) and the installer never pick up.
       CHANNEL: ${{ github.ref == 'refs/heads/main' && 'stable' || 'test' }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Pick the version (v2.0.N)
+        shell: pwsh
+        run: |
+          $n = [Math]::Max(0, [int]"${{ github.run_number }}" - [int]$env:V2_FROM)
+          "VERSION=v2.0.$n" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Output "Version v2.0.$n"
 
       - uses: actions/setup-python@v5
         with:
