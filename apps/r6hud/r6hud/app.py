@@ -10,6 +10,7 @@ import mimetypes
 import os
 import socket
 import ssl
+import sys
 import threading
 import time
 import urllib.request
@@ -17,8 +18,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
 from scc_shared import remoteaccess   # (browser control from another device)
+from scc_shared.boardwatch import BoardWatch
 from . import startpick
-from . import appearance, detect, fonts, mapbans, reader, stats
+from . import appearance, detect, fonts, mapbans, reader, scoreboard, stats
 from .cams import cam_links
 from .config import DATA_DIR, DEFAULTS, LOGO_DIR, WEB_DIR
 from hudbuilder import embed as hud_builder
@@ -43,6 +45,7 @@ class HudApp:
         self.scanner.reader.on_score = self.read_score
         self.stats = stats.Stats()
         self.stats.on_change = lambda: (self.hub.touch(), self.engine.send_now())
+        self.board = None            # reads Siege's scoreboard off the game's picture (scc_shared/boardwatch.py)
         self.overlay_window = None   # the desktop app's "Show HUD on screen" window
         self.role = None             # "gfx", "observer" (shows the GFX PC's HUD over the game) or None (the start screen)
         self.updater = Updater()
@@ -59,6 +62,39 @@ class HudApp:
                                  load=lambda: self.config.get().get("gfx_engine"),
                                  save=lambda d: self.config.update({"gfx_engine": d}), log=log,
                                  follow=False)   # (follows Global its own way: _follow)
+
+    # --- the scoreboard read off the game's picture ---------------------------------
+
+    def board_map(self, cfg=None):
+        """Which map a scoreboard on screen is for, and its rounds so far: the
+        map being played; once it's over (its score recorded), that one."""
+        cfg = cfg or self.config.get()
+        g = self.game_state(cfg)
+        rounds = g["left"] + g["right"]
+        if cfg["game"].get("recorded") or g["over"]:
+            done = [m for m in mapbans.maps(cfg, cfg["match"].get("best_of") or 3) if m["done"]]
+            if done:
+                return done[-1]["n"], rounds
+        return g["map_n"] or 1, rounds
+
+    def board_enabled(self):
+        cfg = self.config.get()
+        return bool(sys.platform == "win32" and cfg["postgame"].get("screen", True)
+                    and not self.scanner.demo and not self.scanner.paused)
+
+    def board_grab(self):
+        frame = self.scanner.frame
+        if frame is None:
+            return None, self.scanner.status
+        from PIL import Image
+        return Image.fromarray(frame), ""
+
+    def board_read(self, image):
+        return scoreboard.read_screen(image, scoreboard.order_of(self.config.get()["postgame"].get("board_cols")))
+
+    def take_board(self, teams):
+        n, rounds = self.board_map()
+        return self.stats.read_board(teams, self.rosters(), n, rounds)
 
     def _builder_snapshot(self):
         """What Custom design reads: what the GFX Engine gets, with the teams' logos."""
@@ -82,6 +118,8 @@ class HudApp:
             self.builder.stop()
         self._stop.set()
         self.scanner.stop()
+        if self.board:
+            self.board.stop()
         self.stats.stop()
         self.engine.stop()
         if self.server:
@@ -334,6 +372,7 @@ class HudApp:
         return {"config": cfg, "defaults": DEFAULTS, "scanner": self.scanner.info(), "update": self.updater.info(),
                 "game": self.game_state(cfg), "links": self.links(), "live_cam": self.live_cam(),
                 "players": self.players(), "stats": self.stats_view(), "stats_status": self.stats.status,
+                "board": self.board.info() if self.board else {"status": "Off", "taken_at": 0},
                 "ops": sorted(os.path.splitext(f)[0] for f in os.listdir(os.path.join(WEB_DIR, "ops")) if f.endswith(".png")),
                 "dissect": bool(stats.dissect_exe()), "replay_folders": stats.replay_folders(),
                 "https_port": self.server.https_port if self.server and self.server.httpsd else None,
@@ -1030,6 +1069,7 @@ def start(app):
     app.scanner.start()
     app.start_following()
     app.stats.watch(app.config, app.rosters, lambda: app.game_state()["map_n"] or 1)
+    app.board = BoardWatch(app.board_grab, app.board_read, app.take_board, app.board_enabled, log=log).start()
     threading.Thread(target=fonts.installed, daemon=True).start()   # (the font list, ready for the panel)
     clean_up_old_update()
     app.updater.check_in_background()

@@ -180,6 +180,12 @@
       <div class="note" id="ws-msg" style="margin:8px 0 0"></div>
       <div class="note" style="margin:6px 0 0">Log folder: <code id="ws-folder"></code> <a href="#" id="ws-change">change</a>
         · or drop a log (.txt) on the box below.</div>
+      <div class="row" style="flex-wrap:wrap;align-items:center;margin:12px 0 0">
+        <label class="toggle" style="flex:0 0 auto;margin:0"><input type="checkbox" id="sr-on"> Read the scoreboard off the screen whenever it's up (Tab)</label>
+        <span class="note" id="sr-status" style="margin:0"></span>
+      </div>
+      <div class="note" style="margin:6px 0 0">On the GFX Controller PC with the game on it: the observer holds Tab for a few
+        seconds as the map ends (or any time). Game window: <code id="sr-window"></code> <a href="#" id="sr-change">change</a></div>
     </div>
     <div class="shot-drop" id="shot-drop"><img id="shot-img" alt="">
       <div class="msg"><b>Drop a scoreboard screenshot here</b>, paste one (Ctrl+V) or click to choose one: the players'
@@ -538,7 +544,17 @@ async function readLog(file) {
   $("ws-msg").textContent = "Reading…";
   wsResult(await post("/api/stats/workshop", { text: await file.text(), name: file.name }));
 }
+$("sr-on").onchange = e => config({ screen_read: { on: e.target.checked } });
+$("sr-change").onclick = e => {
+  e.preventDefault();
+  const t = prompt("The game window's title (empty: read the main screen instead):", state.config.screen_read.window_title);
+  if (t !== null) config({ screen_read: { window_title: t.trim() } });
+};
 function applyWorkshop(s) {
+  const sr = s.screen_read || {};
+  $("sr-on").checked = !!s.config.screen_read.on;
+  $("sr-window").textContent = s.config.screen_read.window_title || "(the main screen)";
+  $("sr-status").textContent = (sr.status || "") + (sr.taken_at ? ` · last read ${new Date(sr.taken_at * 1000).toLocaleTimeString()}` : "");
   const w = s.workshop;
   $("ws-folder").textContent = w.folder;
   $("ws-auto").checked = !!s.config.workshop_auto;

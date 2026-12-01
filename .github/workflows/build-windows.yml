@@ -67,6 +67,16 @@ jobs:
           python -m codhud.gameflow --ocr-check
           if ($LASTEXITCODE) { exit 1 }
 
+      - name: Read made-up Siege and Overwatch scoreboards with Windows text recognition (post-game stats)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $env:PYTHONPATH = "$env:GITHUB_WORKSPACE;$env:GITHUB_WORKSPACE\apps\r6hud;$env:GITHUB_WORKSPACE\apps\owhud;$env:GITHUB_WORKSPACE\apps\hudbuilder"
+          python -m r6hud.scoreboard --sample
+          $r6 = $LASTEXITCODE
+          python -m owhud.scoreboard --sample
+          if ($r6 -or $LASTEXITCODE) { exit 1 }
+
       - name: Fetch MediaMTX and FFmpeg (Multistream)
         run: python apps/multistream/tools/fetch_binaries.py
 

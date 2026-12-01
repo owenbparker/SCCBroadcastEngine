@@ -295,3 +295,103 @@ class AppTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScoreboardTests(unittest.TestCase):
+    """Siege's scoreboard read off the screen: which number is which, which
+    table is which team, and into the map's stats."""
+
+    @staticmethod
+    def rows(teams, top=300, gap=340, x0=600, cols=(1080, 1190, 1270, 1350, 1450)):
+        out = []
+        for t, team in enumerate(teams):
+            for i, (name, *nums) in enumerate(team):
+                out.append({"name": name, "y": top + t * gap + i * 54, "x": x0,
+                            "nums": [(v, x) for v, x in zip(nums, cols)]})
+        return out
+
+    def test_columns_from_where_they_stand(self):
+        from r6hud import scoreboard
+        teams = scoreboard.parse(self.rows(scoreboard.SAMPLE), 1920)["teams"]
+        self.assertEqual(len(teams[0]), 5)
+        self.assertEqual(len(teams[1]), 5)
+        self.assertEqual(teams[0][0], {"name": "Rexen", "score": 3120, "kills": 14, "assists": 3, "deaths": 6})
+        self.assertEqual(teams[1][4], {"name": "P9", "score": 860, "kills": 4, "assists": 0, "deaths": 11})
+
+    def test_a_number_not_read_and_an_icon_before(self):
+        from r6hud import scoreboard
+        rows = self.rows(scoreboard.SAMPLE)
+        rows[2]["nums"][2] = (None, 1270)              # (Canadian's assists not read)
+        rows[3]["nums"].insert(0, (1, 1000))           # (an icon read as a 1, in one row only)
+        teams = scoreboard.parse(rows, 1920)["teams"]
+        self.assertIsNone(teams[0][2]["assists"])
+        self.assertEqual(teams[0][2]["kills"], 7)
+        self.assertEqual(teams[0][3]["score"], 1500)
+
+    def test_other_order_and_side_by_side(self):
+        from r6hud import scoreboard
+        order = scoreboard.order_of("kills, assists, deaths, score")
+        self.assertEqual(order, ("kills", "assists", "deaths", "score"))
+        self.assertEqual(scoreboard.order_of("nonsense"), scoreboard.ORDER)
+        a = [(n, k, as_, d, sc) for n, sc, k, as_, d, _ in scoreboard.SAMPLE[0]]
+        b = [(n, k, as_, d, sc) for n, sc, k, as_, d, _ in scoreboard.SAMPLE[1]]
+        rows = self.rows([a], cols=(300, 360, 420, 520), x0=100)
+        rows += [dict(r, y=300 + i * 54) for i, r in enumerate(self.rows([b], cols=(1260, 1320, 1380, 1480), x0=1000))]
+        teams = scoreboard.parse(rows, 1920, order)["teams"]
+        self.assertEqual(teams[0][0], {"name": "Rexen", "score": 3120, "kills": 14, "assists": 3, "deaths": 6})
+        self.assertEqual(teams[1][0], {"name": "Guardz", "score": 2890, "kills": 12, "assists": 4, "deaths": 7})
+
+    def test_into_the_maps_stats(self):
+        from r6hud import scoreboard
+        teams = scoreboard.parse(self.rows(scoreboard.SAMPLE), 1920)["teams"]
+        with tempfile.TemporaryDirectory() as tmp:
+            st = stats.Stats(os.path.join(tmp, "stats.json"))
+            st.set_player(2, "left", 0, {"name": "Guardz", "kost_rounds": 8, "ops": "Ash"})
+            # (the top table's players are the right team's)
+            st.read_board(teams, {"left": ["guardz", "hashom-7"], "right": ["Rexen"]}, 2, rounds=12)
+            m = st.map(2)
+            self.assertEqual(m["source"], "scoreboard on screen")
+            g = next(p for p in m["left"] if p["name"] == "Guardz")
+            self.assertEqual((g["kills"], g["assists"], g["deaths"], g["score"], g["rounds"]), (12, 4, 7, 2890, 12))
+            self.assertEqual(g["kost_rounds"], 8)                  # (typed: kept)
+            self.assertEqual(g["ops"], [["Ash", 1]])
+            self.assertTrue(stats.kost_known(g))
+            r = m["right"][0]
+            self.assertEqual((r["name"], r["kills"]), ("Rexen", 14))
+            self.assertFalse(stats.kost_known(r))
+            self.assertEqual(stats.kost(r), "-")
+            # EPS without KOST: kills and survival, same scale
+            self.assertEqual(stats.eps(r), round(100 * (0.45 * (14 / 12 / 0.75) + 0.20 * (6 / 12 / 0.40)) / 0.65))
+            self.assertIn("scoreboard", st.status)
+            # The same read again changes nothing; a new map starts empty.
+            st.read_board(teams, {"left": ["guardz"]}, 2, rounds=12)
+            self.assertEqual(sum(1 for p in st.map(2)["left"] if p["name"]), 5)
+            ser = stats.series(st.get())
+            self.assertFalse(stats.kost_known(next(p for p in ser["right"] if p["name"] == "Rexen")))
+
+    def test_watch_takes_two_equal_reads(self):
+        from scc_shared.boardwatch import BoardWatch
+        taken, reads = [], iter([{"teams": [[1, 2, 3], [4, 5, 6]]}, {"teams": [[1, 2, 3], [4, 5, 7]]},
+                                 {"teams": [[1, 2, 3], [4, 5, 7]]}, {"teams": [[1, 2, 3], [4, 5, 7]]},
+                                 {"teams": [[], []]}, {"teams": [[1, 2]]}])
+        w = BoardWatch(lambda: ("pic", ""), lambda p: next(reads), lambda t: taken.append(t) or "took", lambda: True)
+        self.assertEqual([w.step() for _ in range(6)], [False, False, True, False, False, False])
+        self.assertEqual(taken, [[[1, 2, 3], [4, 5, 7]]])
+        self.assertIn("Watching", w.status)
+        w2 = BoardWatch(lambda: (None, "No game window"), lambda p: 1 / 0, None, lambda: True)
+        self.assertFalse(w2.step())
+        self.assertEqual(w2.status, "No game window")
+
+
+class BoardMapTests(unittest.TestCase):
+    def test_board_goes_to_the_map_just_won(self):
+        from r6hud.app import HudApp
+        with tempfile.TemporaryDirectory() as tmp:
+            app = HudApp(Config(os.path.join(tmp, "config.json")))
+            self.assertEqual(app.board_map()[0], 1)
+            app.config.update({"game": {"left": 5, "right": 3}})
+            self.assertEqual(app.board_map(), (1, 8))
+            app.config.set("map_bans.results.1", {"left": 7, "right": 3, "winner": "left"})
+            app.config.update({"game": {"left": 7, "right": 3, "recorded": True}})
+            self.assertEqual(app.board_map(), (1, 10))     # (not map 2, now the one being played)
+            self.assertEqual(app.info()["board"]["status"], "Off")

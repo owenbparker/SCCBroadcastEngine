@@ -8,6 +8,7 @@ import mimetypes
 import os
 import re
 import socket
+import sys
 import threading
 import time
 import urllib.request
@@ -15,6 +16,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse, urlsplit
 
 from scc_shared import remoteaccess   # (browser control from another device)
+from scc_shared import screengrab
+from scc_shared.boardwatch import BoardWatch
 from . import startpick
 from . import appearance, heroes, maps, scoreboard, workshop
 from .config import DATA_DIR, LOGO_DIR, PLAYER, STAT_KEYS, STYLES, web_file
@@ -39,6 +42,7 @@ class HudApp:
     def __init__(self, config):
         self.config = config
         self.overlay_window = None   # the desktop app's "Show HUD on game" window (Observer Client)
+        self.board = None            # reads the scoreboard off the game's picture (scc_shared/boardwatch.py)
         self.role = None             # "gfx", "observer" (shows the GFX PC's HUD over the game) or None (the start screen)
         self.updater = Updater()
         self.server = None
@@ -129,6 +133,22 @@ class HudApp:
             + (f" ({len(info['missing'])} numbers couldn't be read)" if info["missing"] else ""))
         self.changed()
         return info
+
+    def take_board(self, teams):
+        """A scoreboard read off the game's picture (twice the same) into the stats."""
+        stats, info = scoreboard.merge(self.stats(), teams)
+        self.config.update({"stats": stats})
+        self.changed()
+        return (f"Read {info['players']} players' stats off the scoreboard on screen"
+                + (f" ({len(info['missing'])} numbers couldn't be read)" if info["missing"] else ""))
+
+    def board_enabled(self):
+        """Reading the scoreboard off the screen: on, Windows, the GFX Controller."""
+        return bool(sys.platform == "win32" and self.role == "gfx" and self.config.get()["screen_read"].get("on"))
+
+    def board_grab(self):
+        sr = self.config.get()["screen_read"]
+        return screengrab.grab(sr.get("window_title") or "", sr.get("screen") or 0)
 
     def workshop_folder(self):
         return workshop.folder(self.config.get().get("workshop_dir") or "")
@@ -245,6 +265,7 @@ class HudApp:
                              "all_maps": maps.ALL_MAPS, "current_pool": maps.CURRENT_POOL, "modes": maps.MODE_NAMES,
                              "steps": maps.steps(cfg), "art": {m: bool(maps.art(m)[0]) for m in maps.MODE_OF}},
                 "stats": self.stats(cfg), "workshop": self._workshop_info(cfg),
+                "screen_read": self.board.info() if self.board else {"status": "Off", "taken_at": 0},
                 "heroes": {"roles": heroes.ROLES, "pictures": {h: bool(heroes.picture(h)) for h in heroes.ROLE_OF}}}
 
     def _workshop_info(self, cfg):
@@ -391,6 +412,8 @@ class HudApp:
     def stop(self):
         if getattr(self, "_browser_watch", None):
             self._browser_watch.set()   # (browser control: stop watching its switch)
+        if self.board:
+            self.board.stop()
         if self.builder:
             self.builder.stop()
         self.engine.stop()
@@ -713,6 +736,7 @@ def start(app):
     app._browser_watch = remoteaccess.watch(lambda: app.server and app.server.restart(app.host()))
     app.heroes.fetch_missing()
     threading.Thread(target=app.watch_workshop, daemon=True).start()
+    app.board = BoardWatch(app.board_grab, scoreboard.read_screen, app.take_board, app.board_enabled, log=log).start()
     clean_up_old_update()
     app.updater.check_in_background()
     # Custom design: design your own HUD (or bring in a .psd / .fig / .sccgfx) on this HUD's data.

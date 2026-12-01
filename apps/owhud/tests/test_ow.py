@@ -360,3 +360,40 @@ class Server(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScreenRead(unittest.TestCase):
+    """The scoreboard read off the game's picture by itself (Tab)."""
+
+    def test_quick_look_first(self):
+        from scc_shared import ocrtable
+        full = Scoreboard.TEAMS[:1] + [[("Hound%d" % i, i, i, i, 1000 + i, 0, 0) for i in range(1, 6)]]
+        quick, read = ocrtable.quick_words, scoreboard.read
+        calls = []
+        try:
+            scoreboard.read = lambda image: calls.append(image) or {"teams": [[1], [2]]}
+            ocrtable.quick_words = lambda image: board([[("Saint1", 22, 5)]])   # (one row: no scoreboard)
+            self.assertEqual(scoreboard.read_screen("pic"), {"teams": [[], []]})
+            self.assertEqual(calls, [])
+            ocrtable.quick_words = lambda image: board(full)
+            self.assertEqual(ocrtable.board_rows(board(full)), 10)
+            self.assertEqual(scoreboard.read_screen("pic"), {"teams": [[1], [2]]})
+            self.assertEqual(calls, ["pic"])
+        finally:
+            ocrtable.quick_words, scoreboard.read = quick, read
+
+    def test_taken_into_the_stats(self):
+        d = tempfile.mkdtemp()
+        try:
+            app = HudApp(Config(os.path.join(d, "config.json")))
+            self.assertTrue(app.config.get()["screen_read"]["on"])
+            self.assertTrue(app.config.get()["workshop_auto"])
+            self.assertFalse(app.board_enabled())            # (not the GFX Controller, and not Windows here)
+            teams = scoreboard.parse(board(Scoreboard.TEAMS), 1920)["teams"]
+            line = app.take_board(teams)
+            self.assertIn("7 players", line)
+            self.assertEqual(app.stats()["left"][0]["damage"], 11234)
+            f = app._engine_snapshot()["fields"]
+            self.assertEqual((f["left_p1_name"], f["left_p1_kills"], f["right_p1_damage"]), ("Saint1", 22, 12000))
+        finally:
+            shutil.rmtree(d, ignore_errors=True)

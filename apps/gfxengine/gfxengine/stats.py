@@ -241,6 +241,8 @@ def _total(key, players, game):
         if key == "entry":
             return f"{sum(int(x.get('_ek') or 0) for x in vals)}/{sum(int(x.get('_ed') or 0) for x in vals)}"
         if key == "kost":
+            if vals and all(str(x.get("kost")) == "-" for x in vals):
+                return "-"    # (read off the scoreboard, which hasn't got KOST)
             return f"{round(100 * sum(int(x.get('_kost') or 0) for x in vals) / rounds)}%" if rounds else "0%"
         if key == "kpr":
             return f"{sum(p['stats'][0] for p in players) / rounds * len(vals):.2f}" if rounds else "0.00"

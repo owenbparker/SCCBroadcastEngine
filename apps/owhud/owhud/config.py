@@ -58,7 +58,11 @@ DEFAULTS = {
     # Where the lobby host's Workshop logs are (none: Documents\Overwatch\Workshop).
     "workshop_dir": "",
     # Read each map's stats from the newest log as soon as the map ends.
-    "workshop_auto": False,
+    "workshop_auto": True,
+    # Read the stats off the game's scoreboard whenever it's on screen (Tab,
+    # held by the observer before the map ends): GFX Controller only, on the PC
+    # with the game. window_title: the game's window ("" or not found: screen).
+    "screen_read": {"on": True, "window_title": "Overwatch", "screen": 0},
     # The SCC GFX Engine this HUD sends its series to (see owhud/enginelink.py).
     "gfx_engine": {"url": "", "name": "", "connected": False},
 }
