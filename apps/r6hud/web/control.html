@@ -351,6 +351,14 @@
   </section>
 
   <section class="wide" data-page="stats">
+    <h2>Scoreboard on screen</h2>
+    <p class="note" style="margin-top:0">Whenever Siege's scoreboard is on the game's picture (the observer holds Tab for a few seconds, or the end-of-match scoreboard), each player's kills, assists, deaths and points are read into the map being played (the map just finished once its score is in). Rounds come from the round score. Entry, KOST, plants and operators aren't on the scoreboard: type them in if you want them (KOST shows "-" until then, and EPS uses kills and survival).</p>
+    <label class="toggle"><input type="checkbox" data-k="postgame.screen"> Read the scoreboard whenever it's on screen</label>
+    <div class="two"><div><label>The scoreboard's numbers, in order (left to right)</label><input type="text" data-k="postgame.board_cols" spellcheck="false" placeholder="score,kills,assists,deaths"></div><div></div></div>
+    <p class="note" id="st-board"></p>
+  </section>
+
+  <section class="wide" data-page="stats">
     <h2>Match replays</h2>
     <p class="note" style="margin-top:0">Siege saves each round as a Match Replay (turn on Options &gt; General &gt; Match Replay on the spectating PC). Reading the newest match fills a map's stats: kills, deaths, assists, entries, KOST, plants and operators.</p>
     <label>Match Replay folder</label>
@@ -854,7 +862,7 @@
       $$("#st-maps button").forEach(function (b) { b.onclick = function () { stMap = b.dataset.stmap === "series" ? "series" : Number(b.dataset.stmap); renderStats(true); }; });
     }
     var series = stMap === "series", m = series ? sv.series : sv.maps[stMap];
-    $("#st-source").textContent = series ? "Every map added up (EPS weighted by rounds played)." : m && m.source ? "From " + m.source + "." : "Nothing yet: read the match replays below, or type them in.";
+    $("#st-source").textContent = series ? "Every map added up (EPS weighted by rounds played)." : m && m.source ? "From " + m.source + "." : "Nothing yet: it fills in when the scoreboard is on screen (Tab), or type them in.";
     $("#st-clear-map").hidden = series;
     $("#st-read").textContent = series ? "Pick a map to read the replays into" : "Read the newest match into Map " + stMap;
     $("#st-read").disabled = series;
@@ -953,7 +961,9 @@
     var nLinks = (info.links || []).filter(function (l) { return l.link; }).length;
     $("#r-cams").textContent = !cfg.cams.enabled ? "off" : (info.live_cam || "none") + (cfg.cams.live ? " (picked by hand)" : "") + " · " + nLinks + " cam link" + (nLinks === 1 ? "" : "s");
     $("#r-stats").textContent = info.stats_status || "–";
-    $("#st-status").textContent = (info.stats_status || "") + (info.dissect ? "" : " The replay reader (r6-dissect) isn't installed with this version: type the stats in.");
+    $("#st-status").textContent = (info.stats_status || "") + (info.dissect ? "" : " The replay reader (r6-dissect) isn't installed with this version: the scoreboard on screen is read instead (above).");
+    var bd = info.board || {};
+    $("#st-board").textContent = (bd.status || "") + (bd.taken_at ? " · last read " + new Date(bd.taken_at * 1000).toLocaleTimeString() : "");
     var dl = (info.replay_folders || []).map(function (f) { return '<option value="' + esc(f) + '">'; }).join("");
     if ($("#replay-folders").dataset.html !== dl) { $("#replay-folders").dataset.html = dl; $("#replay-folders").innerHTML = dl; }
     $("#url-summary").textContent = "http://localhost:" + info.port + "/series-summary";

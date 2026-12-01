@@ -123,7 +123,12 @@ DEFAULTS = {
     # written) and/or typed in. ops_secs: how long each operator a player
     # played shows before the next fades in (the GFX Engine's stats pages and
     # the series summary).
-    "postgame": {"replay_dir": "", "auto": False, "ops_secs": 5},
+    # screen: read the players' kills, assists, deaths and points off Siege's
+    # scoreboard whenever it's on the game's picture (Tab, or the end of the
+    # match); board_cols: the order of the scoreboard's numbers (see
+    # r6hud/scoreboard.py).
+    "postgame": {"replay_dir": "", "auto": False, "ops_secs": 5,
+                 "screen": True, "board_cols": "score,kills,assists,deaths"},
 
     # Map bans and picks (see r6hud/mapbans.py): the pool, Team A, each
     # format's steps and the maps' results.

@@ -78,8 +78,16 @@ def entry(p):
     return f"{_n(p, 'entry_kills')}/{_n(p, 'entry_deaths')}"
 
 
+def kost_known(p):
+    """False when the numbers came off the scoreboard, which hasn't got KOST
+    (and none was typed in)."""
+    return p.get("kost_known", True) is not False
+
+
 def kost(p):
     r = _n(p, "rounds")
+    if not kost_known(p):
+        return "-"
     return f"{round(100 * _n(p, 'kost_rounds') / r)}%" if r else "0%"
 
 
@@ -94,8 +102,10 @@ def eps_calc(p):
     if not r:
         return 0
     k = _n(p, "kills") / r / TYPICAL["kpr"]
-    o = _n(p, "kost_rounds") / r / TYPICAL["kost"]
     s = max(0, r - _n(p, "deaths")) / r / TYPICAL["srv"]
+    if not kost_known(p):    # (off the scoreboard: kills and survival only, same scale)
+        return round(100 * (0.45 * k + 0.20 * s) / 0.65)
+    o = _n(p, "kost_rounds") / r / TYPICAL["kost"]
     return round(100 * (0.45 * k + 0.35 * o + 0.20 * s))
 
 
@@ -142,6 +152,7 @@ def series(data):
                 for f in FIELDS:
                     t[f] += _n(p, f)
                 t["_eps"] += eps(p) * _n(p, "rounds")
+                t["kost_known"] = kost_known(t) and kost_known(p)
                 t["ops"] = merge_ops([t["ops"], p.get("ops")])
         for t in rows:
             t["eps"] = round(t.pop("_eps") / t["rounds"]) if t["rounds"] else ""
@@ -353,6 +364,8 @@ class Stats:
             elif k == "eps":
                 p["eps"] = "" if str(v).strip() == "" else max(0, int(float(v)))
             elif k in FIELDS:
+                if k == "kost_rounds":
+                    p["kost_known"] = True
                 try:
                     p[k] = max(0, int(float(v or 0)))
                 except (TypeError, ValueError):
@@ -403,6 +416,50 @@ class Stats:
             (f" ({bad} couldn't be read)" if bad else "")
         self.save_map(n, m, f"match replay {m['match']}")
         log(f"Post-game stats: {self.status}")
+        return self.status
+
+    def read_board(self, teams, rosters, n, rounds=0):
+        """A scoreboard read off the screen (scoreboard.py) into map n's stats:
+        each player's kills, assists, deaths and points (and the map's rounds
+        so far, from the round score), by name; what the scoreboard hasn't got
+        (entry, KOST, plants, operators, EPS typed in) stays."""
+        from .scoreboard import assign
+        n = max(1, min(5, int(n or 1)))
+        m = self.map(n)
+        sides, swapped = assign(teams, rosters, m)
+        read = 0
+        for side in ("left", "right"):
+            rows = m[side]
+            free = list(range(5))
+            place = {}
+            for i, p in enumerate(sides[side][:5]):
+                j = next((j for j in free if p["name"] and rows[j].get("name") and same_player(rows[j]["name"], p["name"])), None)
+                if j is not None:
+                    place[i] = j
+                    free.remove(j)
+            for i, p in enumerate(sides[side][:5]):
+                if i not in place and free:
+                    if not p["name"]:     # (its name wasn't read: the slot in the same place, as it is)
+                        j = i if i in free else free[0]
+                    else:
+                        j = next((j for j in free if not rows[j].get("name")), free[0])
+                        rows[j] = blank_player(p["name"])
+                    place[i] = j
+                    free.remove(j)
+            for i, j in place.items():
+                p = sides[side][i]
+                rows[j]["name"] = rows[j].get("name") or p["name"]
+                for k in ("kills", "assists", "deaths", "score"):
+                    if p.get(k) is not None:
+                        rows[j][k] = int(p[k])
+                if rounds:
+                    rows[j]["rounds"] = int(rounds)
+                if not _n(rows[j], "kost_rounds"):
+                    rows[j]["kost_known"] = False
+                read += 1
+        src = m.get("source") or ""
+        self.status = f"Map {n}: read {read} players off the scoreboard" + (" (teams the other way up)" if swapped else "")
+        self.save_map(n, m, src if src.startswith("match replay") else "scoreboard on screen")
         return self.status
 
     def watch(self, config, rosters, map_n):
