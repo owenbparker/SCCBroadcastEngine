@@ -216,6 +216,116 @@ class PostgameTests(unittest.TestCase):
         self.assertIsNone(postgame.read(demo_frame()[0]))
         self.assertIsNone(postgame.read(np.zeros((1080, 1920, 3), np.uint8)))
 
+    def test_other_sizes_scaled_smoothly(self):
+        """A 900p picture (sharpened by the game's scaler) misread a "10/18"
+        scaled the pixel-picking way; scaled by averaging it reads."""
+        from PIL import Image
+        from codhud import postgame
+        from codhud.capture import smooth_reference
+        shot = Image.open(postgame.SAMPLE).convert("RGB")
+        for size in ((1600, 900), (1280, 720), (2560, 1440), (3840, 2160)):
+            for how in (Image.LANCZOS, Image.BILINEAR):
+                self.assertEqual(self.numbers(postgame.read(smooth_reference(shot.resize(size, how)))), self.TRUTH, (size, how))
+
+    @staticmethod
+    def fake(numbers, names=None):
+        """A reading (as scan() gives) of numbers [[(K, D, A, DMG, NTK, STREAK)]]."""
+        from codhud.postgame import NUMBERS
+        return {"errors": [], "teams": [{"name": "", "players": [
+            dict(zip(NUMBERS, row), name="", sure={k: 0.9 for k in NUMBERS}) for row in team]} for team in numbers]}
+
+    def test_votes_outvote_a_misread(self):
+        from codhud.postgame import Tally
+        tally = Tally()
+        bad = [[list(p) for p in t] for t in self.TRUTH]
+        bad[0][0][3] = 1886           # (damage 1866 read as 1886 once)
+        bad[1][2][0] = 17             # (kills 11 read as 17 once)
+        for numbers in (self.TRUTH, bad, self.TRUTH):
+            tally.add(self.fake(numbers))
+        picked, wrong, unsure = tally.result()
+        self.assertEqual(self.numbers(picked), self.TRUTH)
+        self.assertEqual(wrong, [])
+        self.assertEqual(unsure, [])
+        # A look where a row didn't show (the screen sliding in) doesn't shift the rows under it.
+        gap = self.fake(self.TRUTH)
+        for t in gap["teams"]:
+            for r, p in enumerate(t["players"]):
+                p["row"] = r
+        del gap["teams"][0]["players"][1]
+        tally.add(gap)
+        self.assertEqual(self.numbers(tally.result()[0]), self.TRUTH)
+        self.assertGreater(tally.agreement(self.fake(self.TRUTH)), 0.99)
+        self.assertLess(tally.agreement(self.fake([[(30, 30, 30, 3000, 0, 0)] * 4] * 2)), 0.2)
+
+    def test_numbers_put_right_so_they_add_up(self):
+        from codhud.postgame import Tally, problems
+        tally = Tally()
+        # A non-traded kills count misread as more than the kills (12 -> 18),
+        # read that way more often than right: the next most voted fixes it.
+        bad = [[list(p) for p in t] for t in self.TRUTH]
+        bad[0][0][4] = 18
+        for numbers in (bad, bad, self.TRUTH):
+            tally.add(self.fake(numbers))
+        picked, wrong, _ = tally.result()
+        self.assertEqual(self.numbers(picked), self.TRUTH)
+        self.assertEqual(wrong, [])
+        # Top team's kills more than the bottom team died: a 7 for a 1 (11 -> 77) twice.
+        tally = Tally()
+        bad = [[list(p) for p in t] for t in self.TRUTH]
+        bad[0][2][0] = 77
+        for numbers in (bad, bad, self.TRUTH):
+            tally.add(self.fake(numbers))
+        picked, wrong, _ = tally.result()
+        self.assertEqual(self.numbers(picked), self.TRUTH)
+        # Nothing to put it right with: it doesn't go out.
+        tally = Tally()
+        tally.add(self.fake(bad))
+        tally.add(self.fake(bad))
+        self.assertTrue(tally.result()[1])
+        self.assertTrue(problems({"teams": [{"players": [{"kills": 3, "streak": 5}]}]}))
+
+    def test_reader_votes_over_looks(self):
+        from PIL import Image
+        from codhud import postgame
+        from codhud.capture import to_reference
+
+        class Names:
+            _ocr = None
+            def available(self): return False
+            def info(self): return {"names": [""] * 8}
+
+        cfg = {"match": {"left": {"name": ""}, "right": {"name": ""}}}
+        frame = to_reference(Image.open(postgame.SAMPLE).convert("RGB"))
+        smudged = frame.copy()
+        line = postgame.find_lines(frame)[0]
+        smudged[line + 20:line + 48, 1100:1194] = smudged[line + 20:line + 48, 1100:1194] // 3   # (a dimmed damage cell)
+        reader = postgame.PostgameReader()
+        reader.look(frame, cfg, Names(), now=100)
+        self.assertIsNone(reader.result)               # (one look isn't enough)
+        reader.look(smudged, cfg, Names(), now=101)
+        reader.look(frame, cfg, Names(), now=102)
+        self.assertIsNotNone(reader.result)
+        got = [[(p["kills"], p["deaths"], p["assists"], p["damage"], p["ntk"], p["streak"]) for p in reader.result[s]["players"]]
+               for s in ("left", "right")]
+        self.assertEqual(got, self.TRUTH)
+        self.assertEqual(reader.result["looks"], 3)
+        # Another game's scoreboard (seen twice) starts the votes again.
+        other = [[(k + 1, d, a, dmg + 100, n, s) for k, d, a, dmg, n, s in self.TRUTH[0]],
+                 [(k, d + 1, a, dmg + 100, n, s) for k, d, a, dmg, n, s in self.TRUTH[1]]]
+        real_scan = postgame.scan
+        postgame.scan = lambda *a, **k: self.fake(other)
+        try:
+            reader.look(frame, cfg, Names(), now=103)
+            self.assertEqual(reader.result["left"]["players"][0]["kills"], 17)    # (one look: maybe a bad one)
+            for t in (104, 105):
+                reader.look(frame, cfg, Names(), now=t)
+            self.assertEqual(reader.result["left"]["players"][0]["kills"], 18, reader.status)
+            # The screen away a while: the next one's read from scratch.
+            reader.look(frame, cfg, Names(), now=200)
+            self.assertEqual(reader.tally.frames, 1)
+        finally:
+            postgame.scan = real_scan
+
     def test_sides(self):
         from codhud.postgame import assign
         teams = {"teams": [{"name": "ST. CLAIR COLLEGE", "players": [{"name": "JayK", "kills": 1}]},
