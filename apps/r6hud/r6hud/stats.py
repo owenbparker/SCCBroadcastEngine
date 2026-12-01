@@ -433,16 +433,19 @@ class Stats:
             free = list(range(5))
             place = {}
             for i, p in enumerate(sides[side][:5]):
-                j = next((j for j in free if rows[j].get("name") and same_player(rows[j]["name"], p["name"])), None)
+                j = next((j for j in free if p["name"] and rows[j].get("name") and same_player(rows[j]["name"], p["name"])), None)
                 if j is not None:
                     place[i] = j
                     free.remove(j)
             for i, p in enumerate(sides[side][:5]):
                 if i not in place and free:
-                    j = next((j for j in free if not rows[j].get("name")), free[0])
+                    if not p["name"]:     # (its name wasn't read: the slot in the same place, as it is)
+                        j = i if i in free else free[0]
+                    else:
+                        j = next((j for j in free if not rows[j].get("name")), free[0])
+                        rows[j] = blank_player(p["name"])
                     place[i] = j
                     free.remove(j)
-                    rows[j] = blank_player(p["name"])
             for i, j in place.items():
                 p = sides[side][i]
                 rows[j]["name"] = rows[j].get("name") or p["name"]

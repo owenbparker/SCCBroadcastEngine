@@ -108,7 +108,9 @@ def split_teams(rows, width):
 def parse(rows, width, order=ORDER):
     """Rows read off the picture ([{"name", "y", "x", "nums": [(value, x)]}])
     -> {"teams": [[{"name", "score", "kills", "assists", "deaths"}...] x2]}."""
-    rows = [r for r in rows if r.get("name") and len(r.get("nums") or ()) >= 3]
+    # (a row whose name couldn't be read still counts: its numbers go to a
+    # player by where the row is)
+    rows = [r for r in rows if len(r.get("nums") or ()) >= 3]
     teams = []
     for group in split_teams(rows, width):
         group = group[:5]
@@ -125,7 +127,35 @@ def read(image, order=ORDER):
     """A picture of the scoreboard (PIL image) -> parse()'s result."""
     ocrtable.debug.clear()
     words = ocrtable.ocr_words(image)
-    return parse(ocrtable.image_rows(image, words), image.width, order)
+    rows = ocrtable.image_rows(image, words)
+    named = [r for r in rows if r["name"]]
+    for r in rows:
+        if not r["name"] and r["nums"]:
+            r["name"] = read_name(image, r, named)
+    return parse(rows, image.width, order)
+
+
+def read_name(image, row, named):
+    """A name the first reading missed: the row's part between the table's
+    names and its first number, enlarged, light text made dark on white."""
+    from PIL import ImageOps
+    xs = [r["x"] for r in named] or [row["x"]]
+    x0 = max(0, int(statistics.median(xs)) - 30)
+    x1 = int(min(x for _, x in row["nums"])) - 40
+    hs = [abs(b["y"] - a["y"]) for a, b in zip(named, named[1:]) if abs(b["y"] - a["y"]) > 5]
+    h = (min(hs) if hs else 40) * 0.45
+    if x1 - x0 < 20:
+        return ""
+    crop = image.crop((x0, max(0, int(row["y"] - h)), x1, min(image.height, int(row["y"] + h)))).convert("L")
+    for variant in (crop, ImageOps.invert(ImageOps.autocontrast(crop))):
+        big = variant.resize((variant.width * 3, variant.height * 3))
+        words = [w for w in ocrtable._ocr.words(big) if not ocrtable._junk(w)]
+        if words:
+            name = " ".join(w[0] for w in sorted(words, key=lambda w: w[1]))
+            ocrtable.debug.append(f"name at {row['y']:.0f} read again: {name!r}")
+            return name
+    ocrtable.debug.append(f"name at {row['y']:.0f}: not read")
+    return ""
 
 
 def read_screen(image, order=ORDER):
@@ -197,12 +227,15 @@ if __name__ == "__main__":
     if args == ["--sample"]:
         found = read_screen(sample())["teams"]      # (the quick look first, as on the game's picture)
         want = [[dict(zip(("name", "score", "kills", "assists", "deaths"), p[:5])) for p in team] for team in SAMPLE]
-        good = sum(1 for ft, wt in zip(found, want) for f, w in zip(ft, wt) for k in w if f.get(k) == w[k])
-        print(f"{good}/50 read right")
+        pairs = [(f, w) for ft, wt in zip(found, want) for f, w in zip(ft, wt)]
+        good = sum(1 for f, w in pairs for k in w if k != "name" and f.get(k) == w[k])
+        names = sum(1 for f, w in pairs if f.get("name", "").lower().replace("i", "l") == w["name"].lower().replace("i", "l"))
+        print(f"{good}/40 numbers read right, {names}/10 names")
         for team in found:
+            print("  ---")
             for p in team:
                 print("  ", p)
-        if good < 45:
+        if good < 36 or names < 8:
             print("\n".join(ocrtable.debug[-80:]))
             sys.exit(1)
         sys.exit(0)

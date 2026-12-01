@@ -395,3 +395,20 @@ class BoardMapTests(unittest.TestCase):
             app.config.update({"game": {"left": 7, "right": 3, "recorded": True}})
             self.assertEqual(app.board_map(), (1, 10))     # (not map 2, now the one being played)
             self.assertEqual(app.info()["board"]["status"], "Off")
+
+
+class NamelessRowTests(unittest.TestCase):
+    def test_a_row_whose_name_wasnt_read(self):
+        from r6hud import scoreboard
+        rows = ScoreboardTests.rows(scoreboard.SAMPLE)
+        rows[0]["name"] = ""                       # (Rexen's name not read)
+        teams = scoreboard.parse(rows, 1920)["teams"]
+        self.assertEqual(teams[0][0], {"name": "", "score": 3120, "kills": 14, "assists": 3, "deaths": 6})
+        with tempfile.TemporaryDirectory() as tmp:
+            st = stats.Stats(os.path.join(tmp, "stats.json"))
+            for i, n in enumerate(["Rexen", "Spoit", "Canadian", "Ambi", "Surf"]):
+                st.set_player(1, "left", i, {"name": n})
+            st.read_board(teams, {}, 1, rounds=10)
+            left = st.map(1)["left"]
+            self.assertEqual([p["name"] for p in left], ["Rexen", "Spoit", "Canadian", "Ambi", "Surf"])
+            self.assertEqual((left[0]["kills"], left[1]["kills"]), (14, 9))
