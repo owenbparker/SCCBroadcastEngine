@@ -250,7 +250,8 @@
       <button id="enable-api" style="flex:0 0 auto">Turn on Rocket League's Stats API</button>
       <span class="note" style="margin:0">Once per PC: sets the game's Stats API on (PacketSendRate=30, port 49123). Restart Rocket League afterwards.</span>
     </div>
-    <div class="feed" id="feed"></div>
+    <div class="row" style="align-items:center"><div class="feed" id="feed" style="flex:1"></div>
+      <button id="clear-stats" style="flex:0 0 auto" title="Players who leave the lobby keep their last stats until the next match starts. This clears them now.">Clear stats</button></div>
     <details class="note" style="margin-top:8px">
       <summary>Where the game is read</summary>
       <div class="row" style="margin-top:6px"><input id="api-host" spellcheck="false" placeholder="127.0.0.1"><input id="api-port" type="number" placeholder="49123" style="flex:0 0 110px"></div>
@@ -319,6 +320,7 @@ const config = changes => post("/api/config", changes);
 const setIfIdle = (el, v) => { if (document.activeElement !== el && el.value !== String(v)) el.value = v; };
 
 $("swap-sides").onclick = () => post("/api/swap", {});
+$("clear-stats").onclick = () => post("/api/clear-stats", {});
 
 function buildTeams() {
   $("teams").innerHTML = ["left", "right"].map(side => `
@@ -384,7 +386,7 @@ function apply(s) {
     : st.connected ? `Connected to Rocket League (${st.mode}): ${st.messages} messages, last ${st.age}s ago.`
     : `Waiting for Rocket League's Stats API on ${st.host}:${st.port}${st.error ? ` (${st.error})` : ""}. Turn it on below (once), then restart Rocket League.`;
   const src = { game: "Rocket League on this PC", observer: "an observer PC", demo: "the demo match" }[app.source];
-  $("feed").innerHTML = src ? `Showing the match from <b>${src}</b>: ${g.phase}, ${g.players.length} players${g.target ? `, spectating ${g.target.name}` : ""}.`
+  $("feed").innerHTML = src ? `Showing the match from <b>${src}</b>: ${g.phase}, ${g.players.filter(p => !p.left).length} players${g.players.some(p => p.left) ? ` (+ ${g.players.filter(p => p.left).length} who left, last stats kept)` : ""}${g.target ? `, spectating ${g.target.name}` : ""}.`
     : "No match yet. Read Rocket League here, send it from an observer PC, or try the <b>Demo match</b>.";
   $("dot").className = "dot" + (src ? " on" : "");
   $("status").textContent = src ? `${g.phase} · ${Math.floor(g.clock / 60)}:${String(g.clock % 60).padStart(2, "0")}` : "No match";

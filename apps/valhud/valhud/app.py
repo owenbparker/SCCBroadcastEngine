@@ -21,6 +21,7 @@ from scc_shared import remoteaccess   # (browser control from another device)
 from . import appearance, game, mapbans, outputs, recolor, startpick
 from .teamsides import AttackFirst, AutoSides, Rosters, norm as _norm, roster_flipped, swap_reading
 from .agentselect import AgentSelect, AgentSelectDemo
+from .steady import ObservedKeeper
 from .cams import CamHub, cam_links
 from .config import DATA_DIR, LOGO_DIR, PHOTO_DIR, SPONSOR_DIR, WEB_DIR, web_file
 from hudbuilder import embed as hud_builder
@@ -89,6 +90,7 @@ class HudApp:
         # The observer client's reading of who it's spectating:
         # (text, time, agent, "attackers"/"defenders" or None).
         self.spectating = ("", 0.0, None, None)
+        self._observed = ObservedKeeper()   # (who's on air as spectated, held through a misread)
         self.cams = CamHub()   # player webcams (SCC Player Cam, VALORANT mode)
         self.agent_select = AgentSelect()
         self._select_demo = None
@@ -290,6 +292,31 @@ class HudApp:
             return best[1]
         return read
 
+    def select_known_names(self):
+        """Every name the two teams' players are known by: the GFX Engine
+        roster's in-game IDs, the typed in-game names, the Riot Client's
+        Riot IDs and the names seen in earlier maps. The agent select reader
+        takes a card's name as one of these as soon as it reads plainly as
+        it (this is what a read of the lobby would give it, and more:
+        owen asked, 2026-12-01, whether to pre-read the lobby's names)."""
+        cfg = self.config.get()
+        out = []
+        for side in ("left", "right"):
+            team = _norm((cfg.get(side) or {}).get("name"))
+            out += list((self._known_names.get(team) or {}).values())
+            out += list(self.autosides.global_igns.get(team) or [])
+            out.append(self.autosides.typed(cfg, side))
+            out += [str(n) for n in (cfg.get("player_names") or {}).get(side) or [] if isinstance(n, str)]
+        if self.riot_roster and time.time() - self.riot_at < 600:
+            out += [q.get("name") for side in ("left", "right") for q in self.riot_roster.get(side) or []]
+        seen, names = set(), []
+        for n in out:
+            n = str(n or "").split("#")[0].strip()
+            if len(_norm(n)) >= 2 and _norm(n) not in seen:
+                seen.add(_norm(n))
+                names.append(n)
+        return names[:80]
+
     def _learn_names(self, state, cfg):
         """Each team's players' names as seen in the match (by team name)."""
         for p in state.get("players") or []:
@@ -409,6 +436,11 @@ class HudApp:
                 if self.mode == "live":
                     self.refresh()
                 return {"ok": True}
+        if isinstance(update, dict) and isinstance(update.get("summary"), list):
+            # The client's end-of-match SUMMARY scoreboard: the game's own
+            # final K/D/A and first bloods.
+            self.summary_reading(update["summary"])
+            return {"ok": True}
         if isinstance(update, dict) and isinstance(update.get("agent_select"), dict):
             update = dict(update)
             source = str(update.get("source") or "screen")
@@ -427,7 +459,9 @@ class HudApp:
             if not update.get("match") and not update.get("players") and "spectating" not in update:
                 if self.mode == "live":
                     self.refresh()   # (a map read off the screen)
-                return {"ok": True}
+                # (the screen reader's told every name the players are known
+                # by, so a card's name read cut short or a letter off counts at once)
+                return {"ok": True, "known_names": self.select_known_names()} if source != "riot" else {"ok": True}
         if isinstance(update, dict) and update.get("source") == "observer" and "timeout" in update:
             # The observer PC's timeout readings (its spectate loop): these
             # are used over this PC's own reader's while they keep coming.
@@ -465,6 +499,75 @@ class HudApp:
         if self.mode == "live":
             self.refresh()
         return self.observed_name()
+
+    # A number on the end-of-match summary is only taken when it's this
+    # close to the live reading (the live one's a kill or two out at worst;
+    # further off, it's the summary that was misread: "14" read as "1").
+    SUMMARY_CLOSE = 3
+
+    def summary_reading(self, rows, now=None):
+        """The client's end-of-match SUMMARY scoreboard ([{"name", "kills",
+        "deaths", "assists", "first_bloods"}], reader.read_summary): the
+        game's own final numbers replace the live reading's for the map's
+        stats (owen 2026-12-01: post-game stats were still a kill or two
+        out). Each row goes to the seat whose player has that name; a number
+        is only taken when it's close to the live one. Returns the seats
+        changed."""
+        if self.mode != "live":
+            return []
+        from .teamsides import norm
+        import difflib
+        raw = self.feed.state
+        with self._lock:
+            shown = self.state
+            stats = self.series.stats
+        names = {}
+        for state in (shown, raw):
+            for p in state.get("players") or []:
+                if p.get("name"):
+                    names.setdefault((p["team"], p["slot"]), set()).add(norm(p["name"]))
+        live = {(p["team"], p["slot"]): p for p in raw.get("players") or []}
+        changed, patch, used = [], [], set()
+        for row in rows if isinstance(rows, list) else []:
+            if not isinstance(row, dict) or not norm(row.get("name")):
+                continue
+            want = norm(row["name"])
+            def close(n):   # (a team tag left on one of them: "flyjazzy" is "jazzy")
+                if min(len(n), len(want)) >= 4 and (n in want or want in n):
+                    return 0.95
+                return difflib.SequenceMatcher(None, want, n).ratio()
+            score = {seat: max(close(n) for n in ns) for seat, ns in names.items() if seat not in used}
+            ranked = sorted(score.items(), key=lambda kv: -kv[1])
+            if not ranked or ranked[0][1] < 0.75 or (len(ranked) > 1 and ranked[1][1] >= ranked[0][1] - 0.1):
+                continue
+            seat = ranked[0][0]
+            used.add(seat)
+            p = live.get(seat) or {}
+            fix = {}
+            for key, field in (("kills", "kills"), ("deaths", "deaths"), ("assists", "assists")):
+                value, have = row.get(key), p.get(field)
+                if isinstance(value, int) and isinstance(have, int) and value != have \
+                        and abs(value - have) <= self.SUMMARY_CLOSE:
+                    fix[field] = value
+            fb, had = row.get("first_bloods"), self.series.first_kills.get(seat, 0)
+            if isinstance(fb, int) and fb != had and abs(fb - had) <= 2:
+                self.series.first_kills[seat] = fb
+                fix["first_kills"] = fb
+            if not fix:
+                continue
+            changed.append(seat)
+            log(f"End-of-match summary: {seat[0]} player {seat[1]} ({row['name']}) "
+                + ", ".join(f"{k} {p.get(k, had if k == 'first_kills' else '?')} -> {v}" for k, v in fix.items()))
+            patch.append(dict({k: v for k, v in fix.items() if k != "first_kills"}, team=seat[0], slot=seat[1]))
+            if stats is not None:
+                key = f"{seat[0].upper()} P{seat[1]}"
+                for field, short in (("kills", "K"), ("deaths", "D"), ("assists", "A"), ("first_kills", "FK")):
+                    if field in fix:
+                        stats[f"{key} {short}"] = fix[field]
+        if patch:
+            self.feed.apply({"source": "summary", "players": [q for q in patch if len(q) > 2]})
+            self.refresh()
+        return changed
 
     # The observer PC's timeout readings count over this PC's reader's for
     # this long after the last one (then this PC's reader takes over again).
@@ -616,9 +719,13 @@ class HudApp:
             # The card's portrait (agent and side) is certain; the name is
             # read text (and the HUD's names can be read wrong too), so it
             # only decides when the agent doesn't (no card, or two players
-            # on that agent).
-            state["match"]["observed"] = (game.observed_by_agent(state, agent, side)
-                                          or game.observed_player(state, text))
+            # on that agent). A reading that places nobody keeps the player
+            # already on air a moment (the cam doesn't pop out and back in).
+            who = game.observed_by_agent(state, agent, side) or game.observed_player(state, text)
+            state["match"]["observed"] = self._observed.see(who, not text and not agent, at,
+                                                            stale=self.SPECTATING_FOR)
+        else:
+            self._observed.see(None, True, at, stale=self.SPECTATING_FOR)
         self.series.round_kills(state)
         if self.mode == "live" and fetch and getattr(self, "_auto_tech", False) \
                 and time.time() - getattr(self, "_tech_seen_at", 0.0) > 15:
@@ -876,7 +983,7 @@ class HudApp:
             snap = {"game": self.state, "fields": self.fields, "updated_at": self.updated_at,
                     "config": self.config.get(), "output_dir": self.config.output_dir(), "app": self.app_info()}
         cc = snap["config"].get("cams") or {}
-        snap["cams"] = {"publishers": self.cams.publishers(players), "links": cam_links(cc.get("links"), players)}
+        snap["cams"] = {"publishers": self.cams.publishers(players), "links": cam_links(cc.get("links"), players, self.cams.seats)}
         # Cams hidden in the control panel (not working): by Riot ID.
         hidden = {str(r).lower() for r in cc.get("hidden") or ()}
         for c in snap["cams"]["publishers"] + snap["cams"]["links"]:

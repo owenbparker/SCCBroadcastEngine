@@ -85,6 +85,7 @@
   .team.r .row.target .bar { width: 315px; background: linear-gradient(270deg, var(--panel) 25%, color-mix(in srgb, var(--orange), #fff 25%)); }
   .row.target .num { opacity: 0; }
   .row.dead .name, .row.dead .num { opacity: .4; }
+  .row.left { opacity: .45; }   /* (left the lobby: last stats kept) */
   /* What they just did: icons by the name, on a strip in the team colour. */
   .row .feed { position: absolute; top: 0; height: 40px; display: flex; align-items: center; gap: 6px; padding: 0 8px;
                opacity: 0; transition: opacity .25s; }
@@ -214,6 +215,7 @@
         const isTarget = !!game.target && game.target.name === p.name && game.target.team === p.team;
         row.classList.toggle("target", isTarget);
         row.classList.toggle("dead", p.demolished);
+        row.classList.toggle("left", !!p.left);
         const name = row.querySelector(".name");
         if (name.textContent !== nameOf(p)) { name.textContent = nameOf(p); fitText(name, 230); }
         const boost = p.boost == null ? null : Math.round(p.boost);

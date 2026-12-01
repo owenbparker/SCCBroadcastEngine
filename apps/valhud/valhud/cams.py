@@ -56,8 +56,17 @@ def name_matches(riot_name, player_name):
     return len(a) >= 5 and difflib.SequenceMatcher(None, a, b).ratio() >= 0.85
 
 
-def match_players(riot_ids, players):
-    """{riot id: {"team", "slot", "name"}} for the ids that are in the match."""
+SEAT_KEPT = 20.0   # seconds a cam keeps its player's seat while their name reads as someone else
+
+
+def match_players(riot_ids, players, memory=None, now=None):
+    """{riot id: {"team", "slot", "name"}} for the ids that are in the match.
+
+    memory: a dict kept by the caller between calls. A Riot ID matched
+    before keeps its seat for SEAT_KEPT seconds when that player's name
+    reads as something else for a moment (the HUD's names are read off the
+    screen): their cam doesn't drop out (owen, 2026-12-01: cams popping in
+    and out). A seat another Riot ID's name plainly matches isn't kept."""
     out, taken = {}, set()
     # Exact names first, then close ones: a close match taken first could
     # take another Riot ID's exact player ("Leaf" vs "Leafy").
@@ -74,6 +83,22 @@ def match_players(riot_ids, players):
                     out[rid] = {"team": key[0], "slot": key[1], "name": p.get("name")}
                     taken.add(key)
                     break
+    if memory is not None:
+        now = time.time() if now is None else now
+        seats = {(p.get("team"), p.get("slot")): p for p in players}
+        for rid in riot_ids:
+            if rid in out:
+                memory[rid.lower()] = (out[rid]["team"], out[rid]["slot"], now)
+                continue
+            kept = memory.get(rid.lower())
+            if not kept or now - kept[2] > SEAT_KEPT:
+                memory.pop(rid.lower(), None)
+                continue
+            key = kept[:2]
+            if key in taken or key not in seats:
+                continue
+            out[rid] = {"team": key[0], "slot": key[1], "name": seats[key].get("name")}
+            taken.add(key)
     return out
 
 
@@ -92,7 +117,7 @@ def clean_link(text):
     return text if u.scheme in ("http", "https") and u.hostname and "." in u.hostname else ""
 
 
-def cam_links(entries, players=()):
+def cam_links(entries, players=(), memory=None):
     """The cam links typed in the control panel, each beside a player's Riot ID
     (config cams.links): [{"riot_id", "link", "player"}] for the rows with a
     Riot ID, "player" being who that is in the match (or None) and "link" ""
@@ -106,7 +131,7 @@ def cam_links(entries, players=()):
         except ValueError:
             continue
         rows.append({"riot_id": rid, "link": clean_link(e.get("link"))})
-    matched = match_players([r["riot_id"] for r in rows], players)
+    matched = match_players([r["riot_id"] for r in rows], players, memory)
     for r in rows:
         r["player"] = matched.get(r["riot_id"])
     return rows
@@ -123,6 +148,7 @@ class CamHub:
         self._seen = {}        # peer id -> last poll
         self._riot = {}        # publisher id -> Riot ID
         self._label = {}       # publisher id -> camera name
+        self.seats = {}        # Riot ID -> the seat it last matched (match_players' memory)
 
     def poll(self, peer, riot_id=None, label=None, wait=LONG_POLL):
         """A cam or overlay checking in; waits up to `wait` seconds for
@@ -196,5 +222,5 @@ class CamHub:
             now = time.time()
             live = [(p, rid) for p, rid in self._riot.items() if now - self._seen.get(p, 0) < GONE_AFTER]
             labels = dict(self._label)
-        matched = match_players([rid for _, rid in live], players)
+        matched = match_players([rid for _, rid in live], players, self.seats)
         return [{"id": p, "riot_id": rid, "label": labels.get(p, ""), "player": matched.get(rid)} for p, rid in live]

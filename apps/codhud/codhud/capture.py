@@ -50,6 +50,21 @@ def to_reference(image):
     return np.asarray(image)
 
 
+def smooth_reference(image):
+    """Like to_reference, but a bigger or smaller picture is scaled by
+    averaging its pixels (not picking every nth one): numbers keep their
+    shape at 1440p, 4K or 900p, for the end-of-game scoreboard reader."""
+    from PIL import Image
+    if isinstance(image, np.ndarray):
+        if image.shape[1] == REF_W and image.shape[0] == REF_H:
+            return np.ascontiguousarray(image[:, :, :3])
+        image = Image.fromarray(np.ascontiguousarray(image[:, :, :3]))
+    image = image.convert("RGB")
+    if image.size != (REF_W, REF_H):
+        image = image.resize((REF_W, REF_H), Image.BOX if image.size[0] > REF_W else Image.BILINEAR)
+    return np.asarray(image)
+
+
 def find_window(title):
     """The handle of the visible window whose title contains title (ignoring
     invisible characters and case), the biggest if several; or None."""
@@ -176,6 +191,7 @@ class Capture:
         self._hwnd = None
         self._title = None
         self._look_after = 0.0
+        self.raw = None         # (the last picture as grabbed, before scaling to 1080p)
 
     def grab(self, cfg, now):
         """In real pixels on every screen, whatever its display scaling
@@ -195,7 +211,8 @@ class Capture:
             if not screens:
                 return None, "No screens found"
             x, y, w, h = screens[min(max(i, 0), len(screens) - 1)]
-            return to_reference(ImageGrab.grab((x, y, x + w, y + h), all_screens=True)), f"Screen {i + 1} ({w}x{h})"
+            self.raw = ImageGrab.grab((x, y, x + w, y + h), all_screens=True)
+            return to_reference(self.raw), f"Screen {i + 1} ({w}x{h})"
         user32 = ctypes.windll.user32
         if self._hwnd and not user32.IsWindow(self._hwnd):
             self._hwnd = None
@@ -217,4 +234,5 @@ class Capture:
             frame = grab_window_on_screen(self._hwnd)
             how = "on screen"
         w, h = client_size(self._hwnd)
+        self.raw = frame
         return to_reference(frame), f"{normalise_title(self._title).title()} — {w}x{h} ({how})"

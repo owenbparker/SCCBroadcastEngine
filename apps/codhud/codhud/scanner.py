@@ -97,6 +97,15 @@ class Scanner:
         self.gameflow.start(self, self.config, self._map_no)
         return self
 
+    def postgame_frame(self):
+        """The picture for the end-of-game scoreboard reader: scaled to 1080p
+        smoothly from the game's own size (the numbers keep their shape)."""
+        raw = None if self.demo or self.paused else self.capture.raw
+        if raw is None or self.frame is None:
+            return self.frame
+        from .capture import smooth_reference
+        return smooth_reference(raw)
+
     def _map_no(self):
         """Which map of the series this is: the maps won so far, plus one."""
         m = self.config.get()["match"]

@@ -303,7 +303,7 @@ class HudApp:
                 if not p:
                     if n <= 3:   # (an empty row: a 2v2 or 1v1, or no match yet)
                         for k in ("name", "ign", "goals", "assists", "saves", "shots", "score", "demos", "touches", "boost",
-                                  "spectated", "demolished", "here"):
+                                  "spectated", "demolished", "here", "left"):
                             f[f"{key}_{k}"] = ""
                     continue
                 f[key + "_name"] = names.get(p["name"]) or p["name"]
@@ -314,6 +314,7 @@ class HudApp:
                 f[key + "_spectated"] = 1 if target and target.get("name") == p["name"] and target.get("team") == i else ""
                 f[key + "_demolished"] = 1 if p.get("demolished") else ""
                 f[key + "_here"] = 1
+                f[key + "_left"] = 1 if p.get("left") else ""   # (left the lobby: their last stats stay)
         clock = int(game["clock"] or 0)
         f["clock"] = ("+" if game["overtime"] else "") + f"{clock // 60}:{clock % 60:02d}"
         f["clock_seconds"] = clock
@@ -688,6 +689,10 @@ def make_handler(app):
                     app.changed()
                 elif path == "/api/swap":
                     app.swap_sides()
+                elif path == "/api/clear-stats":
+                    app.state.clear()
+                    log("Match stats cleared by hand")
+                    app.changed()
                 elif path == "/api/reader":
                     app.set_reading(body.get("enabled"))
                 elif path == "/api/statsapi/enable":
