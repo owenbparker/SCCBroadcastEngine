@@ -192,6 +192,8 @@ def merge(state, update):
             target[key] = value
         if "health" in p and "alive" not in p:
             target["alive"] = target["health"] > 0
+        if p.get("ult_ready") and "ult_points" not in p:
+            target["ult_points"] = target["ult_max"]   # (READY on the board, agent not known yet)
     return out
 
 
