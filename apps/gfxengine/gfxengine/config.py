@@ -81,7 +81,7 @@ class Settings:
         with _lock:
             self.data.update({k: v for k, v in changes.items() if k in DEFAULTS})
             snapshot = copy.deepcopy(self.data)
-        safefile.write_json(self.path, snapshot, indent=2)
+        safefile.write_json(self.path, snapshot, sync=True, indent=2)
         return snapshot
 
 

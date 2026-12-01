@@ -47,7 +47,7 @@ SCCBE_NAME = "SCC Broadcast Engine"
 
 # Never copied: the program itself, its updates, and things made again on their own.
 SKIP_DIRS = {"_internal", "_update", "_backup", "certs", "frames", "__pycache__", "data", "_backups"}
-SKIP_FILES = re.compile(r"(?i)(\.(exe|dll|pyd|log|tmp|lock)$|^unins\d*\.|^smoke-test\.txt$)")
+SKIP_FILES = re.compile(r"(?i)(\.(exe|dll|pyd|log|tmp|lock|bak)$|\.broken-[\d_-]+$|^unins\d*\.|^smoke-test\.txt$)")
 SETTINGS_FILES = ("settings.json", "config.json")
 MARK = "imported.json"
 # The GFX Engine settings an import may fill in (when this app has none).
@@ -294,7 +294,7 @@ def _import_teams(src_lib, dest_lib, renamed, report):
     if not os.path.isfile(os.path.join(src_lib, "teams.csv")):
         return
     from gfxengine.teams import Teams, key
-    old = Teams(src_lib).list()
+    old = Teams(src_lib, keep_copy=False).list()   # (nothing written in the old app's folder)
     if not old:
         return
     mine = Teams(dest_lib)

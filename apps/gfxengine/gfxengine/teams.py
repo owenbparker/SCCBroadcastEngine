@@ -162,7 +162,9 @@ def key(t):
 
 
 class Teams:
-    def __init__(self, library_dir):
+    def __init__(self, library_dir, keep_copy=True):
+        """keep_copy: keep teams.csv.bak (not when reading another app's folder)."""
+        self.keep_copy = keep_copy
         self.folder = os.path.join(library_dir, "teams")
         self.path = os.path.join(library_dir, "teams.csv")
         self.lock = threading.Lock()
@@ -172,7 +174,7 @@ class Teams:
     def _read(self):
         # (an empty or broken teams.csv - a power cut while saving - is set
         # aside and the newest good copy put back: see safefile)
-        return safefile.read_file(self.path, self.parse, [], keep_copy=True, what="The teams list (teams.csv)")
+        return safefile.read_file(self.path, self.parse, [], keep_copy=self.keep_copy, what="The teams list (teams.csv)")
 
     def parse(self, text):
         """CSV text -> teams (the columns found by their titles)."""
@@ -228,7 +230,7 @@ class Teams:
         clean = [t for t in clean if t["name"]][:MAX]
         with self.lock:
             os.makedirs(os.path.dirname(self.path), exist_ok=True)
-            safefile.write_text(self.path, self.csv_text(clean), newline="")
+            safefile.write_text(self.path, self.csv_text(clean), newline="", sync=True)
             self.teams = clean
             self.rev += 1
         return self.list()
