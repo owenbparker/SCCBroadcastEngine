@@ -14,6 +14,7 @@ import re
 import shutil
 import time
 
+from . import safefile
 from .log import log
 from .project import blank_project
 
@@ -33,11 +34,7 @@ class Workspaces:
 
     @staticmethod
     def _read(folder):
-        try:
-            with open(os.path.join(folder, "project.json"), encoding="utf-8") as f:
-                return json.load(f)
-        except (OSError, ValueError):
-            return {}
+        return safefile.read_json(os.path.join(folder, "project.json"), {}, what="A workspace's project.json")
 
     def _new_id(self, name):
         slug = re.sub(r"[^a-z0-9]+", "-", (name or "workspace").lower()).strip("-")[:40] or "workspace"
@@ -85,10 +82,7 @@ class Workspaces:
 
     @staticmethod
     def _write(folder, data):
-        tmp = os.path.join(folder, "project.json.tmp")
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=1)
-        os.replace(tmp, os.path.join(folder, "project.json"))
+        safefile.write_json(os.path.join(folder, "project.json"), data, indent=1)
 
     def starter_project(self):
         return self._read(self.starter) if self.starter else {}
@@ -99,6 +93,9 @@ class Workspaces:
         if not folder:
             raise KeyError("No such workspace")
         data = self._read(folder)
+        if safefile.is_broken(os.path.join(folder, "project.json")):
+            # (never written over: its graphics may still be in there)
+            raise ValueError("That workspace's file is broken, so it wasn't changed (open it to put back a good copy)")
         data[key] = value
         self._write(folder, data)
 

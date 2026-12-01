@@ -18,6 +18,7 @@ import subprocess
 import sys
 import threading
 
+from . import safefile
 from .log import log
 
 PLAYABLE_CODECS = {"h264", "vp8", "vp9", "av1"}
@@ -190,10 +191,7 @@ def load_meta(assets_dir):
 
 
 def save_meta(assets_dir, meta):
-    tmp = meta_path(assets_dir) + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(meta, f, indent=1)
-    os.replace(tmp, meta_path(assets_dir))
+    safefile.write_json(meta_path(assets_dir), meta, indent=1)
 
 
 # --- the background loop, coloured once ---------------------------------------

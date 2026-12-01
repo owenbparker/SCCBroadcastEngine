@@ -20,6 +20,8 @@ import os
 import threading
 import time
 
+from . import safefile
+
 MODES = {"hardpoint": "HARDPOINT", "hijack": "HIJACK"}
 
 
@@ -80,9 +82,8 @@ class GameFlow:
         self.lock = threading.Lock()
         self.data = {}
         try:
-            with open(self.path, encoding="utf-8") as f:
-                self.data = _clean(json.load(f))
-        except (OSError, ValueError):
+            self.data = _clean(safefile.read_json(self.path, {}, what="The game flow (gameflow.json)"))
+        except (TypeError, ValueError, AttributeError):
             self.data = {}
 
     def update(self, data):
@@ -108,10 +109,7 @@ class GameFlow:
             if os.path.exists(self.path):
                 os.remove(self.path)
             return
-        tmp = self.path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(dict(self.data, at=time.time()), f)
-        os.replace(tmp, self.path)
+        safefile.write_json(self.path, dict(self.data, at=time.time()))
 
     def rows(self):
         with self.lock:

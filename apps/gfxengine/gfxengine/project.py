@@ -24,6 +24,7 @@ import secrets
 import shutil
 import threading
 
+from . import safefile
 from .log import log
 
 TRANSITION_TYPES = ("cut", "fade", "dip", "wipe", "animate", "stinger")
@@ -115,9 +116,10 @@ class Workspace:
             shutil.copytree(starter, folder, dirs_exist_ok=True)
             log("Created the workspace from the example graphics")
         self.data = blank_project()
-        if os.path.exists(self.path):
-            with open(self.path, encoding="utf-8") as f:
-                self.data.update(json.load(f))
+        # (an empty or broken project.json - a power cut while saving - is
+        # set aside and the newest good copy put back: see safefile)
+        self.data.update(safefile.read_json(self.path, {}, keep_copy=True, what="The workspace's project.json",
+                                            check=lambda d: isinstance(d.get("compositions", []), list)))
         self._timer = None
 
     # --- reading -------------------------------------------------------
@@ -167,10 +169,7 @@ class Workspace:
     def save(self):
         with self.lock:
             text = json.dumps(self.data, indent=1)
-        tmp = self.path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            f.write(text)
-        os.replace(tmp, self.path)
+        safefile.write_text(self.path, text)
 
     def add_comp(self, comp=None, after=None):
         comp = comp or blank_comp()

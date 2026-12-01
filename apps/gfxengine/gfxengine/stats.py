@@ -20,6 +20,7 @@ import re
 import threading
 import time
 
+from . import safefile
 from .config import WEB_DIR
 
 SIDES = ("left", "right")
@@ -355,11 +356,7 @@ class Stats:
         self.lock = threading.Lock()
         self.data = None
         self.heard = 0.0      # when a HUD last sent stats
-        try:
-            with open(self.path, encoding="utf-8") as f:
-                self.data = json.load(f)
-        except (OSError, ValueError):
-            self.data = None
+        self.data = safefile.read_json(self.path, None, what="The latest game's stats (stats.json)")
 
     def update(self, source, game, fields):
         """Returns True if the stats changed."""
@@ -389,10 +386,7 @@ class Stats:
             if os.path.exists(self.path):
                 os.remove(self.path)
             return
-        tmp = self.path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(self.data, f)
-        os.replace(tmp, self.path)
+        safefile.write_json(self.path, self.data)
 
     def live(self):
         return time.time() - self.heard < LIVE_FOR

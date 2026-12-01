@@ -24,6 +24,8 @@ import os
 import threading
 import time
 
+from . import safefile
+
 BUSES = ("preview", "program")
 KINDS = ("board", "lower third", "overlay")
 ONE_AT_A_TIME = ("board", "lower third")
@@ -40,14 +42,10 @@ class Live:
         self.lock = threading.RLock()
         self.listeners = []
         self.state = {"preview": _bus(), "program": _bus(), "take": {"seq": 0, "transition": {"type": "cut"}, "comps": None}}
-        if os.path.exists(self.path):
-            try:
-                with open(self.path, encoding="utf-8") as f:
-                    saved = json.load(f)
-                for bus in BUSES:
-                    self.state[bus].update(saved.get(bus) or {})
-            except (OSError, ValueError):
-                pass
+        saved = safefile.read_json(self.path, {}, what="What was on air (live.json)")
+        for bus in BUSES:
+            if isinstance(saved.get(bus), dict):
+                self.state[bus].update(saved[bus])
         # (graphics that are gone since, off the buses)
         ids = self._ids()
         for bus in BUSES:
@@ -60,10 +58,7 @@ class Live:
     def _changed(self):
         with self.lock:
             snapshot = json.dumps({b: self.state[b] for b in BUSES})
-        tmp = self.path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            f.write(snapshot)
-        os.replace(tmp, self.path)
+        safefile.write_text(self.path, snapshot)
         for fn in list(self.listeners):
             fn()
 

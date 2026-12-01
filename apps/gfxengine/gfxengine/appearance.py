@@ -14,6 +14,8 @@ import os
 import re
 import threading
 
+from . import safefile
+
 LOOKS = ("studio", "graphite", "daylight", "glass")
 DEFAULT = {"look": "studio", "accent": ""}
 _lock = threading.Lock()
@@ -45,10 +47,7 @@ def save(data_dir, change):
         a = load(data_dir)
         a.update({k: v for k, v in (change or {}).items() if k in DEFAULT})
         a = clean(a)
-        tmp = _path(data_dir) + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(a, f, indent=2)
-        os.replace(tmp, _path(data_dir))
+        safefile.write_json(_path(data_dir), a, indent=2)
         return a
 
 
