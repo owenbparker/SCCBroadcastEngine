@@ -20,6 +20,7 @@ import os
 import re
 import threading
 
+from . import safefile
 from .config import WEB_DIR
 
 COLUMNS = ("Name", "Short name", "Logo", "Colour", "Game")
@@ -169,11 +170,9 @@ class Teams:
         self.teams = self._read()
 
     def _read(self):
-        try:
-            with open(self.path, encoding="utf-8-sig", newline="") as f:
-                return self.parse(f.read())
-        except OSError:
-            return []
+        # (an empty or broken teams.csv - a power cut while saving - is set
+        # aside and the newest good copy put back: see safefile)
+        return safefile.read_file(self.path, self.parse, [], keep_copy=True, what="The teams list (teams.csv)")
 
     def parse(self, text):
         """CSV text -> teams (the columns found by their titles)."""
@@ -229,10 +228,7 @@ class Teams:
         clean = [t for t in clean if t["name"]][:MAX]
         with self.lock:
             os.makedirs(os.path.dirname(self.path), exist_ok=True)
-            tmp = self.path + ".tmp"
-            with open(tmp, "w", encoding="utf-8", newline="") as f:
-                f.write(self.csv_text(clean))
-            os.replace(tmp, self.path)
+            safefile.write_text(self.path, self.csv_text(clean), newline="")
             self.teams = clean
             self.rev += 1
         return self.list()

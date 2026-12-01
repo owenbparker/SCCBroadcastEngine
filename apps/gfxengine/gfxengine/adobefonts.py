@@ -25,6 +25,8 @@ import sys
 import threading
 import time
 import urllib.request
+
+from . import safefile
 import xml.etree.ElementTree as ElementTree
 
 KIT_FILE = "adobe-fonts.json"   # (in the shared library folder)
@@ -230,10 +232,7 @@ class Kit:
             return {}
 
     def _save(self, data):
-        tmp = self.path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=1)
-        os.replace(tmp, self.path)
+        safefile.write_json(self.path, data, indent=1)
         self._fonts = None
 
     def set(self, text, fetch=None):

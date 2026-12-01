@@ -12,6 +12,8 @@ import os
 import sys
 import threading
 
+from . import safefile
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FROZEN = getattr(sys, "frozen", False)
 # SCC Broadcast Engine: this part's files are in _internal/apps/gfxengine in the built app
@@ -69,12 +71,7 @@ class Settings:
         self.data = copy.deepcopy(DEFAULTS)
         if not os.path.exists(path):
             self.data["require_key"] = True   # (a new install: ask for the code from the start)
-        if os.path.exists(path):
-            try:
-                with open(path, encoding="utf-8") as f:
-                    self.data.update(json.load(f))
-            except (OSError, ValueError):
-                pass
+        self.data.update(safefile.read_json(path, {}, keep_copy=True, what="The GFX Engine settings"))
 
     def get(self):
         with _lock:
@@ -84,10 +81,7 @@ class Settings:
         with _lock:
             self.data.update({k: v for k, v in changes.items() if k in DEFAULTS})
             snapshot = copy.deepcopy(self.data)
-        tmp = self.path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(snapshot, f, indent=2)
-        os.replace(tmp, self.path)
+        safefile.write_json(self.path, snapshot, indent=2)
         return snapshot
 
 
