@@ -2128,9 +2128,18 @@ class ScreenReader:
             except Exception:
                 pass
 
+    SPECTATE_RESEND = 0.5   # a reading that hasn't changed is sent again this often
+    TEXT_GONE = 1.0         # (tournament spectating) a name not read for this long: nobody spectated
+
     def _run_spectate(self):
+        from .steady import Steady
         last, sent_at, last_reason = None, 0.0, None
         text, text_at, wait = "", 0.0, self.SPECTATE_EVERY
+        # The card's portrait, read ten times a second: a new one counts once
+        # it's been seen twice running, the card gone once it's stayed gone a
+        # moment (an ability's flash over it, a look mid-switch, used to pop
+        # the player's cam out and back in).
+        card, kept_text, kept_at = Steady(confirm=2, lose_after=0.8), "", 0.0
         while not self._spectate_stop.is_set():
             reason = None
             try:
@@ -2150,6 +2159,7 @@ class ScreenReader:
                     # (slow to read) follows in the next look. Without a card
                     # (tournament spectating) the name is all there is.
                     agent, side = spectated_agent(frame)
+                    agent, side = card.see((agent, side) if agent else None) or (None, None)
                     if agent:
                         wait = self.SPECTATE_FAST
                         if last and (agent, side) != (last.get("agent"), last.get("side")):
@@ -2159,6 +2169,11 @@ class ScreenReader:
                     else:
                         wait = self.SPECTATE_EVERY
                         text = spectated_text(frame, self.ocr)
+                        # (a look with the name missed keeps the last one a moment)
+                        if text:
+                            kept_text, kept_at = text, time.time()
+                        elif kept_text and time.time() - kept_at < self.TEXT_GONE:
+                            text = kept_text
                     reading = {"text": text, "agent": agent, "side": side}
                     # A tactical timeout's banner, read here on the observer
                     # PC (owen, 2026-11-25): the GFX PC goes by these over its
@@ -2169,7 +2184,7 @@ class ScreenReader:
                         to = read_timeout(frame, self.ocr)
                         reading["timeout"] = dict(to, attackers=attackers) if to else None
                         reading["tech_pause"] = self.spectate_clock.see(clock_face(frame), timeout=bool(to), buy=buy_phase(frame))
-                    if reading != last or time.time() - sent_at > 1:
+                    if reading != last or time.time() - sent_at > self.SPECTATE_RESEND:
                         update = {"source": "observer", "spectating": {k: v for k, v in reading.items()
                                                                        if k not in ("timeout", "tech_pause")}}
                         for k in ("timeout", "tech_pause"):
@@ -2661,6 +2676,7 @@ class SelectTracker:
 
     HOLD = 120.0   # longest the loading screen keeps agent select up
     AWAY = 15.0    # agent select back after this long off screen is a new one
+    HOVER_GONE = 1.5   # a hovered agent read as gone for this long is gone (a hover fades in and out)
 
     def __init__(self, send):
         self.send = send
@@ -2673,6 +2689,11 @@ class SelectTracker:
         self._layout = None   # where the cards are (selectreader.Layout), kept while VALORANT runs
         self._steady = {}
         self._pending = {}
+        self._blank_since = {}   # card -> since when a hovered agent's read as gone
+        # Names the players are known by, from the app (the GFX PC's reply:
+        # its rosters, typed in-game names, Riot IDs, earlier maps): a card
+        # read as one of them takes it at once (selectreader.snap_name).
+        self.known = []
         self._lock = threading.Lock()
 
     def unread_for(self):
@@ -2690,7 +2711,7 @@ class SelectTracker:
             self.checked_at = time.time()
             if self._layout is None:
                 self._layout = selectreader.Layout()
-            reading = selectreader.read(image, ocr, self._names, self._layout)
+            reading = selectreader.read(image, ocr, self._names, self._layout, self.known)
             if reading is None:
                 if not self.active:
                     return False
@@ -2700,7 +2721,7 @@ class SelectTracker:
                 if in_game or time.time() - self.seen_at > self.HOLD:
                     self.active = False
                     self.empty_since = 0.0
-                    self._names, self._steady, self._pending = {}, {}, {}
+                    self._names, self._steady, self._pending, self._blank_since = {}, {}, {}, {}
                     self.send({"source": "screen", "agent_select": {"active": False}})
                     log("Agent select over: the match is on")
                     return False
@@ -2710,7 +2731,7 @@ class SelectTracker:
                 # Gone a while and back (a remake, the next map without the
                 # match seen in between): its cards and names start again,
                 # the seats may hold other players now.
-                self._names, self._steady, self._pending = {}, {}, {}
+                self._names, self._steady, self._pending, self._blank_since = {}, {}, {}, {}
                 self.empty_since = self.unread_since = 0.0
                 if self.active:
                     self.send({"source": "screen", "agent_select": {"active": False}})
@@ -2727,6 +2748,10 @@ class SelectTracker:
                 self.unread_since = 0.0
             elif not self.unread_since:
                 self.unread_since = time.time()
+            counts = reading.pop("locked_count", None) or {}
+            now = time.time()
+            before = {key: bool(v[1]) for key, v in self._steady.items()}
+            raw = {}   # cards read locked this time (before waiting for a second read)
             for p in reading["players"]:
                 key, value = (p["team"], p["slot"]), (p["agent"], p["locked"])
                 held = self._steady.get(key)
@@ -2735,12 +2760,61 @@ class SelectTracker:
                     # portrait not matched, the name's colour missed) keeps
                     # its pick. Only another locked reading replaces it.
                     value = held
+                if held and held[0] and not held[1] and not value[0]:
+                    # A hovered agent read as gone: a hover's portrait fades
+                    # in and out, so it's only gone once it's stayed gone.
+                    since = self._blank_since.setdefault(key, now)
+                    if now - since < self.HOVER_GONE:
+                        value = held
+                else:
+                    self._blank_since.pop(key, None)
+                if value[0] and value[1]:
+                    raw[key] = value
                 if key not in self._steady or self._pending.get(key) == value:
                     self._steady[key] = value
                 self._pending[key] = value
                 p["agent"], p["locked"] = self._steady[key]
-            self.send({"source": "screen", "agent_select": reading})
+            self._check_locks(reading["players"], counts, before, raw)
+            reply = self.send({"source": "screen", "agent_select": reading})
+            if isinstance(reply, dict) and isinstance(reply.get("known_names"), list):
+                self.known = [str(n) for n in reply["known_names"][:80] if n]
             return True
+
+    def _check_locks(self, players, counts, before, raw):
+        """Each side's locked cards against its "LOCKED IN" squares (how
+        many have locked: selectreader.locked_count). More cards read locked
+        than that: the ones that weren't locked before wait (a hover's glow
+        read as the team's colour). As many cards with an agent as the
+        squares say have locked: they're all locked (a lock the name's
+        colour didn't show yet). A card read locked once, while the squares
+        have room for it, is locked straight away. before: {card: locked
+        before this reading}; raw: {card: (agent, True)} read locked now.
+        (owen, 2026-12-01: the hover / locked highlight was buggy.)"""
+        for side, n in counts.items():
+            mine = [p for p in players if p["team"] == side]
+            locked = [p for p in mine if p["locked"] and p["agent"]]
+            extra = len(locked) - n
+            for p in locked:
+                if extra <= 0:
+                    break
+                key = (side, p["slot"])
+                if not before.get(key):
+                    p["locked"] = False
+                    self._steady[key] = (p["agent"], False)
+                    self._pending[key] = (p["agent"], False)
+                    extra -= 1
+            room = n - sum(1 for p in mine if p["locked"] and p["agent"])
+            for p in mine:
+                key = (side, p["slot"])
+                if room > 0 and key in raw and not p["locked"]:
+                    p["agent"], p["locked"] = raw[key]
+                    self._steady[key] = self._pending[key] = raw[key]
+                    room -= 1
+            picked = [p for p in mine if p["agent"]]
+            if n and len(picked) == n and sum(1 for p in picked if p["locked"]) < n:
+                for p in picked:
+                    p["locked"] = True
+                    self._steady[(side, p["slot"])] = (p["agent"], True)
 
 
 def _similar(a, b):

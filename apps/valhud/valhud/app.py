@@ -21,6 +21,7 @@ from scc_shared import remoteaccess   # (browser control from another device)
 from . import appearance, game, mapbans, outputs, recolor, startpick
 from .teamsides import AttackFirst, AutoSides, Rosters, norm as _norm, roster_flipped, swap_reading
 from .agentselect import AgentSelect, AgentSelectDemo
+from .steady import ObservedKeeper
 from .cams import CamHub, cam_links
 from .config import DATA_DIR, LOGO_DIR, PHOTO_DIR, SPONSOR_DIR, WEB_DIR, web_file
 from hudbuilder import embed as hud_builder
@@ -89,6 +90,7 @@ class HudApp:
         # The observer client's reading of who it's spectating:
         # (text, time, agent, "attackers"/"defenders" or None).
         self.spectating = ("", 0.0, None, None)
+        self._observed = ObservedKeeper()   # (who's on air as spectated, held through a misread)
         self.cams = CamHub()   # player webcams (SCC Player Cam, VALORANT mode)
         self.agent_select = AgentSelect()
         self._select_demo = None
@@ -290,6 +292,31 @@ class HudApp:
             return best[1]
         return read
 
+    def select_known_names(self):
+        """Every name the two teams' players are known by: the GFX Engine
+        roster's in-game IDs, the typed in-game names, the Riot Client's
+        Riot IDs and the names seen in earlier maps. The agent select reader
+        takes a card's name as one of these as soon as it reads plainly as
+        it (this is what a read of the lobby would give it, and more:
+        owen asked, 2026-12-01, whether to pre-read the lobby's names)."""
+        cfg = self.config.get()
+        out = []
+        for side in ("left", "right"):
+            team = _norm((cfg.get(side) or {}).get("name"))
+            out += list((self._known_names.get(team) or {}).values())
+            out += list(self.autosides.global_igns.get(team) or [])
+            out.append(self.autosides.typed(cfg, side))
+            out += [str(n) for n in (cfg.get("player_names") or {}).get(side) or [] if isinstance(n, str)]
+        if self.riot_roster and time.time() - self.riot_at < 600:
+            out += [q.get("name") for side in ("left", "right") for q in self.riot_roster.get(side) or []]
+        seen, names = set(), []
+        for n in out:
+            n = str(n or "").split("#")[0].strip()
+            if len(_norm(n)) >= 2 and _norm(n) not in seen:
+                seen.add(_norm(n))
+                names.append(n)
+        return names[:80]
+
     def _learn_names(self, state, cfg):
         """Each team's players' names as seen in the match (by team name)."""
         for p in state.get("players") or []:
@@ -427,7 +454,9 @@ class HudApp:
             if not update.get("match") and not update.get("players") and "spectating" not in update:
                 if self.mode == "live":
                     self.refresh()   # (a map read off the screen)
-                return {"ok": True}
+                # (the screen reader's told every name the players are known
+                # by, so a card's name read cut short or a letter off counts at once)
+                return {"ok": True, "known_names": self.select_known_names()} if source != "riot" else {"ok": True}
         if isinstance(update, dict) and update.get("source") == "observer" and "timeout" in update:
             # The observer PC's timeout readings (its spectate loop): these
             # are used over this PC's own reader's while they keep coming.
@@ -616,9 +645,13 @@ class HudApp:
             # The card's portrait (agent and side) is certain; the name is
             # read text (and the HUD's names can be read wrong too), so it
             # only decides when the agent doesn't (no card, or two players
-            # on that agent).
-            state["match"]["observed"] = (game.observed_by_agent(state, agent, side)
-                                          or game.observed_player(state, text))
+            # on that agent). A reading that places nobody keeps the player
+            # already on air a moment (the cam doesn't pop out and back in).
+            who = game.observed_by_agent(state, agent, side) or game.observed_player(state, text)
+            state["match"]["observed"] = self._observed.see(who, not text and not agent, at,
+                                                            stale=self.SPECTATING_FOR)
+        else:
+            self._observed.see(None, True, at, stale=self.SPECTATING_FOR)
         self.series.round_kills(state)
         if self.mode == "live" and fetch and getattr(self, "_auto_tech", False) \
                 and time.time() - getattr(self, "_tech_seen_at", 0.0) > 15:
@@ -876,7 +909,7 @@ class HudApp:
             snap = {"game": self.state, "fields": self.fields, "updated_at": self.updated_at,
                     "config": self.config.get(), "output_dir": self.config.output_dir(), "app": self.app_info()}
         cc = snap["config"].get("cams") or {}
-        snap["cams"] = {"publishers": self.cams.publishers(players), "links": cam_links(cc.get("links"), players)}
+        snap["cams"] = {"publishers": self.cams.publishers(players), "links": cam_links(cc.get("links"), players, self.cams.seats)}
         # Cams hidden in the control panel (not working): by Riot ID.
         hidden = {str(r).lower() for r in cc.get("hidden") or ()}
         for c in snap["cams"]["publishers"] + snap["cams"]["links"]:

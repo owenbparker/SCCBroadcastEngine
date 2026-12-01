@@ -1049,7 +1049,9 @@
       var cam = document.getElementById("scc-cam");
       if (cam) {
         if (!cam._agent) cam._agent = el("s27-agent", cam.querySelector(".scc-frame") || cam);
-        var o = m.observed, p = o && g.players.filter(function (q) { return q.team === o.team && q.slot === o.slot; })[0];
+        // (the player whose cam is in the box: cams.js keeps the last one a
+        // moment while there's none to show)
+        var seat = cam.dataset.seat || "", p = seat && g.players.filter(function (q) { return q.team + q.slot === seat; })[0];
         if (p) {
           cam.style.setProperty("--side", COL[p.team === "left" ? "left" : "right"]);
           bg(cam._agent, agentArt(p.agent));

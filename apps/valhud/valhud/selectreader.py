@@ -323,6 +323,65 @@ def card_locked(frame, side, row, layout=None):
     return tinted >= 6 and tinted > white
 
 
+# Each side's "LOCKED IN" squares across the top: five a side, filled in
+# the team's colour (left to right for the defenders, right to left for the
+# attackers) as its players lock in, grey till then. How many are filled is
+# how many of the side's cards are locked: a check on the cards' own name
+# colours, which a hover's glow or a name fading in can fool.
+LOCK_SQUARES = {"defenders": (68, 124, 180, 236, 292), "attackers": (1628, 1684, 1740, 1796, 1852)}
+LOCK_SQUARE_Y = (68, 83)
+
+
+def locked_count(frame):
+    """{side: how many of its players have locked in}, from the squares
+    across the top; a side left out when its squares can't be read (not
+    the usual place, mid-animation)."""
+    np = _np()
+    y0, y1 = LOCK_SQUARE_Y
+    out = {}
+    for side, xs in LOCK_SQUARES.items():
+        n, ok = 0, True
+        for x in xs:
+            r, g, b = (float(v) for v in np.asarray(frame.crop(x - 7, y0, x + 8, y1), dtype=np.float32)
+                       .reshape(-1, 3).mean(axis=0))
+            filled = (g > 170 and g - r > 60 and b > 130) if side == "defenders" else (r > 200 and r - g > 100 and r - b > 100)
+            grey = 110 <= min(r, g, b) and max(r, g, b) <= 175 and max(r, g, b) - min(r, g, b) <= 30
+            if filled:
+                n += 1
+            elif not grey:
+                ok = False
+        if ok:
+            out[side] = n
+    return out
+
+
+def snap_name(text, known):
+    """A name read off a card, as it's known to be written (known: the
+    players' names the app already has, from the GFX Engine roster, the
+    typed in-game names, the Riot Client and earlier maps), when the read
+    is plainly that name: the same, cut short (a name read mid-animation,
+    "Juw" for "Juwan"), or a letter slipped. None when it isn't."""
+    import difflib
+    from .cams import normalise
+    r = normalise(text)
+    if len(r) < 2 or not known:
+        return None
+    names = {}
+    for k in known:
+        n = normalise(k)
+        if len(n) >= 2:
+            names.setdefault(n, str(k).split("#")[0].strip())
+    if r in names:
+        return names[r]
+    starts = [n for n in names if len(r) >= 3 and n.startswith(r)]
+    if len(starts) == 1:
+        return names[starts[0]]
+    scores = sorted(((difflib.SequenceMatcher(None, r, n).ratio(), n) for n in names), reverse=True)
+    if len(r) >= 4 and scores[0][0] >= 0.84 and (len(scores) == 1 or scores[0][0] - scores[1][0] >= 0.12):
+        return names[scores[0][1]]
+    return None
+
+
 def _ncc(a, b):
     np = _np()
     a = a - a.mean()
@@ -401,11 +460,13 @@ def read_name(frame, side, row, ocr, layout=None):
 
 # --- a whole frame ------------------------------------------------------------
 
-def read(image, ocr=None, names=None, layout=None):
+def read(image, ocr=None, names=None, layout=None, known=None):
     """The agent select reading for a frame, or None when it isn't agent
     select. names: {(side, row): name} already read (names don't change, so
     they're only read once). layout: where the cards are (kept between
-    frames by the caller; found again when a portrait goes unmatched)."""
+    frames by the caller; found again when a portrait goes unmatched).
+    known: names the players are known by (the app's, see snap_name): a
+    read that's plainly one of them counts at once, written as known."""
     frame = image if isinstance(image, Frame) else Frame(image)
     if not on_screen(frame):
         return None
@@ -452,21 +513,28 @@ def read(image, ocr=None, names=None, layout=None):
     # by the reader when it lasts).
     reading["unread"] = sum(1 for (side, row), agent in cards.items()
                             if not agent and has_portrait(frame, side, row, layout))
+    reading["locked_count"] = locked_count(frame)
     for side in SIDES:
         for row in range(5):
             agent = cards[(side, row)]
             p = {"team": side, "slot": row + 1, "agent": agent,
                  "locked": bool(agent) and card_locked(frame, side, row, layout)}
             have = names.get((side, row))
-            if ocr and have and time.time() - names.get(("checked", side, row), 0) >= RECHECK:
+            if ocr and have and not names.get(("known", side, row)) \
+                    and time.time() - names.get(("checked", side, row), 0) >= RECHECK:
                 # A name confirmed mid-animation can be the start of the real
-                # one ("Juw" for "Juwan"): looked at again now and then, and
-                # a longer reading that starts the same, read twice, takes over.
+                # one ("Juw" for "Juwan"): looked at again now and then. A
+                # read that's plainly a name the player's known by puts it
+                # right at once; else a longer reading that starts the same,
+                # read twice, takes over.
                 names[("checked", side, row)] = time.time()
                 try:
                     text = read_name(frame, side, row, ocr, layout)
+                    sure = (snap_name(text, known) or snap_name(have, known)) if known else None
                     longer = names.setdefault(("longer", side, row), [])
-                    if text and len(text) > len(have) and text.lower().startswith(have.lower()[:max(2, len(have) - 1)]):
+                    if sure:
+                        names[(side, row)], names[("known", side, row)] = sure, True
+                    elif text and len(text) > len(have) and text.lower().startswith(have.lower()[:max(2, len(have) - 1)]):
                         longer.append(text)
                         if longer.count(text) >= 2:
                             names[(side, row)] = text
@@ -481,7 +549,10 @@ def read(image, ocr=None, names=None, layout=None):
                     text = read_name(frame, side, row, ocr, layout)
                     if text:
                         tries.append(text)
-                    if text and tries.count(text) >= 2:
+                    sure = snap_name(text, known) if text and known else None
+                    if sure:
+                        names[(side, row)], names[("known", side, row)] = sure, True
+                    elif text and tries.count(text) >= 2:
                         names[(side, row)] = text
                     elif len(tries) >= 6:
                         names[(side, row)] = max(set(tries), key=lambda t: (tries.count(t), len(t)))
