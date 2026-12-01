@@ -145,6 +145,7 @@
   .team.l .row.target .bg { background: linear-gradient(90deg, var(--panel) 30%, color-mix(in srgb, var(--blue), var(--panel) 35%)); }
   .team.r .row.target .bg { background: linear-gradient(270deg, var(--panel) 30%, color-mix(in srgb, var(--orange), var(--panel) 35%)); }
   .row.dead .nm, .row.dead .bv { opacity: .4; }
+  .row.left { opacity: .45; }   /* (left the lobby: last stats kept) */
   .team.l.away .row { transform: translateX(-320px); } .team.r.away .row { transform: translateX(320px); }
   .team .row:nth-child(2) { transition-delay: .06s; } .team .row:nth-child(3) { transition-delay: .12s; }
   .team.away .row:nth-child(1) { transition-delay: .12s; } .team.away .row:nth-child(3) { transition-delay: 0s; }
@@ -508,6 +509,7 @@
         const row = box.children[i];
         row.classList.toggle("target", !!g.target && g.target.name === p.name && g.target.team === p.team);
         row.classList.toggle("dead", !!p.demolished);
+        row.classList.toggle("left", !!p.left);
         setText(row.querySelector(".nm"), nameOf(p), 200);
         const boost = p.boost == null ? null : Math.round(p.boost);
         row.querySelector(".bv").textContent = boost == null ? "" : boost;

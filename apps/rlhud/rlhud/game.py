@@ -43,6 +43,10 @@ class GameState:
 
     def reset(self):
         self.players = []
+        # Everyone seen this match, by team and id/name: a player who leaves the
+        # lobby keeps their last stats (marked "left") until the next match.
+        self._roster = {}
+        self._peak = [0, 0]        # most players seen at once on each team this match
         self.teams = [{"name": "", "score": 0, "color": ""}, {"name": "", "score": 0, "color": ""}]
         self.clock, self.overtime = 300, False
         self.target = None
@@ -95,7 +99,11 @@ class GameState:
             elif event == "PodiumStart":
                 self.phase = "podium"
             elif event == "MatchDestroyed":
-                self.reset()
+                # (the lobby closed or everyone left: keep the last stats and score
+                # on show; the next match's MatchCreated clears them)
+                if self.phase not in ("ended", "podium"):
+                    self.phase = "ended"
+                self.replay, self.target = False, None
             elif event == "StatfeedEvent":
                 icon = EVENT_ICONS.get(data.get("EventName") or "")
                 if icon:
@@ -132,8 +140,21 @@ class GameState:
             raw = (data.get("BallLastTouch") or {}).get("Speed") or 0
         return self._speed(raw)
 
+    def clear(self):
+        """Clear the match by hand (the control panel's Clear stats)."""
+        with self._lock:
+            self.reset()
+            self.updated = time.time()
+            self.version += 1
+
     def _update(self, data):
-        self.match_guid = data.get("MatchGuid") or self.match_guid
+        guid = data.get("MatchGuid") or ""
+        if guid and self.match_guid and guid != self.match_guid:
+            # (a new match without a MatchCreated: start its stats afresh)
+            version = self.version
+            self.reset()
+            self.version = version
+        self.match_guid = guid or self.match_guid
         players = []
         for p in data.get("Players") or []:
             players.append({
@@ -144,8 +165,7 @@ class GameState:
                 "boost": p.get("Boost") or 0, "speed": round(self._speed(p.get("Speed"))),
                 "supersonic": bool(p.get("bSupersonic")), "demolished": bool(p.get("bDemolished")),
                 "has_car": p.get("bHasCar", True)})
-        players.sort(key=lambda p: (p["team"], p["shortcut"] if p["shortcut"] is not None else 99, p["name"].lower()))
-        self.players = players
+        self.players = self._merge(players)
         g = data.get("Game") or {}
         for t in g.get("Teams") or []:
             i = t.get("TeamNum")
@@ -171,6 +191,30 @@ class GameState:
             self.ball_speed = round(self._speed(ball["Speed"]))
         if self.phase == "none" and players:
             self.phase = "live"
+
+    def _merge(self, present):
+        """The players to show: those in the game now, plus those who left this
+        match with their last stats, while their team has a free slot for them."""
+        key = lambda p: (p["team"], p["id"] or p["name"])
+        here = set()
+        for p in present:
+            k = key(p)
+            here.add(k)
+            self._roster[k] = dict(p, left=False)
+        for team in (0, 1):
+            self._peak[team] = max(self._peak[team], sum(1 for p in present if p["team"] == team))
+        for k, p in self._roster.items():
+            if k not in here and not p["left"]:
+                p.update(left=True, boost=0, speed=0, supersonic=False, demolished=False, has_car=False)
+        order = lambda p: (p["shortcut"] if p["shortcut"] is not None else 99, p["name"].lower())
+        out = []
+        for team in (0, 1):
+            mine = [p for p in self._roster.values() if p["team"] == team]
+            stay = [p for p in mine if not p["left"]]
+            gone = sorted([p for p in mine if p["left"]], key=lambda p: -p["score"])
+            room = max(self._peak[team] - len(stay), 0)
+            out += sorted(stay + gone[:room], key=order)
+        return out
 
     def snapshot(self, now=None):
         now = time.time() if now is None else now

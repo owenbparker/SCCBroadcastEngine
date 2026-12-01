@@ -135,6 +135,37 @@ class GameTests(unittest.TestCase):
         g.apply("RoundStarted", {}, now=131)
         self.assertEqual(g.snapshot(now=131)["phase"], "live")
 
+    def test_players_who_leave_keep_their_stats(self):
+        def upd(players, guid="M1"):
+            return {"MatchGuid": guid, "Players": [dict(Name=n, PrimaryId=n, TeamNum=t, Shortcut=i, Goals=g, Score=g * 100, Boost=50)
+                                                   for i, (n, t, g) in enumerate(players)],
+                    "Game": {"Teams": [{"TeamNum": 0, "Score": 2}, {"TeamNum": 1, "Score": 1}], "TimeSeconds": 100}}
+        g = GameState()
+        g.apply("MatchCreated", {}, now=1)
+        g.apply("UpdateState", upd([("A", 0, 2), ("B", 0, 0), ("C", 1, 1), ("D", 1, 0)]), now=2)
+        g.apply("UpdateState", upd([("A", 0, 2), ("C", 1, 1)]), now=3)     # B and D leave the lobby
+        s = g.snapshot(now=3)
+        self.assertEqual([(p["name"], p["goals"], p["left"]) for p in s["players"]],
+                         [("A", 2, False), ("B", 0, True), ("C", 1, False), ("D", 0, True)])
+        self.assertEqual(s["players"][1]["boost"], 0)
+        # Everyone leaves and the match closes: the last stats and score stay on.
+        g.apply("UpdateState", {"MatchGuid": "M1", "Players": []}, now=4)
+        g.apply("MatchDestroyed", {}, now=5)
+        s = g.snapshot(now=5)
+        self.assertEqual([p["name"] for p in s["players"]], ["A", "B", "C", "D"])
+        self.assertTrue(all(p["left"] for p in s["players"]))
+        self.assertEqual((s["teams"][0]["score"], s["teams"][1]["score"], s["phase"]), (2, 1, "ended"))
+        # A substitute takes the slot of the player who left.
+        g = GameState()
+        g.apply("UpdateState", upd([("A", 0, 1), ("B", 0, 0)]), now=1)
+        g.apply("UpdateState", upd([("A", 0, 1), ("E", 0, 0)]), now=2)
+        self.assertEqual([p["name"] for p in g.snapshot(now=2)["players"]], ["A", "E"])
+        # A new match (by MatchCreated, or a new MatchGuid) or Clear stats starts afresh.
+        g.apply("UpdateState", upd([("X", 0, 0)], guid="M2"), now=3)
+        self.assertEqual([p["name"] for p in g.snapshot(now=3)["players"]], ["X"])
+        g.clear()
+        self.assertEqual(g.snapshot(now=4)["players"], [])
+
     def test_demo_match_plays(self):
         g = GameState()
         demo = DemoMatch(lambda e, d: g.apply(e, d), seed=3, speed=40).start()
