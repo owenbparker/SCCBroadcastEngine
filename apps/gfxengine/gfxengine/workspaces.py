@@ -82,7 +82,7 @@ class Workspaces:
 
     @staticmethod
     def _write(folder, data):
-        safefile.write_json(os.path.join(folder, "project.json"), data, indent=1)
+        safefile.write_json(os.path.join(folder, "project.json"), data, sync=True, indent=1)
 
     def starter_project(self):
         return self._read(self.starter) if self.starter else {}

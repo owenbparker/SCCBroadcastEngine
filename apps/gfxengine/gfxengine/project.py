@@ -169,7 +169,7 @@ class Workspace:
     def save(self):
         with self.lock:
             text = json.dumps(self.data, indent=1)
-        safefile.write_text(self.path, text)
+        safefile.write_text(self.path, text, sync=True)
 
     def add_comp(self, comp=None, after=None):
         comp = comp or blank_comp()

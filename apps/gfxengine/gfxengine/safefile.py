@@ -39,19 +39,22 @@ def _lock_for(path):
         return _locks.setdefault(key, threading.Lock())
 
 
-def write_text(path, text, newline=None):
+def write_text(path, text, newline=None, sync=False):
+    """sync: flushed all the way to the disk first (slow on Windows: only for
+    the files that hold the user's work - graphics, teams, settings)."""
     # (one save of a file at a time: two at once shared <file>.tmp, and one
     # could put the other's half-written file in place - an empty project.json)
     with _lock_for(path):
         tmp = path + ".tmp"
         with open(tmp, "w", encoding="utf-8", newline=newline) as f:
             f.write(text)
-            _sync(f)
+            if sync:
+                _sync(f)
         os.replace(tmp, path)
 
 
-def write_json(path, data, **dumps):
-    write_text(path, json.dumps(data, **dumps))
+def write_json(path, data, sync=False, **dumps):
+    write_text(path, json.dumps(data, **dumps), sync=sync)
 
 
 def _text(path):
@@ -164,7 +167,7 @@ def read_json(path, default=None, want=dict, keep_copy=False, check=None, what=N
         data = base(text)
         return data if data is not None and (check is None or check(data)) else None
     return read_file(path, parser, default, keep_copy,
-                     lambda p, d: write_json(p, d, indent=1), what)
+                     lambda p, d: write_json(p, d, sync=True, indent=1), what)
 
 
 def is_broken(path, want=dict):
