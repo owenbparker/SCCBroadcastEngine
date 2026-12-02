@@ -679,3 +679,31 @@ button.icon.on { background: var(--accent); color: #000; border-color: var(--acc
 .sel-box.draw.round { border-radius: 50%; }
 .canvas.box-tool { cursor: crosshair; }
 .g-brand .g-sub { margin: 16px 0 0; font-size: 13px; }
+
+/* Composer: a box to type in or pick from (Source, Live data) */
+.combo { position: relative; flex: 1; min-width: 0; display: flex; }
+label > .combo { margin-top: 3px; }
+.combo input { padding-right: 46px; text-overflow: ellipsis; }
+.combo input.missing { border-color: #8a3b3b; }
+.combo .combo-x, .combo .combo-v { position: absolute; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; padding: 0;
+  border: 0; background: transparent; color: var(--muted); border-radius: 4px; font-size: 12px; line-height: 1; }
+.combo .combo-x { right: 22px; }
+.combo .combo-x::before { content: "\00d7"; font-size: 15px; }
+.combo .combo-v { right: 3px; }
+.combo .combo-v::before { content: ""; border: 4px solid transparent; border-top-color: currentColor; margin-top: 4px; }
+.combo .combo-x:hover, .combo .combo-v:hover { color: var(--text); background: var(--panel2); }
+.combo-pop { position: fixed; z-index: 10000; overflow: auto; max-width: min(560px, calc(100vw - 8px)); background: var(--panel); border: 1px solid var(--line2);
+  border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.45); padding: 4px 0; font-size: 12px; color: var(--text); }
+.combo-g { padding: 6px 10px 3px; font-size: 11px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); position: sticky; top: -4px; background: var(--panel); }
+.combo-i { display: flex; gap: 10px; align-items: baseline; padding: 4px 10px 4px 16px; cursor: pointer; white-space: nowrap; }
+.combo-i > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.combo-i .combo-now { margin-left: auto; color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+.combo-i.on > span:first-child { color: var(--accent); font-weight: 600; }
+.combo-i.act { background: var(--accent); color: #fff; }
+.combo-i.act .combo-now, .combo-i.act.on > span:first-child { color: #fff; }
+.combo-none { padding: 6px 10px; color: var(--muted); }
+
+/* Data: the engine's and the games' live tables, under the sources */
+.src-group { margin: 12px 8px 4px; font-size: 11px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.src-none { padding: 2px 8px 6px; }
+.src.live .nm::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--pvw); margin-right: 7px; vertical-align: 1px; }

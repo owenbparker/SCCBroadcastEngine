@@ -207,7 +207,7 @@ addEventListener("drop", e => {
   function renderList() {
     const s = App.state;
     const list = $("#src-list");
-    if (!sources().length && !adding) adding = true;
+    if (!sources().length && !adding && !String(selected || "").startsWith("live:")) adding = true;
     list.replaceChildren(...sources().map(src => {
       const st = s.data.status[src.id] || {};
       const rows = (s.data.tables[src.name] || []).length;
@@ -215,7 +215,51 @@ addEventListener("drop", e => {
         h("div", { class: "nm" }, src.name),
         h("div", { class: "info" }, { gsheet: "Google Sheet", file: "File", url: "Web" }[src.type], " · ", src.url || src.path || ""),
         st.error ? h("div", { class: "err" }, st.error) : h("div", { class: "info" }, `${rows} rows · every ${src.refresh}s`));
-    }));
+    }), ...liveList());
+  }
+  // What the engine and the connected game HUDs supply: every table a graphic
+  // can read, next to the sources added here (read-only: they fill themselves).
+  const LIVE_INFO = {
+    Global: "Teams, scores, casters, colours (Event > Global)", Roster: "The lineup the player graphics show", Opponent: "The other team's lineup",
+    Stats: "The game's player stats", "Head to head": "Player against player", Spotlight: "The matchup spotlight", Desk: "The desk TV's teams",
+    Standings: "Event > Standings", Tournament: "Event > Tournament", Schedule: "Event > Schedule", Results: "Recent results",
+    Teams: "Event > Teams", Sponsors: "Global's sponsors", "Run of show": "Tonight's run of show", "Game flow": "CoD Hardpoint / Hijack", HUDs: "The game HUDs' pages" };
+  function liveTables() {
+    const d = App.state.data, own = new Set(sources().map(x => x.name));
+    const names = Object.keys(d.tables || {}).filter(n => !own.has(n));
+    const feeds = d.feeds || {};
+    return { games: names.filter(n => feeds[n]), engine: names.filter(n => !feeds[n]) };
+  }
+  function liveList() {
+    const { games, engine } = liveTables(), d = App.state.data;
+    const item = (name, info) => h("div", { class: "src live" + ("live:" + name === selected ? " sel" : ""), onclick: () => { selected = "live:" + name; adding = false; render(); } },
+      h("div", { class: "nm" }, name), h("div", { class: "info" }, info));
+    return [
+      h("div", { class: "src-group" }, "Games connected"),
+      ...games.map(n => { const f = d.feeds[n];
+        return item(n, `${Math.max(0, (d.tables[n] || []).length - 1)} fields · ${f.from || "this PC"}${f.age > 10 ? ` · last sent ${Math.round(f.age)}s ago` : " · live"}`); }),
+      games.length ? null : h("div", { class: "muted small src-none" }, "A game HUD's data shows here once it's running and connected to this engine."),
+      h("div", { class: "src-group" }, "From the engine"),
+      ...engine.map(n => item(n, `${Math.max(0, (d.tables[n] || []).length - 1)} rows · ${LIVE_INFO[n] || "live"}`))];
+  }
+  function liveView(name) {
+    const rows = App.state.data.tables[name] || [], feed = (App.state.data.feeds || {})[name];
+    const wide = (rows[0] || []).length > 2;
+    const body = rows.slice(1, 1001).map((r, ri) => {
+      const ref = wide ? null : `{{${name}!${r[0]}}}`;
+      return h("tr", {}, wide ? h("td", { class: "rn" }, ri + 1) : null,
+        (wide ? rows[0] : [0, 1]).map((col, ci) => {
+          const v = r[ci] == null ? "" : String(r[ci]);
+          const cref = wide ? (col ? `{{${name}!${col}#${ri + 1}}}` : null) : ref;
+          return h("td", { class: "c", title: cref ? `Click to copy ${cref}` + (v ? `\nNow: ${v}` : "") : v, onclick: () => cref && copy(cref) }, v);
+        }));
+    });
+    return [h("div", { class: "panel-head" }, h("h3", {}, name), h("span", { class: "muted small" },
+        feed ? `Live from ${feed.game ? feed.game + " " : ""}${feed.from ? "on " + feed.from : ""}: fills itself` : "Filled by the engine: read-only here")),
+      h("p", { class: "muted small", style: { margin: "8px 12px" } }, "Click a row to copy its reference, then paste it into a text layer or a picture's Source in Composer (Composer's lists have them all too)."),
+      h("div", { class: "table-wrap" }, rows.length > 1 ? h("table", { class: "sheet" },
+        h("thead", {}, h("tr", {}, wide ? h("th", {}, "") : null, (wide ? rows[0] : ["Field", "Now"]).map(c => h("th", {}, c)))),
+        h("tbody", {}, body)) : h("div", { class: "empty" }, "Nothing in it right now."))];
   }
   function form(src) {
     const isNew = !src;
@@ -290,6 +334,12 @@ addEventListener("drop", e => {
     renderList();
     const main = $("#src-main");
     if (adding) { main.replaceChildren(h("div", { class: "panel-head" }, h("h3", {}, "New data source")), form(null)); return; }
+    if (String(selected || "").startsWith("live:") && (App.state.data.tables || {})[selected.slice(5)]) {
+      const wrap = main.dataset.src === selected && main.querySelector(".table-wrap"), top = wrap ? wrap.scrollTop : 0;
+      main.dataset.src = selected; main.replaceChildren(...liveView(selected.slice(5)));
+      if (top) main.querySelector(".table-wrap").scrollTop = top;
+      return;
+    }
     const src = sources().find(x => x.id === selected) || sources()[0];
     if (!src) { main.replaceChildren(); return; }
     selected = src.id;
