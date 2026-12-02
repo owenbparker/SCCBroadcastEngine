@@ -243,6 +243,14 @@
   ui.event = el("phase", stage); ui.event.id = "event";
   ui.eventText = text("nar", ui.event, 0, 8, 394, 8, "c");   // (centred on 1492, as in the fig)
   ui.sponsor = el("", stage); ui.sponsor.id = "sponsor";
+  // The tournament info under the full top bar (owen's "New Extended Top
+  // Bar" fig, 2026-12-02): the event text in a strip 724..1197 x 71..94,
+  // out in the buy phase only, sliding down from the bar's bottom edge (the
+  // box clips it, so it never shows through the bar's hole) and back up when
+  // the round starts. It takes the place of the top-right event strip.
+  ui.info = el("", stage); ui.info.id = "tinfo";
+  ui.infoStrip = el("strip", ui.info);
+  ui.infoText = text("nar", ui.infoStrip, 0, 7, 471, 8, "c");
   ui.sponsorLogo = el("logo white", ui.sponsor);
 
   // Player tabs, in the side containers the 2v2 cams use too.
@@ -340,7 +348,7 @@
     return { el: t, cam: cam, logo: logo, name: nm, side: "left", slot: n + 1 };
   });
 
-  if (BOARD_ONLY) [top, ui.bomb, ui.banner, ui.tob.box, ui.event, ui.sponsor, ui.side.left, ui.side.right, ui.ace, ui.listen]
+  if (BOARD_ONLY) [top, ui.bomb, ui.banner, ui.tob.box, ui.event, ui.info, ui.sponsor, ui.side.left, ui.side.right, ui.ace, ui.listen]
     .forEach(function (e) { e.classList.add("hidden"); });
 
   // ---------------------------------------------------------- sponsors
@@ -487,7 +495,8 @@
     { group: "Top bar", key: "top.condense_at", label: "Goes small this long into the round", type: "num", def: COND_S, unit: "s", min: 0, step: 0.5 },
     { group: "Top bar", key: "top.condense_on_plant", label: "Goes small when the spike is planted", type: "bool", def: true },
     { group: "Top bar", key: "round.settle", label: "A new phase counts once it's held for", type: "num", def: HOLD_MS / 1000, unit: "s", min: 0, step: 0.1, help: "Stops the bar going in and out on a stray read." },
-    { group: "Event strip", key: "strips.mode", label: "Event strip", type: "choice", def: "auto", options: [["auto", "By the round (normal)"], ["shown", "Always out"], ["hidden", "Always tucked away"]] },
+    { group: "Tournament info", key: "info.mode", label: "Tournament info under the top bar", type: "choice", def: "buy", options: [["buy", "In the buy phase (normal)"], ["shown", "Always out (full bar)"], ["hidden", "Off"]], help: "Slides down from under the full top bar in the buy phase and back up when the round starts." },
+    { group: "Event strip", key: "strips.mode", label: "Event strip (top right, the old place)", type: "choice", def: "hidden", options: [["auto", "By the round"], ["shown", "Always out"], ["hidden", "Off (normal: the info is under the top bar)"]] },
     { group: "Event strip", key: "strips.tuck_at", label: "Tuck away this long into the round", type: "num", def: STRIPS_S, unit: "s", min: 0, step: 0.5 },
     { group: "Event strip", key: "strips.tuck_on_plant", label: "Tuck away when the spike is planted", type: "bool", def: true },
     { group: "Scoreboard", key: "board.buy_phase", label: "Scoreboard up in the buy phase", type: "bool", def: true },
@@ -525,13 +534,23 @@
     }
   }
   function wantStrips(m, cfg) {
+    var mode = SET("strips.mode", "hidden");
+    if (mode === "hidden") return false;
     if ((cfg.show || {}).scoreboard) return true;
-    var mode = SET("strips.mode", "auto");
-    if (mode === "shown" || mode === "hidden") return mode === "shown";
+    if (mode === "shown") return true;
     return rd.strips;
   }
   function setStrips(on) {
     toggle(ui.event, "tucked", !on);
+  }
+  // The tournament info under the top bar: out while the buy phase is on
+  // (held as the scoreboard holds it, to the buy timer's 0:00), only with
+  // the full bar.
+  function wantInfo(cond, st) {
+    var mode = SET("info.mode", "buy");
+    if (mode === "hidden" || cond) return false;
+    if (st) return st === "buy" || st === "everything" || st === "round" && mode === "shown";
+    return mode === "shown" || buy.on;
   }
   function wantCondensed() {
     if (params.get("condensed")) return params.get("condensed") === "1";
@@ -1008,7 +1027,10 @@
     toggle(ui.event, "hidden", !ev || BOARD_ONLY);
     setSponsors(cfg.sponsors, cfg.sponsor_seconds);
     toggle(ui.event, "solo", ui.sponsor.classList.contains("hidden"));   // (no sponsor box to run under)
-    setStrips(st ? st === "everything" || st === "round" || st === "buy" : wantStrips(m, cfg));
+    setStrips(st ? SET("strips.mode", "hidden") !== "hidden" && (st === "everything" || st === "round" || st === "buy") : wantStrips(m, cfg));
+    setText(ui.infoText, upper(ev));
+    toggle(ui.info, "hidden", !ev || BOARD_ONLY);
+    toggle(ui.info, "on", wantInfo(cond, st));
 
     // Players.
     g.players.forEach(function (p) {
