@@ -77,6 +77,10 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
 #top .tos.l .dot { left: 117px; }
 #top .tos.r .dot { left: 8px; }
 #top .ol { left: 545px; width: 830px; height: 1px; background: linear-gradient(90deg, var(--left), #fff 50%, var(--right)); }
+/* (the straight lines stop where the halves' rounded ends start, 10px in,
+   so they never poke out square past a rounded corner; the halves draw the
+   curve themselves. Clipped rather than shortened so the colours stay put.) */
+#top .ol { clip-path: inset(0 10px); }
 #top .ol.t { top: 0; }
 #top .ol.b { top: 71px; }
 #top .ol { transition: left .5s cubic-bezier(.2, .8, .2, 1), width .5s cubic-bezier(.2, .8, .2, 1); }
