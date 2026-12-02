@@ -80,6 +80,32 @@ class SeriesTests(unittest.TestCase):
         self.assertIsNone(self.series.stats)
         self.assertEqual(self.series.watch(state(0, 0), fields)["players"][0]["name"], "Bolt")
 
+    def test_timeouts_back_to_two_when_a_game_is_over(self):
+        # (owen, 2026-12-02: once a game's over, both teams have two again)
+        self.cfg.update({"best_of": 3, "current_map": 0, "timeouts": {"left": 0, "right": 1}, "timeout_call": "right"})
+        for score in ((12, 11), (13, 11)):
+            self.series.watch(state(*score), {})
+        cfg = self.cfg.get()
+        self.assertEqual((cfg["timeouts"], cfg["timeout_call"]), ({"left": 2, "right": 2}, ""))
+        # Used again on map 2, then the series' last map...
+        self.series.agent_select_started()
+        self.cfg.update({"timeouts": {"left": 1, "right": 0}})
+        self.series.watch(state(0, 0), {})
+        for score in ((11, 12), (11, 13)):
+            self.series.watch(state(*score), {})
+        self.assertEqual(self.cfg.get()["timeouts"], {"left": 2, "right": 2})
+
+    def test_timeouts_back_at_a_new_match(self):
+        # The last map's over (no next map in the series) and a new match's
+        # agent select starts: both teams' timeouts back.
+        self.cfg.update({"best_of": 1, "current_map": 0})
+        self.series.watch(state(12, 11), {})
+        self.series.watch(state(13, 11), {})
+        self.cfg.update({"timeouts": {"left": 1, "right": 0}, "tech_pause": True})   # (changed by hand after)
+        self.assertTrue(self.series.agent_select_started())
+        cfg = self.cfg.get()
+        self.assertEqual((cfg["timeouts"], cfg["tech_pause"]), ({"left": 2, "right": 2}, False))
+
     def test_sudden_death_overtime(self):
         # A custom game with "win by two" off: 13-12 ends it, then agent select.
         self.cfg.update({"best_of": 3, "current_map": 0})

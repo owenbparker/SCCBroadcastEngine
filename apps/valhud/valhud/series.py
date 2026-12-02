@@ -298,7 +298,21 @@ class Series:
             return out
         return state
 
+    def timeouts_back(self):
+        """Both teams' two tactical timeouts back, and no timeout or tech
+        pause card left up (owen, 2026-12-02: once a game's over, timeouts
+        reset to two each)."""
+        cfg = self.config.get()
+        if (cfg.get("timeouts") or {}) == {"left": 2, "right": 2} and not cfg.get("timeout_call") \
+                and not cfg.get("tech_pause"):
+            return
+        self.config.update({"timeouts": {"left": 2, "right": 2}, "timeout_call": "", "tech_pause": False})
+        self.log("Tactical timeouts back to 2 each")
+
     def _map_won(self, winner, score, fields):
+        # The game's over: timeouts back to two each now, not only at the
+        # next agent select (there's none after a series' last map).
+        self.timeouts_back()
         cfg = self.config.get()
         maps = [dict(m) for m in cfg.get("maps") or []]
         i = int(cfg.get("current_map") or 0)
@@ -362,12 +376,13 @@ class Series:
         i = int(cfg.get("current_map") or 0)
         done = 0 <= i < len(maps) and bool(maps[i].get("winner"))
         if done and i + 1 < len(maps):
-            # Each map starts with both teams' tactical timeouts back, and no
-            # timeout or tech pause card left up from the last one.
-            self.config.update({"current_map": i + 1, "timeouts": {"left": 2, "right": 2},
-                                "timeout_call": "", "tech_pause": False})
+            self.config.update({"current_map": i + 1})
             self.log(f"Agent select: map {i + 2} ({maps[i + 1].get('name') or '?'}) is the current map")
         reset = done or self.cleared
+        if reset:
+            # Each map (and each new match, after the series' last map) starts
+            # with both teams' tactical timeouts back.
+            self.timeouts_back()
         self.won_at, self.cleared, self.stats, self._last_score, self._won_score = 0.0, False, None, None, None
         self._low = None
         return reset
