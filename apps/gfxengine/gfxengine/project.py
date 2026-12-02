@@ -20,6 +20,7 @@ A composition is a 1920x1080 graphic made of layers, bottom to top:
 import copy
 import json
 import os
+import re
 import secrets
 import shutil
 import threading
@@ -75,6 +76,103 @@ def tidy_groups(layers, keep_order=False):
             out.extend(m for m in layers if m.get("group") == g)
     layers[:] = out
     return layers
+
+
+CASTER_GAP = 20
+# "Name Plate Solo" -> "Name Plate Duo" / "Name Plate Trio".
+_SOLO = re.compile(r"\b(solo|single|1x|1 caster|one caster)\b", re.I)
+_CASTER_WORDS = {2: ("Duo", "2x", "2 casters"), 3: ("Trio", "3x", "3 casters")}
+
+
+def _caster_name(name, n):
+    m = _SOLO.search(name)
+    if m:
+        word = m.group(1).lower()
+        new = {"solo": _CASTER_WORDS[n][0] if n in _CASTER_WORDS else f"{n}x", "single": f"{n} casters",
+               "1x": f"{n}x", "1 caster": f"{n} casters", "one caster": f"{n} casters"}[word]
+        if m.group(1).isupper():
+            new = new.upper()
+        return name[:m.start()] + new + name[m.end():]
+    return f"{name} ({n} casters)"
+
+
+def _caster_field(field, k):
+    """Caster k's own name for a field (or token) of caster 1's plate:
+    "Caster 1 handle" -> "Caster 2 handle", "Name" -> "Name 2"."""
+    if k == 1 or not field:
+        return field
+    if re.search(r"\b1\b", field):
+        return re.sub(r"\b1\b", str(k), field, count=1)
+    return f"{field} {k}"
+
+
+def _caster_tokens(text, k):
+    # ({{Global!Caster 1}} in a text: caster k's)
+    if k == 1 or not isinstance(text, str) or "{{" not in text:
+        return text
+    swap = lambda m: re.sub(r"\b(caster ?)1\b", lambda c: c.group(1) + str(k), m.group(0), flags=re.I)
+    return re.sub(r"\{\{[^{}]*\}\}", swap, text)
+
+
+def caster_version(comp, n, gap=CASTER_GAP):
+    """A copy of a one-caster graphic with n plates side by side, gap px
+    apart, the row centred where the plate was (as far in from the canvas
+    edge as the plate was). Each
+    plate is the original's layers in the same order, with the same
+    animations (in, out, delays, durations); plate k's fields are caster k's
+    ("Caster 1" -> "Caster 2", "Name" -> "Name 2") so each is typed in
+    Control on its own. A plate is a layer group ("Caster k") unless the
+    design has groups of its own (those are kept, one set per plate)."""
+    comp = copy.deepcopy(comp)
+    layers = comp.get("layers") or []
+    shown = [l for l in layers if l.get("visible", True)] or layers
+    if not shown:
+        raise ValueError("This graphic has no layers")
+    left = min(float(l.get("x", 0)) for l in shown)
+    right = max(float(l.get("x", 0)) + float(l.get("w", 0)) for l in shown)
+    plate = right - left
+    step = plate + gap
+    row = plate * n + gap * (n - 1)
+    width = float(comp.get("width") or 1920)
+    start = (left + right) / 2 - row / 2
+    # (kept as far in from the canvas edge as the plate was: one in the
+    # bottom left corner stays there and the others go to its right)
+    margin = max(0.0, min(left, width - right))
+    if row > width - 2 * margin:
+        margin = 0.0 if row <= width else (width - row) / 2
+    start = max(margin, min(start, width - margin - row))
+    own_groups = any(l.get("group") for l in layers)
+    out = []
+    for k in range(1, n + 1):
+        dx = round(start - left) + (k - 1) * step
+        dx = int(dx) if float(dx).is_integer() else round(dx, 2)
+        regroup = {}
+        gid = new_id("g")
+        for l in layers:
+            c = copy.deepcopy(l)
+            c["id"] = new_id("l")
+            c["x"] = l.get("x", 0) + dx
+            if isinstance(c.get("origin"), list) and len(c["origin"]) == 2:
+                c["origin"] = [c["origin"][0] + dx, c["origin"][1]]
+            if c.get("field"):
+                c["field"] = _caster_field(c["field"], k)
+            for key in ("text", "src", "fill"):
+                if key in c:
+                    c[key] = _caster_tokens(c[key], k)
+            if k > 1 and re.search(r"\bcaster ?1\b", c.get("name") or "", re.I):
+                c["name"] = re.sub(r"\b(caster ?)1\b", lambda m: m.group(1) + str(k), c["name"], flags=re.I)
+            if own_groups:
+                if c.get("group"):
+                    g = c["group"]
+                    c["group"] = regroup.setdefault(g, new_id("g"))
+                    c["groupName"] = f"{l.get('groupName') or 'Group'} ({k})"
+            else:
+                c["group"], c["groupName"] = gid, f"Caster {k}"
+            out.append(c)
+    comp["layers"] = tidy_groups(out)
+    comp["id"] = new_id("c")
+    comp["name"] = _caster_name(comp.get("name") or "Graphic", n)
+    return comp
 
 
 def blank_project():
@@ -202,6 +300,26 @@ class Workspace:
         for layer in comp["layers"]:
             layer["id"] = new_id("l")
         return self.add_comp(comp, after=cid)
+
+    def caster_versions(self, cid, counts=(2, 3), gap=CASTER_GAP):
+        """The 2 and 3 caster versions of a one-caster graphic (a name plate):
+        new graphics next to it, the plate's layers again for each caster,
+        side by side with `gap` px between plates, every animation as it is.
+        The original isn't changed. Returns the new graphics."""
+        comp = self.comp(cid)
+        if not comp:
+            raise KeyError("No such graphic")
+        names = {c["name"].lower() for c in self.get()["compositions"]}
+        made, after = [], cid
+        for n in counts:
+            c = caster_version(comp, n, gap)
+            base = c["name"]
+            while c["name"].lower() in names:
+                c["name"] += " copy"
+            names.add(c["name"].lower())
+            made.append(self.add_comp(c, after=after))
+            after = made[-1]["id"]
+        return made
 
     def delete_comp(self, cid):
         with self.lock:

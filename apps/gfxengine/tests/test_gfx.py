@@ -2125,3 +2125,44 @@ class MostPlayedAgentTests(unittest.TestCase):
             self.assertEqual((p["name"], p["photo"], p["main"]), ("A", "library/teams/a.png", ""))
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+
+
+class CasterVersionTests(unittest.TestCase):
+    def test_two_and_three_caster_name_plates(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            ws = Workspace(os.path.join(tmp, "ws"), starter="")
+            solo = blank_comp("Name Plate Solo")
+            anim = {"in": {"type": "wipe-right", "dur": 450, "delay": 60, "ease": "out"}, "out": {"type": "fade", "dur": 250, "delay": 30}}
+            solo["layers"] = [
+                blank_layer("rect", name="Box", x=726, y=870, w=478, h=124, anim=anim, origin=[965, 932]),
+                blank_layer("image", name="Logo", x=726, y=870, w=124, h=124, field="Logo", anim=anim),
+                blank_layer("text", name="Caster 1", x=860, y=880, w=330, h=50, field="Caster 1", anim=anim, text="{{Global!Caster 1}}"),
+                blank_layer("text", name="Hidden", x=0, y=0, w=1920, h=1080, visible=False),
+            ]
+            solo = ws.add_comp(solo)
+            before = json.dumps(ws.comp(solo["id"]), sort_keys=True)
+            duo, trio = ws.caster_versions(solo["id"])
+            self.assertEqual((duo["name"], trio["name"]), ("Name Plate Duo", "Name Plate Trio"))
+            self.assertEqual(json.dumps(ws.comp(solo["id"]), sort_keys=True), before)   # the solo is as it was
+            names = [c["name"] for c in ws.get()["compositions"]]
+            self.assertEqual(names, ["Name Plate Solo", "Name Plate Duo", "Name Plate Trio"])
+            for comp, n in ((duo, 2), (trio, 3)):
+                boxes = [l for l in comp["layers"] if l["name"] == "Box"]
+                self.assertEqual(len(comp["layers"]), 4 * n)
+                self.assertTrue(all(boxes[i + 1]["x"] - boxes[i]["x"] - 478 == 20 for i in range(n - 1)))   # 20 px gaps
+                row = boxes[-1]["x"] + 478 - boxes[0]["x"]
+                self.assertEqual(boxes[0]["x"] + row / 2, 965)   # centred where the solo was
+                self.assertTrue(all(l["anim"] == anim for l in comp["layers"] if l["name"] != "Hidden"))
+                self.assertEqual([b["origin"][0] - b["x"] for b in boxes], [239] * n)
+                self.assertEqual([l["field"] for l in comp["layers"] if l["type"] == "image"], ["Logo"] + [f"Logo {k}" for k in range(2, n + 1)])
+                self.assertEqual([l["text"] for l in comp["layers"] if l["field"].startswith("Caster")],
+                                 ["{{Global!Caster %d}}" % k for k in range(1, n + 1)])
+                self.assertEqual([l["groupName"] for l in comp["layers"]][::4], [f"Caster {k}" for k in range(1, n + 1)])
+                self.assertEqual(len({l["id"] for l in comp["layers"]}), 4 * n)
+            # (made again: new graphics, the first ones kept)
+            again = ws.caster_versions(solo["id"], [2])
+            self.assertEqual(again[0]["name"], "Name Plate Duo copy")
+            ws.close()
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)

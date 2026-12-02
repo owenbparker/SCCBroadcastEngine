@@ -114,6 +114,15 @@
     location.href = `/api/share?comps=${compId}`;
   });
   $("#comp-dup").addEventListener("click", async () => { if (compId) open((await api("/api/comp/duplicate", { id: compId })).comp.id); });
+  $("#comp-casters").addEventListener("click", async () => {
+    if (!compId) return;
+    const r = await api("/api/comp/casters", { id: compId, counts: [2, 3] });
+    const made = (r && r.comps) || [];
+    if (!made.length) return;
+    toast(`Made ${made.map(c => `"${c.name}"`).join(" and ")}: the plate for each caster, 20 px apart, same animations`);
+    for (let i = 0; i < 40 && !App.comp(made[0].id); i++) await new Promise(res => setTimeout(res, 100));
+    open(made[0].id);
+  });
   // Asks first: a deleted graphic is gone (Undo doesn't bring it back).
   async function deleteComp(id) {
     const c = App.comp(id);

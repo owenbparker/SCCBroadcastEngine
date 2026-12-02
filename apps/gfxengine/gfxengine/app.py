@@ -1599,6 +1599,10 @@ def make_handler(engine):
                     result = {"comp": ws.put_comp(body["comp"])}
                 elif path == "/api/comp/duplicate":
                     result = {"comp": ws.duplicate_comp(body["id"])}
+                elif path == "/api/comp/casters":
+                    # (the 2 and 3 caster versions of a one-caster name plate)
+                    counts = [int(n) for n in body.get("counts") or (2, 3) if 2 <= int(n) <= 6]
+                    result = {"comps": ws.caster_versions(body["id"], counts or (2, 3))}
                 elif path == "/api/comp/delete":
                     engine.delete_comp(body["id"])
                 elif path == "/api/comp/order":
