@@ -46,6 +46,36 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
    shows; the outline runs team colour -> white toward the middle. */
 #top { left: 0; top: 0; width: 1920px; height: 72px; pointer-events: none; }
 #top .half { top: 0; height: 72px; overflow: hidden; }
+/* timeouts at the bar's ends (owen's "New Extended Top Bar" fig, 2026-12-02):
+   137 x 48 at y 12 against the bar (fig 488..625 / 1295..1432 on the 625..1295
+   bar; here against 545..1375, and the small bar's 710..1211), #111823, a 6px
+   #373737 edge outside, a 1px line #373737 -> team colour toward the bar,
+   TIMEOUTS in DIN 2014 Narrow Bold 20px, two dots (team colour = one left).
+   Each sits in a clip box and slides out from under the bar. */
+#top .tos { top: 11px; width: 138px; height: 50px; overflow: hidden;
+  transition: left .5s cubic-bezier(.2, .8, .2, 1); }
+#top .tos.l { left: 407px; }
+#top .tos.r { left: 1375px; }
+#top.cond .tos.l { left: 572px; }
+#top.cond .tos.r { left: 1211px; }
+#top .tos .in { top: 1px; width: 137px; height: 48px; background: var(--navy); visibility: hidden;
+  transition: transform .5s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .5s; }
+#top .tos.l .in { left: 1px; border-radius: 4px 0 0 4px; transform: translateX(138px); }
+#top .tos.r .in { left: 0; border-radius: 0 4px 4px 0; transform: translateX(-138px); }
+#top .tos.on .in { transform: none; visibility: visible; transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
+#top .tos .ln { top: 0; width: 138px; height: 48px; padding: 1px;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+#top .tos.l .ln { left: -1px; border-radius: 4px 0 0 4px; background: linear-gradient(90deg, #373737 50%, var(--c)); }
+#top .tos.r .ln { left: 0; border-radius: 0 4px 4px 0; background: linear-gradient(270deg, #373737 50%, var(--c)); }
+#top .tos .edge { top: 1px; width: 6px; height: 46px; background: #373737; }
+#top .tos.l .edge { left: 0; border-radius: 3px 0 0 3px; }
+#top .tos.r .edge { right: 0; border-radius: 0 3px 3px 0; }
+#top .tos .word { height: 14px; font-size: 20px; }
+#top .tos .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--navy); box-shadow: 0 0 0 .86px #fff; }
+#top .tos .dot::after { content: ""; position: absolute; left: 1px; top: 1px; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+#top .tos .dot.used::after { display: none; }
+#top .tos.l .dot { left: 117px; }
+#top .tos.r .dot { left: 8px; }
 #top .ol { left: 545px; width: 830px; height: 1px; background: linear-gradient(90deg, var(--left), #fff 50%, var(--right)); }
 #top .ol.t { top: 0; }
 #top .ol.b { top: 71px; }
@@ -280,7 +310,7 @@ html.scc2027 #scc-cam.s27-off { opacity: 0 !important; transform: translateY(24p
 #tracker .team .edge { left: 0; top: 0; bottom: 0; width: 6px; background: var(--c); }
 #tracker .team img { left: 15px; top: 11px; width: 24px; height: 24px; object-fit: contain; }
 #tracker .team .tri { left: 53px; top: 16px; height: 14px; font-size: 20px; width: 60px; }
-/* timeouts: the colour in a white ring (owen, 2026-11-18); a used one is the ring alone */
+/* (timeouts: on the top bar's ends now, owen 2026-12-02) */
 #tracker .team .dot { left: 117px; width: 12px; height: 12px; margin-top: -1px; border-radius: 50%; box-sizing: border-box;
   border: 1.5px solid #fff; background: var(--c); box-shadow: inset 0 0 0 1px var(--navy); }
 #tracker .team .dot.used { background: var(--navy); }

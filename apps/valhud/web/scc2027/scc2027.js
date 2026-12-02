@@ -182,6 +182,19 @@
   // owen's "Main with Hole" / "Condensed with Hole" figs: two halves with a
   // hole in the middle (890..1030) where the game's own timer shows; screen
   // coordinates throughout.
+  // Timeouts at the bar's two ends (owen's "New Extended Top Bar" fig,
+  // 2026-12-02): a box each side, out from behind the bar only while a
+  // timeout's on (Control's or the screen reader's), each team's timeouts
+  // left as dots. Clipped, so it slides out from under the bar.
+  ui.tos = {};
+  SIDES.forEach(function (side) {
+    var k = side === "left" ? "l" : "r";
+    var w = el("tos " + k, top), box = el("in", w);
+    box.style.setProperty("--c", COL[side]);
+    el("ln", box); el("edge", box);
+    setText(text("nar", box, k === "l" ? 22 : 36, 17, 79, 14, "", null, "word"), "TIMEOUTS");
+    ui.tos[side] = { wrap: w, dots: [10, 26].map(function (y) { return el("dot", box, { top: px(y) }); }) };
+  });
   el("ol t", top); el("ol b", top);   // (the outline carries on over the hole, owen)
   ["l", "r"].forEach(function (k) { var h = el("half " + k, top); el("fill", h); el("edge", h); });
   el("div l", top); el("div r", top);
@@ -496,6 +509,7 @@
     { group: "Top bar", key: "top.condense_on_plant", label: "Goes small when the spike is planted", type: "bool", def: true },
     { group: "Top bar", key: "round.settle", label: "A new phase counts once it's held for", type: "num", def: HOLD_MS / 1000, unit: "s", min: 0, step: 0.1, help: "Stops the bar going in and out on a stray read." },
     { group: "Tournament info", key: "info.mode", label: "Tournament info under the top bar", type: "choice", def: "buy", options: [["buy", "In the buy phase (normal)"], ["shown", "Always out (full bar)"], ["hidden", "Off"]], help: "Slides down from under the full top bar in the buy phase and back up when the round starts." },
+    { group: "Timeouts", key: "tos.mode", label: "Timeouts at the top bar's ends", type: "choice", def: "timeout", options: [["timeout", "While a timeout's on (normal)"], ["shown", "Always out"], ["hidden", "Off"]], help: "Each team's timeouts left, out from behind the bar while a timeout is in progress." },
     { group: "Event strip", key: "strips.mode", label: "Event strip (top right, the old place)", type: "choice", def: "hidden", options: [["auto", "By the round"], ["shown", "Always out"], ["hidden", "Off (normal: the info is under the top bar)"]] },
     { group: "Event strip", key: "strips.tuck_at", label: "Tuck away this long into the round", type: "num", def: STRIPS_S, unit: "s", min: 0, step: 0.5 },
     { group: "Event strip", key: "strips.tuck_on_plant", label: "Tuck away when the spike is planted", type: "bool", def: true },
@@ -511,6 +525,7 @@
     { id: "round", label: "Round in play", help: "Full top bar, strips out, player tabs" },
     { id: "condensed", label: "Top bar small", help: "The bar 20 s into a round" },
     { id: "planted", label: "Spike planted" },
+    { id: "timeout", label: "Timeout", help: "The timeouts out at the top bar's ends" },
     { id: "buy", label: "Buy phase", help: "The scoreboard up" },
     { id: "rwin", label: "Round win" },
     { id: "ace", label: "Ace" }
@@ -643,9 +658,8 @@
     // goes past them. Overtime adds pairs of rounds after 24.
     var last = Math.max(now, played), duo = Number(cfg.team_size) === 2;
     var cols = duo && last <= 12 ? 12 : Math.max(24, Math.ceil(last / 2) * 2);
-    var to = cfg.timeouts || {};
     var cards = mapCards(cfg);
-    var key = JSON.stringify([cols, now, rounds, to, cfg.left.tricode, cfg.right.tricode, cfg.left.logo, cfg.right.logo, cards]);
+    var key = JSON.stringify([cols, now, rounds, cfg.left.tricode, cfg.right.tricode, cfg.left.logo, cfg.right.logo, cards]);
     if (ui.tracker._key === key) return;
     ui.tracker._key = key;
     var T = ui.tracker;
@@ -669,8 +683,7 @@
       var lg = el("", team, null, "img");
       img(lg, url(cfg[side].logo));
       setText(text("nar", team, 53, 16, 60, 14, "", null, "tri"), upper(cfg[side].tricode));
-      var left = Math.max(0, Math.min(2, to[side] == null ? 2 : to[side]));
-      [10, 26].forEach(function (y, k) { el("dot" + (k < left ? "" : " used"), team, { top: px(y) }); });
+      // (the timeouts moved to the top bar's ends, owen 2026-12-02)
     });
     var grid = el("grid", T, { left: px(154), width: px(gridEnd - 154) });
     grid.style.left = px(154);
@@ -819,6 +832,18 @@
   // The timeout / technical pause banner (#tobug): up while Control's (or
   // the screen reader's) timeout or technical pause is on.
   var tob = { key: "", timer: null, secs: null, secsAt: 0 };
+  function setTimeoutBoxes(cfg, st) {
+    var mode = SET("tos.mode", "timeout"), on;
+    if (mode === "hidden" || BOARD_ONLY) on = false;
+    else if (st) on = st === "timeout" || st === "everything";
+    else on = mode === "shown" || cfg.timeout_call === "left" || cfg.timeout_call === "right";
+    var to = cfg.timeouts || {};
+    SIDES.forEach(function (side) {
+      var o = ui.tos[side], left = Math.max(0, Math.min(2, to[side] == null ? 2 : Number(to[side]) || 0));
+      toggle(o.wrap, "on", on);
+      o.dots.forEach(function (d, k) { toggle(d, "used", k >= left); });
+    });
+  }
   function setBanner(s) {
     var cfg = s.config, m = s.game.match, kind = "", team = "";
     if (cfg.tech_pause) kind = "tech";
@@ -1018,6 +1043,7 @@
     toggle(ui.topBox, "planted", bombShown);
     setBomb(bombShown && !BOARD_ONLY);
     setBanner(s);
+    setTimeoutBoxes(cfg, st);
     checkRoundWin(s);
     checkRwinTest(s);
 
