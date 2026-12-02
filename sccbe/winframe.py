@@ -17,6 +17,8 @@ calls are used.
 
 import sys
 
+from .eyedrop import Eyedropper
+
 WIN = sys.platform == "win32"
 
 if WIN:
@@ -111,6 +113,7 @@ class WindowApi:
         self._snap = False        # Windows' own move/size/maximise (Snap) is set up
         self._old_proc = None
         self._proc_ref = None     # keeps the ctypes window procedure alive
+        self._dropper = Eyedropper()
 
     def _attach(self, window):
         self._window = window
@@ -222,6 +225,23 @@ class WindowApi:
                              SWP_NOZORDER | SWP_NOACTIVATE | (0 if size else SWP_NOSIZE))
 
     # -- called from the page ---------------------------------------------------
+    def win_eyedrop(self):
+        """The eyedropper (sccbe/eyedrop.py): waits for a click anywhere on the
+        screen, gives {"color": "#rrggbb", ...} or None (cancelled / not Windows)."""
+        return self._dropper.pick()
+
+    def win_eyedrop_peek(self):
+        """The colour under the cursor while win_eyedrop waits."""
+        return self._dropper.peek()
+
+    def win_eyedrop_cancel(self):
+        self._dropper.cancel()
+        return True
+
+    def win_eyedrop_ok(self):
+        """True where win_eyedrop works (Windows)."""
+        return self._dropper.available()
+
     def win_state(self):
         hwnd = self._hwnd() if self._snap else None
         if hwnd:

@@ -1040,7 +1040,7 @@
       input = h("div", { class: "row-gap" },
         h("input", { type: "color", value: /^#[0-9a-f]{6}$/i.test(l[key]) ? l[key] : "#ffffff", oninput: e => { l[key] = e.target.value; e.target.nextSibling.value = e.target.value; changed({ keepList: true }); }, onchange: () => {} }),
         h("input", { value: l[key] || "", "data-k": key, onchange: e => set(e.target.value) }),
-        dropperButton(v => set(v)));
+        dropperButton(v => { input.children[0].value = v; input.children[1].value = v; set(v); }));
     } else if (kind === "check") {
       input = h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: !!l[key], onchange: e => set(e.target.checked) }), extra.label);
     } else if (kind === "select") {
@@ -1676,7 +1676,10 @@
   }
   // The eyedropper: any colour on the screen (this window, the canvas, a
   // picture on the other monitor), as Photoshop's and Figma's I key.
+  // In the app the app picks it (WebView2's own eyedropper picks nothing):
+  // colorpick.js.
   async function eyedrop() {
+    if (window.SCCColour) return window.SCCColour.eyedrop();
     if (!window.EyeDropper) { toast("This browser has no eyedropper: use the app, Chrome or Edge", true); return null; }
     try { const r = await new window.EyeDropper().open(); return r && r.sRGBHex ? r.sRGBHex.toLowerCase() : null; }
     catch (e) { return null; }   // (Esc)
