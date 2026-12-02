@@ -988,7 +988,9 @@ window.Editor = (function () {
         fade ? lab("Starts at %", h("input", { type: "number", min: 0, max: 100, step: 5, value: fade.start ?? 0, onchange: e => setFade("start", +e.target.value || 0) })) : null,
         fade ? lab("Gone at %", h("input", { type: "number", min: 0, max: 100, step: 5, value: fade.end ?? 100, onchange: e => setFade("end", +e.target.value || 0) })) : null));
   }
+  // In the app the app picks it (WebView2's own eyedropper picks nothing): colorpick.js.
   async function eyedrop() {
+    if (window.SCCColour) return window.SCCColour.eyedrop();
     if (!window.EyeDropper) { toast("This browser has no eyedropper: use the app, Chrome or Edge", true); return null; }
     try {
       const r = await new window.EyeDropper().open(), c = r && r.sRGBHex || "";

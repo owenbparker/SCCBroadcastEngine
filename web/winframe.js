@@ -156,3 +156,54 @@
     init();
   }
 })();
+
+// The eyedropper for the parts' pages (Composer, HUD Builder ...). They're in
+// frames from other ports, where pywebview's api isn't, and WebView2's own
+// eyedropper doesn't pick anything. A page asks with postMessage
+// {sccbeEyedrop: "ask", id}; the app (sccbe/eyedrop.py) takes the next click
+// anywhere on the screen and the answer goes back as
+// {sccbeEyedrop: "result", id, color}. {sccbeEyedrop: "hello"} asks whether
+// the app can do it ({sccbeEyedrop: "ready", native}).
+(function () {
+  if (window.top !== window) return;
+  const api = () => { const a = window.pywebview && window.pywebview.api; return a && typeof a.win_eyedrop === "function" ? a : null; };
+  let hint = null, peekT = null, busy = false;
+  function showHint(on) {
+    if (!on) { if (hint) hint.remove(); hint = null; clearInterval(peekT); return; }
+    hint = document.createElement("div");
+    hint.className = "eyedrop-hint";
+    hint.innerHTML = '<div class="eyedrop-cover"></div><div class="eyedrop-bar"><i></i><b>Click anywhere on the screen to take its colour</b><span>Esc or right-click cancels</span><code></code></div>';
+    document.body.appendChild(hint);
+    const sw = hint.querySelector("i"), code = hint.querySelector("code");
+    peekT = setInterval(async () => {
+      const a = api(); if (!a || typeof a.win_eyedrop_peek !== "function") return;
+      try { const p = await a.win_eyedrop_peek(); if (p && p.color && hint) { sw.style.background = p.color; code.textContent = p.color; } } catch (e) { /* closing */ }
+    }, 80);
+  }
+  async function pick() {
+    const a = api();
+    if (!a || busy) return null;
+    busy = true;
+    showHint(true);
+    try { const r = await a.win_eyedrop(); return r && r.color || null; }
+    catch (e) { return null; }
+    finally { busy = false; showHint(false); }
+  }
+  window.sccbeEyedrop = pick;
+  window.addEventListener("keydown", e => {
+    if (e.key === "Escape" && busy) { const a = api(); if (a && a.win_eyedrop_cancel) a.win_eyedrop_cancel(); }
+  }, true);
+  window.addEventListener("message", async e => {
+    const d = e.data;
+    if (!d || typeof d !== "object" || !d.sccbeEyedrop || !e.source) return;
+    // (any page in this window: this PC's parts, or a GFX Engine on another PC; the answer is only a colour)
+    if (!/^https?:/.test(e.origin)) return;
+    if (d.sccbeEyedrop === "hello") {
+      e.source.postMessage({ sccbeEyedrop: "ready", native: !!api() }, e.origin);
+    } else if (d.sccbeEyedrop === "ask") {
+      if (api() && !busy) e.source.postMessage({ sccbeEyedrop: "started", id: d.id }, e.origin);
+      const color = api() ? await pick() : null;
+      e.source.postMessage({ sccbeEyedrop: "result", id: d.id, color, native: !!api() }, e.origin);
+    }
+  });
+})();

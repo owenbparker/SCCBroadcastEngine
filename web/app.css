@@ -371,3 +371,11 @@ body.winmoving, body.winmoving * { user-select: none; }
 .net-row button { padding: 5px 10px; font-size: 12px; }
 .net-sum { margin: 12px 0 6px; font-size: 13px; line-height: 1.5; }
 .net-sum.ok { color: var(--green); } .net-sum.bad { color: #ff9f0a; }
+
+/* The eyedropper (web/winframe.js): the app takes the next click anywhere on the screen. */
+.eyedrop-hint .eyedrop-cover { position: fixed; inset: 0; z-index: 9998; cursor: crosshair; }
+.eyedrop-hint .eyedrop-bar { position: fixed; z-index: 9999; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
+  padding: 10px 16px; border-radius: 12px; background: rgba(20,20,24,.94); color: #f2f2f5; border: 1px solid rgba(255,255,255,.14); box-shadow: 0 10px 30px rgba(0,0,0,.45); font-size: 13px; pointer-events: none; }
+.eyedrop-hint .eyedrop-bar i { width: 22px; height: 22px; border-radius: 6px; border: 1px solid rgba(255,255,255,.35); background: transparent; }
+.eyedrop-hint .eyedrop-bar span { color: #a1a1aa; }
+.eyedrop-hint .eyedrop-bar code { font: 12px ui-monospace, Consolas, monospace; min-width: 62px; }
