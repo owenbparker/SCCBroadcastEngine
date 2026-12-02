@@ -67,6 +67,7 @@
   #goal .scorer, #goal .assister { max-width: 330px; overflow: hidden; }
 </style>
 <!-- HUD Builder > Game HUDs: the changes saved for this design, applied over the page -->
+<script src="teamcolours.js"></script>
 <script src="/hudedit.js" data-design="rl-gerrit2026"></script>
 </head>
 <body>
@@ -252,6 +253,7 @@
 
   function render(s) {
     if (!s || !s.game || !s.config) return;
+    RLColours.apply(s.config, ["#1ba9f5", "#f26522"]);   // (the cam edges: the teams' Colour boxes)
     const show = s.config.show || {}, game = s.game;
     // (off for the podium, as the classic HUD's lower parts)
     const away = game.phase === "podium";

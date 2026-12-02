@@ -330,7 +330,8 @@ function buildTeams() {
     const side = box.dataset.side;
     for (const el of box.querySelectorAll("[data-k]")) {
       const send = () => config({ [side]: { [el.dataset.k]: el.value } });
-      el.addEventListener(el.tagName === "SELECT" || el.type === "color" ? "change" : "input", () => { clearTimeout(el._t); el._t = setTimeout(send, 200); });
+      // (a Colour box sends as it's dragged, so the HUD changes live)
+      el.addEventListener(el.tagName === "SELECT" ? "change" : "input", () => { clearTimeout(el._t); el._t = setTimeout(send, 200); });
     }
     box.querySelector(".up").onclick = () => { logoFor = side; $("logo-file").click(); };
     for (const b of box.querySelectorAll("[data-w]")) b.onclick = () => {

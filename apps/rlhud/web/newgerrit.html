@@ -36,7 +36,9 @@
   @font-face { font-family: "NGRubik"; font-weight: 600; src: url("fonts/Rubik-600.woff2") format("woff2"); }
   @font-face { font-family: "NGRubik"; font-weight: 700; src: url("fonts/Rubik-700.woff2") format("woff2"); }
   @font-face { font-family: "NGRubik"; font-weight: 600; font-style: italic; src: url("fonts/Rubik-600-italic.woff2") format("woff2"); }
-  :root { --blue: #1ba9f5; --orange: #f26522; --red: #fd0000; --gold: #ffc42c;
+  /* (--blue / --orange are the teams' colours from the Colour boxes, set by teamcolours.js;
+     -ink is the text on them, -hi the colour lifted to show on the dark panels) */
+  :root { --blue: #1ba9f5; --orange: #f26522; --blue-ink: #fff; --orange-ink: #fff; --blue-hi: #1ba9f5; --orange-hi: #f26522; --red: #fd0000; --gold: #ffc42c;
           --panel: #111823; --deep: #0a0e14; --head: #171d26; --pip: #42454a;
           --ease: cubic-bezier(.2, .8, .2, 1); --back: cubic-bezier(.6, 0, .8, .2); --pop: cubic-bezier(.3, 1.5, .5, 1); }
   html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
@@ -68,7 +70,7 @@
   .lbox img { position: absolute; left: 13px; top: 13px; width: 52px; height: 52px; object-fit: contain; }
   .lbox .noimg { position: absolute; inset: 0; display: grid; place-items: center; font: 700 22px "NGRubik"; }
   .score { position: absolute; top: 0; width: 78px; height: 78px; overflow: hidden; }
-  .score.l { left: 75px; background: var(--blue); } .score.r { left: 295px; background: var(--orange); }
+  .score.l { left: 75px; background: var(--blue); color: var(--blue-ink); } .score.r { left: 295px; background: var(--orange); color: var(--orange-ink); }
   .score b { position: absolute; inset: 0; display: grid; place-items: center; font: 700 54px/1 "NGRubik"; font-style: normal; padding-bottom: 2px; }
   .score b.old { animation: numOut .45s var(--back) forwards; }
   .score b.new { animation: numIn .55s var(--ease) both; }
@@ -95,8 +97,8 @@
      a white edge, as in the design. No animation. */
   .pips i { flex: 0 1 53px; height: 13px; background: var(--pip); transition: background .4s, box-shadow .4s; }
   .pips i.mid { background: var(--deep); box-shadow: inset 0 0 0 1.5px #fff; }
-  .pips i.l { background: var(--blue); box-shadow: inset 0 0 0 2px rgba(255,255,255,.18); }
-  .pips i.r { background: var(--orange); box-shadow: inset 0 0 0 2px rgba(255,255,255,.18); }
+  .pips i.l { background: var(--blue-hi); box-shadow: inset 0 0 0 2px rgba(255,255,255,.18); }
+  .pips i.r { background: var(--orange-hi); box-shadow: inset 0 0 0 2px rgba(255,255,255,.18); }
 
   /* The name plates: out from behind the middle. While the clock runs they
      slide in under it (the middle bar is drawn over them). */
@@ -104,6 +106,7 @@
   .plate.l { left: 491px; } .plate.r { left: 1182px; }
   .plate .fill { position: absolute; inset: 0; transition: transform .5s var(--ease) .3s; }
   .plate.l .fill { background: var(--blue); } .plate.r .fill { background: var(--orange); }
+  .plate.l .nm { color: var(--blue-ink); } .plate.r .nm { color: var(--orange-ink); }
   .plate .nm { position: absolute; inset: 0 14px; display: flex; align-items: center; justify-content: center; white-space: nowrap;
                font: 600 24px/1 "NGRubik"; font-style: normal; }
   .plate .nm span { display: inline-block; }
@@ -114,8 +117,8 @@
      clock and pips). The scoring side's colour wipes across from its end, a
      dark panel follows it in, then the logos and GOAL pop in that colour. */
   #gtake { position: absolute; z-index: 2; left: 736px; top: 13px; width: 448px; height: 131px; overflow: hidden; pointer-events: none;
-           --gc: var(--blue); clip-path: inset(0 0 0 0); visibility: hidden; }
-  #gtake.r { --gc: var(--orange); }
+           --gc: var(--blue); --gh: var(--blue-hi); clip-path: inset(0 0 0 0); visibility: hidden; }
+  #gtake.r { --gc: var(--orange); --gh: var(--orange-hi); }
   #gtake .c1, #gtake .c2 { position: absolute; inset: 0; transform: scaleX(0); }
   #gtake .c1 { background: var(--gc); }
   #gtake .c2 { inset: 7px 0; background: var(--deep); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .12); }
@@ -123,6 +126,7 @@
   #gtake .in { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 22px; }
   #gtake img { width: 70px; height: 70px; object-fit: contain; opacity: 0; }
   #gtake b { font: 700 84px/1 "NGRubik"; font-style: normal; letter-spacing: .04em; color: var(--gc); opacity: 0; padding-bottom: 4px; }
+  #gtake b { color: var(--gh); }
   #gtake.on { visibility: visible; }
   #gtake.on .c1 { transform: scaleX(1); transition: transform .32s var(--ease); }
   #gtake.on .c2 { transform: scaleX(1); transition: transform .38s var(--ease) .16s; }
@@ -156,9 +160,9 @@
   .team.l .bst { background: color-mix(in srgb, var(--blue), #000 62%); }
   .team.r .bst { background: color-mix(in srgb, var(--orange), #000 62%); }
   .row .bst i { position: absolute; top: 0; bottom: 0; width: 0; transition: width .15s linear; }
-  .team.l .bst i { left: 0; background: var(--blue); } .team.r .bst i { right: 0; background: var(--orange); }
-  .team.l .row.target .bg { background: linear-gradient(90deg, var(--panel) 30%, color-mix(in srgb, var(--blue), var(--panel) 35%)); }
-  .team.r .row.target .bg { background: linear-gradient(270deg, var(--panel) 30%, color-mix(in srgb, var(--orange), var(--panel) 35%)); }
+  .team.l .bst i { left: 0; background: var(--blue-hi); } .team.r .bst i { right: 0; background: var(--orange-hi); }
+  .team.l .row.target .bg { background: linear-gradient(90deg, var(--panel) 30%, color-mix(in srgb, var(--blue-hi), var(--panel) 35%)); }
+  .team.r .row.target .bg { background: linear-gradient(270deg, var(--panel) 30%, color-mix(in srgb, var(--orange-hi), var(--panel) 35%)); }
   .row.dead .nm, .row.dead .bv { opacity: .4; }
   .row.left { opacity: .45; }   /* (left the lobby: last stats kept) */
   .team.l.away .row { transform: translateX(-320px); } .team.r.away .row { transform: translateX(320px); }
@@ -184,7 +188,7 @@
   @keyframes wipe { 0% { transform: scaleX(0); transform-origin: left; } 45% { transform: scaleX(1); transform-origin: left; }
                     55% { transform: scaleX(1); transform-origin: right; } 100% { transform: scaleX(0); transform-origin: right; } }
   #target .plate2 img { position: absolute; left: 14px; top: 8px; width: 24px; height: 24px; object-fit: contain; }
-  #target .plate2 .who { position: absolute; right: 10px; top: 7px; max-width: 240px; white-space: nowrap; font: italic 700 24px/28px "NGDin"; }
+  #target .plate2 .who { position: absolute; right: 10px; top: 7px; max-width: 240px; white-space: nowrap; font: italic 700 24px/28px "NGDin"; color: var(--ti, #fff); }
   #target .stats { position: absolute; left: 301px; top: 0; width: 660px; height: 40px; background: var(--panel); }
   #target .stats div { position: absolute; top: 8px; white-space: nowrap; }
   #target .stats b { font: italic 600 24px/24px "NGRubik"; transition: opacity .2s; }
@@ -250,6 +254,7 @@
   #lower:not(.on) .it { transition: opacity .2s; }
 </style>
 <!-- HUD Builder > Game HUDs: the changes saved for this design, applied over the page -->
+<script src="teamcolours.js"></script>
 <script src="/hudedit.js" data-design="rl-newgerrit"></script>
 </head>
 <body>
@@ -578,6 +583,7 @@
     if (!p) return;
     const colour = p.team ? "var(--orange)" : "var(--blue)";
     el.style.setProperty("--tc", colour);
+    el.style.setProperty("--ti", p.team ? "var(--orange-ink)" : "var(--blue-ink)");
     const key = p.team + "|" + p.name;
     if (key !== targetKey) {
       const plate = $("#target .plate2");
@@ -596,8 +602,8 @@
     // The dial: the ring fills clockwise from the bottom.
     const b = Math.max(0, Math.min(100, p.boost || 0)), r = 88, a = b / 100 * 2 * Math.PI;
     const x = -Math.sin(a) * r, y = Math.cos(a) * r, large = b > 50 ? 1 : 0;
-    const arc = b >= 100 ? `<circle r="${r}" fill="none" stroke="${p.team ? "#f26522" : "#1ba9f5"}" stroke-width="24"/>`
-      : b > 0 ? `<path d="M0 ${r} A${r} ${r} 0 ${large} 1 ${x.toFixed(2)} ${y.toFixed(2)}" fill="none" stroke="${p.team ? "#f26522" : "#1ba9f5"}" stroke-width="24"/>` : "";
+    const arc = b >= 100 ? `<circle r="${r}" fill="none" stroke="${tcol[p.team ? "right" : "left"].hi}" stroke-width="24"/>`
+      : b > 0 ? `<path d="M0 ${r} A${r} ${r} 0 ${large} 1 ${x.toFixed(2)} ${y.toFixed(2)}" fill="none" stroke="${tcol[p.team ? "right" : "left"].hi}" stroke-width="24"/>` : "";
     $("#dial svg").innerHTML = `<circle r="109.5" fill="#171d26"/><circle r="100" fill="#0a0e14"/>${arc}` +
       `<circle r="74.5" fill="#0a0e14" stroke="#1c222b" stroke-width="3"/>` +
       `<path d="M0 -100v13M0 100v-13M-100 0h13M100 0h-13" stroke="#fff" stroke-width="5"/>`;
@@ -697,8 +703,11 @@
     const goal = S.game.goal || S.game.last_goal;
     return goal && (goal.team === 0 || goal.team === 1) ? goal.team : null;
   }
+  // The teams' colours: the Colour boxes on Players & Teams (this design's blue and orange when empty).
+  let tcol = null;
   function paint() {
     if (!S) return;
+    tcol = RLColours.apply(cfg(), ["#1ba9f5", "#f26522"]);
     renderBug(view);
     renderTeams(view);
     renderSponsor(view);
