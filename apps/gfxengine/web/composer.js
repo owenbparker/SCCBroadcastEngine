@@ -999,12 +999,21 @@
     const linked = kind === "image" ? [["{{Global!Left logo}}", "Left team's logo"], ["{{Global!Right logo}}", "Right team's logo"],
       ["{{Global!Tournament logo}}", "Tournament logo"], ["{{Sponsors}}", "Sponsors (in turn)"]]
       : kind === "video" ? [["{{Global!BG loop}}", "Background loop"]] : [];
-    const known = list.some(a => a.path === value) || linked.some(([v]) => v === value);
-    const sel = h("select", { onchange: e => onChange(e.target.value) },
-      h("option", { value: "" }, "(none)"),
-      linked.length ? h("optgroup", { label: "Global configuration" }, linked.map(([v, t]) => h("option", { value: v, selected: v === value }, t))) : null,
-      h("optgroup", { label: "Files" }, list.map(a => h("option", { value: a.path, selected: a.path === value }, a.path.replace(/^assets\//, "")))),
-      value && !known ? h("option", { value, selected: true }, value + " (missing)") : null);
+    // A box to type in or pick from: the global configuration, every picture the
+    // engine has (the lineup's headshots, team logos, flags, agents...), the
+    // files; typing searches every other value too. Anything typed is kept.
+    const files = list.map(a => [a.path, a.path.replace(/^assets\//, ""), ""]);
+    const sel = LiveData.combo({ value, onChange, files: true, placeholder: "(none) - pick or type",
+      groups: () => {
+        const data = LiveData.groups();
+        const taken = new Set(linked.map(([v]) => v));
+        const pics = kind === "image" ? data.map(([g, items]) => [g, items.filter(it => !taken.has(it[0]) && LiveData.isPicture(it))]).filter(([, items]) => items.length) : [];
+        return [
+          ...(linked.length ? [["Global configuration", linked.map(([v, t]) => [v, t, ""])]] : []),
+          ...pics.map(([g, items]) => [g + (kind === "image" ? " (pictures)" : ""), items]),
+          ["Files", files]];
+      },
+      more: () => LiveData.groups() });
     const file = h("input", { type: "file", hidden: true, accept: kind === "image" ? "image/*" : kind === "video" ? "video/*,.mov,.webm,.mxf,.zip,.aep,.aepx" : ".json,.lottie,.zip",
       onchange: async e => {
         const f = e.target.files[0];

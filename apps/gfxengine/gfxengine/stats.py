@@ -290,6 +290,13 @@ def rows(stats, live, names=None, pick="auto", lookup=None, pictures=None):
         out += [["Status", ""], ["Game", ""]] + [[f"Stat {i} title", t] for i, t in enumerate(("KILLS", "DEATHS", "ASSISTS"), 1)]
         out += [[f"Row {i} title", t] for i, t in enumerate(("KILLS", "DEATHS", "K/D", "ASSISTS"), 1)]
         out += [["Left kills", "0"], ["Right kills", "0"]]
+        # (every player's fields, empty: Composer lists them before a game is read)
+        for side in SIDES:
+            for n in range(1, 6):
+                k = f"{side.title()} player {n}"
+                out += [[k, ""], [f"{k} ID", ""], [f"{k} character", ""]] + [[f"{k} stat {i}", ""] for i in (1, 2, 3)]
+                out += [[f"{k} K/D", ""], [f"{k} K/D/A", ""], [f"{k} kills", ""], [f"{k} deaths", ""], [f"{k} assists", ""],
+                        [f"{k} headshot", ""], [f"{k} champion", ""]]
         # (no game yet: the design's own photo and flag)
         return out + [["MVP headshot shown", "1"], ["MVP flag shown", "1"]]
     game = stats["game"]
@@ -299,6 +306,7 @@ def rows(stats, live, names=None, pick="auto", lookup=None, pictures=None):
     out += [[f"Stat {i + 1} title", _title(k)] for i, k in enumerate(lay["cols"])]
     out += [[f"Row {i + 1} title", _title(k)] for i, k in enumerate(lay["rows"])]
     best = picked = None
+    kda_game = BASE.get(game, ("kills",))[0] == "kills"
     for side in SIDES:
         S = side.title()
         team = stats[side]
@@ -309,6 +317,8 @@ def rows(stats, live, names=None, pick="auto", lookup=None, pictures=None):
                 # the first stat (kills, goals). "Total kills" is always the kills.
                 [f"{S} kills", str(team["score"] if game == "valorant" else kills)], [f"{S} total kills", str(kills)]]
         out += [[f"{S} stat {i + 1}", _total(k, players, game)] for i, k in enumerate(lay["cols"])]
+        if kda_game:   # (the team's together: 64/51/40)
+            out.append([f"{S} K/D/A", "/".join(str(sum(p["stats"][i] for p in players)) for i in range(3))])
         for n, p in enumerate(players, 1):
             k = f"{S} player {n}"
             v = _values(game, p)
@@ -317,6 +327,10 @@ def rows(stats, live, names=None, pick="auto", lookup=None, pictures=None):
             out += [[k, r.get("name") or p["name"]], [f"{k} ID", p["name"]], [f"{k} character", p["character"]]]
             out += [[f"{k} stat {i + 1}", _show(c, v.get(c, "")) if p["name"] else ""] for i, c in enumerate(lay["cols"])]
             out.append([f"{k} K/D", v["kd"] if p["name"] else ""])
+            # Kills, deaths and assists one by one, and together as 12/7/3.
+            if kda_game:
+                out += [[f"{k} K/D/A", v["kda"] if p["name"] else ""]] + \
+                       [[f"{k} {c}", str(x) if p["name"] else ""] for c, x in zip(("kills", "deaths", "assists"), p["stats"])]
             # Their picture: their headshot (from the roster) or their champion, as Control says.
             # (a player with no headshot in the roster shows their champion /
             # agent instead of an empty box)
@@ -347,6 +361,8 @@ def rows(stats, live, names=None, pick="auto", lookup=None, pictures=None):
         out += [[f"MVP stat {i + 1}", _show(c, v.get(c, ""))] for i, c in enumerate(lay["cols"])]
         out += [[f"MVP row {i + 1}", _show(c, v.get(c, ""))] for i, c in enumerate(lay["rows"])]
         out.append(["MVP K/D", v["kd"]])
+        if kda_game:
+            out += [["MVP K/D/A", v["kda"]]] + [[f"MVP {c}", str(x)] for c, x in zip(("kills", "deaths", "assists"), p["stats"])]
     return out
 
 
