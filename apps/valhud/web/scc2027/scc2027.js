@@ -182,20 +182,10 @@
   // owen's "Main with Hole" / "Condensed with Hole" figs: two halves with a
   // hole in the middle (890..1030) where the game's own timer shows; screen
   // coordinates throughout.
-  // Timeouts at the bar's two ends (owen's "New Extended Top Bar" fig,
-  // 2026-12-02): a box each side, out from behind the bar only while a
-  // timeout's on (Control's or the screen reader's), each team's timeouts
-  // left as dots. Clipped, so it slides out from under the bar.
-  ui.tos = {};
-  SIDES.forEach(function (side) {
-    var k = side === "left" ? "l" : "r";
-    var w = el("tos " + k, top), box = el("in", w);
-    box.style.setProperty("--c", COL[side]);
-    el("ln", box); el("edge", box);
-    setText(text("nar", box, k === "l" ? 22 : 36, 17, 79, 14, "", null, "word"), "TIMEOUTS");
-    ui.tos[side] = { wrap: w, dots: [10, 26].map(function (y) { return el("dot", box, { top: px(y) }); }) };
-  });
-  el("ol t", top); el("ol b", top);   // (the outline carries on over the hole, owen)
+  // the frame: owen's baked bar art, outline and team-colour ends in one
+  // (scc2027.css #top .ol); "ol b" is a spare that keeps the parts after it
+  // in their places for HUD Builder edits saved against them
+  el("ol t", top); el("ol b", top);
   ["l", "r"].forEach(function (k) { var h = el("half " + k, top); el("fill", h); el("edge", h); });
   el("div l", top); el("div r", top);
   ui.top = {
@@ -209,6 +199,21 @@
     pipsL: el("pips v l", top), pipsR: el("pips v r", top)
   };
   ui.top.logoL.alt = ui.top.logoR.alt = "";
+  // Timeouts at the bar's two ends (owen's "New Extended Top Bar" fig,
+  // 2026-12-02): a box each side, out from behind the bar only while a
+  // timeout's on (Control's or the screen reader's), each team's timeouts
+  // left as dots. Clipped, so it slides out from under the bar. Made last
+  // (they draw under the bar by z-index) so the bar's other parts keep the
+  // places that HUD Builder edits saved before them are keyed to.
+  ui.tos = {};
+  SIDES.forEach(function (side) {
+    var k = side === "left" ? "l" : "r";
+    var w = el("tos " + k, top), box = el("in", w);
+    box.style.setProperty("--c", COL[side]);
+    el("ln", box); el("edge", box);
+    setText(text("nar", box, k === "l" ? 22 : 36, 17, 79, 14, "", null, "word"), "TIMEOUTS");
+    ui.tos[side] = { wrap: w, dots: [10, 26].map(function (y) { return el("dot", box, { top: px(y) }); }) };
+  });
   ui.top.pipsL.style.setProperty("--c", COL.left);
   ui.top.pipsR.style.setProperty("--c", COL.right);
   // The planted spike: the Default 2026 HUD's spike icon, slid up into the
