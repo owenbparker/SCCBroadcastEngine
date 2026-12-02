@@ -136,10 +136,10 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
 #top { z-index: 5; }
 #event { z-index: 3; }
 #sponsor { z-index: 4; }
-/* joins the box to the strip like the fig's cover rect: hides the box's left line above the strip's bottom line */
-#sponsor::before { content: ""; position: absolute; left: -1px; top: 0; width: 12px; height: 23px; background: var(--navy); }
-#event.tucked ~ #sponsor::before, #event.hidden ~ #sponsor::before { opacity: 0; }
-#sponsor::before { transition: opacity .3s ease; }
+/* the sponsor box keeps one shape in every state (owen, 2026-12-02): the
+   "Top bar small" look, its own outline all the way down the left side and
+   round the bottom-left corner, also while the event strip is out (the
+   strip now stops at the box's line instead of running into it) */
 #event { transition: opacity .45s ease, transform .6s cubic-bezier(.2, .8, .2, 1); }
 #event.tucked { opacity: 0; transform: translateX(400px); }
 #board.away { transform: translateY(470px); }
