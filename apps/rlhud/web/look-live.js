@@ -21,7 +21,7 @@
       if (t.tricode) g.set(`${S} short`, t.tricode);
       if (t.logo) g.set(`${S} logo`, pic(t.logo));
       const gc = ((s.global || {})[side] || {}).color;
-      if (gc || t.color) g.set(`${S} color`, gc || t.color);
+      if (t.color || gc) g.set(`${S} color`, t.color || gc);   // (the Colour box here, else Global's)
       g.set(`${S} score`, String(+t.wins || 0));
       for (let n = 1; n <= 4; n++) g.set(`${S} won ${n}`, won(t.wins, n));
     }

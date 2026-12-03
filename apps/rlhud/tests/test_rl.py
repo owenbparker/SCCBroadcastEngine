@@ -281,7 +281,7 @@ class ServerTests(unittest.TestCase):
                 c = post("/api/swap", {})["config"]
                 self.assertEqual((c["left"]["name"], c["left"]["wins"], c["right"]["name"], c["right"]["tricode"]),
                                  ("NRG", 1, "SAINTS", "FLCN"))
-                self.assertEqual((c["left"]["color"], c["right"]["color"]), ("#1d5fd6", "#d1892b"))   # blue stays blue
+                self.assertEqual((c["left"]["color"], c["right"]["color"]), ("#d1892b", "#1d5fd6"))   # a team keeps its colour
                 post("/api/swap", {})
                 post("/api/demo", {"on": True})
                 time.sleep(0.5)
@@ -309,7 +309,8 @@ class EngineLinkTests(unittest.TestCase):
         from rlhud import app as app_module
         from rlhud.app import HudApp
 
-        ingests = []
+        ingests, global_posts = [], []
+        colours = {"left": "#0b6b3a", "right": "#b8191c"}   # (the engine's Global colours)
         logo = b"\x89PNG\r\n\x1a\n" + b"0" * 32
         engine_port = 8798
 
@@ -330,8 +331,9 @@ class EngineLinkTests(unittest.TestCase):
                     return self._send({"app": "scc-gfx-engine", "name": "Test"})
                 if self.path == "/api/global":
                     base = f"http://127.0.0.1:{engine_port}"
-                    return self._send({"global": {"left": {"name": "KARMINE CORP", "short": "KC", "logo_url": base + "/logo.png"},
-                                                  "right": {"name": "VITALITY", "short": "VIT"}}})
+                    return self._send({"global": {"left": {"name": "KARMINE CORP", "short": "KC", "logo_url": base + "/logo.png",
+                                                           "color": colours["left"]},
+                                                  "right": {"name": "VITALITY", "short": "VIT", "color": colours["right"]}}})
                 if self.path == "/logo.png":
                     return self._send(logo, "image/png")
                 self.send_error(404)
@@ -341,6 +343,11 @@ class EngineLinkTests(unittest.TestCase):
                 if self.path == "/api/ingest":
                     ingests.append(body)
                     return self._send({"ok": True, "global": {}})
+                if self.path == "/api/global":
+                    global_posts.append(body["global"])
+                    for side, t in body["global"].items():
+                        colours[side] = t.get("color") or colours[side]
+                    return self._send({"global": {}})
                 self.send_error(404)
 
         server = ThreadingHTTPServer(("127.0.0.1", engine_port), Engine)
@@ -373,6 +380,21 @@ class EngineLinkTests(unittest.TestCase):
                     self.assertEqual(c["left"]["logo"], "logos/engine-KC.png")
                     with open(os.path.join(logo_dir, "engine-KC.png"), "rb") as f:
                         self.assertEqual(f.read(), logo)
+
+                    # Colours: the HUD's Colour boxes aren't overwritten just by taking Global in...
+                    self.assertEqual((c["left"]["color"], c["right"]["color"]), ("#1d5fd6", "#d1892b"))
+                    # ...a box changed here goes to Global...
+                    app.colours_changed({"left": {"color": "#ff0000"}})
+                    deadline = time.time() + 5
+                    while time.time() < deadline and not global_posts:
+                        time.sleep(0.05)
+                    self.assertEqual(global_posts[0], {"left": {"color": "#ff0000"}})
+                    time.sleep(0.2)
+                    # ...and a colour changed on the engine comes here.
+                    colours["right"] = "#00ff00"
+                    app.engine.use_global()
+                    c = cfg.get()
+                    self.assertEqual((c["left"]["color"], c["right"]["color"]), ("#1d5fd6", "#00ff00"))   # (left: the box's own colour, not taken back)
                 finally:
                     app.stop()
                     server.shutdown()

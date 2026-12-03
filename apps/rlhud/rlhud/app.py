@@ -58,6 +58,8 @@ class HudApp:
         self._outbox, self._out_lock = [], threading.Lock()
         self._stop = threading.Event()
         self._cond = threading.Condition()
+        # (the engine's Global team colours last seen: one changed there comes here)
+        self._global_colours = {}
         # The SCC GFX Engine: the match and series go to it; its teams can come here.
         self.engine = EngineLink("Rocket League HUD", "rl", self._engine_snapshot, self._engine_apply_global,
                                  load=lambda: self.config.get().get("gfx_engine"),
@@ -336,7 +338,8 @@ class HudApp:
         f["target_boost"] = tp["boost"] if tp and tp["boost"] is not None else ""
         f["target_logo"] = pic(cfg[side]["logo"]) if side else ""
         gb = self._global_bits() or {}
-        f["target_color"] = ((gb.get(side) or {}).get("color") or cfg[side]["color"]) if side else ""
+        # (the team's Colour box on Players & Teams; the engine's Global colour if that's empty)
+        f["target_color"] = (cfg[side]["color"] or (gb.get(side) or {}).get("color") or "") if side else ""
         cam = self.target_cam(game) if tp else None
         f["target_has_cam"] = 1 if cam else ""
         # (one page for whoever is spectated: it switches cams itself, never reloading)
@@ -374,6 +377,14 @@ class HudApp:
                     team["logo"] = f"logos/{name}"
                 except Exception as e:
                     log(f"Couldn't fetch the {side} logo from the GFX Engine: {e}", "warn")
+            # The team's colour, when it's changed on the engine (not just because the
+            # HUD connected: the Colour boxes here keep what was picked here).
+            gc = t.get("color") if isinstance(t.get("color"), str) else ""
+            seen = self._global_colours.get(side)
+            if gc and seen is not None and gc.lower() != seen.lower():
+                team["color"] = gc
+            if gc:
+                self._global_colours[side] = gc
             if str(t.get("score", "")).isdigit():   # (the series score: Global's is the one shown)
                 team["wins"] = int(t["score"])
             if team:
@@ -396,12 +407,29 @@ class HudApp:
         with self._cond:
             self._cond.wait(timeout)
 
+    def colours_changed(self, body):
+        """A team's Colour box was changed here: the engine's Global colour for
+        that side changes too (in the background), so the engine's graphics
+        show the same team colour as the HUD."""
+        sides = {s: {"color": v["color"]} for s, v in (body or {}).items()
+                 if s in ("left", "right") and isinstance(v, dict) and isinstance(v.get("color"), str) and v["color"]}
+        if not sides:
+            return
+
+        def push():
+            if self.engine.set_global_teams(sides):   # (sent: so it isn't taken back as an engine change)
+                for s, v in sides.items():
+                    self._global_colours[s] = v["color"]
+        threading.Thread(target=push, daemon=True, name="global-colour").start()
+
     def swap_sides(self, engine=True):
         """The teams change sides (blue and orange): their names, tricodes,
-        regions, logos and games won. The colours stay with the side."""
+        regions, logos, colours and games won (a team keeps its colour, as the
+        engine's Global teams do when they swap)."""
         cfg = self.config.get()
-        keep = lambda side: {"color": cfg[side].get("color")}
-        self.config.update({"left": dict(cfg["right"], **keep("left")), "right": dict(cfg["left"], **keep("right"))})
+        self.config.update({"left": dict(cfg["right"]), "right": dict(cfg["left"])})
+        g = self._global_colours
+        g["left"], g["right"] = g.get("right"), g.get("left")
         log(f"Sides swapped: {cfg['right']['name'] or 'orange team'} on blue")
         self.changed()
         if engine:   # (connected: the GFX Engine's Global teams swap too, as the HUD follows them)
@@ -684,6 +712,7 @@ def make_handler(app):
                     return self._json(reply)
                 if path == "/api/config":
                     app.config.update(body)
+                    app.colours_changed(body)
                     if "stats_api" in body:
                         app._apply_reading()
                     app.changed()
