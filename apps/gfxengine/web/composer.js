@@ -123,6 +123,25 @@
     for (let i = 0; i < 40 && !App.comp(made[0].id); i++) await new Promise(res => setTimeout(res, 100));
     open(made[0].id);
   });
+  // Animations from another graphic (a new design of it animates like the old one).
+  const animFrom = $("#comp-animfrom");
+  const fillAnimFrom = () => {
+    animFrom.innerHTML = '<option value="">Animations from…</option>' + App.comps().filter(c => c.id !== compId)
+      .map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+  };
+  animFrom.addEventListener("pointerdown", fillAnimFrom);
+  animFrom.addEventListener("focus", fillAnimFrom);
+  animFrom.addEventListener("change", async () => {
+    const from = App.comp(animFrom.value);
+    animFrom.value = "";
+    if (!comp || !from) return;
+    const r = await api("/api/comp/copyanims", { comp, from: from.id });
+    if (!(r && r.comp && r.comp.id === comp.id)) return;
+    snapshot();
+    comp = r.comp;
+    changed({ props: true });
+    toast(`Every layer now animates like its match in "${from.name}" (Undo takes it back)`);
+  });
   // Asks first: a deleted graphic is gone (Undo doesn't bring it back).
   async function deleteComp(id) {
     const c = App.comp(id);

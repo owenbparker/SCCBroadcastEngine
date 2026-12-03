@@ -39,7 +39,7 @@ from .data import Sources
 from .live import Live
 from .log import log, since
 from .media import Jobs, LoopBaker, ffmpeg_path, stinger_cut
-from .project import Workspace, blank_comp, blank_layer, new_id
+from .project import Workspace, blank_comp, blank_layer, copy_animations, new_id
 from .gameflow import GameFlow
 from .stats import GAMES, Stats, read as read_stats, rows as stats_rows
 from .teams import Teams, flag, ign_key, player_named, roster_rows
@@ -1603,6 +1603,19 @@ def make_handler(engine):
                     # (the 2 and 3 caster versions of a one-caster name plate)
                     counts = [int(n) for n in body.get("counts") or (2, 3) if 2 <= int(n) <= 6]
                     result = {"comps": ws.caster_versions(body["id"], counts or (2, 3))}
+                elif path == "/api/comp/copyanims":
+                    # (this graphic's layers animate like another's: a new design of it)
+                    # (with "comp": the Composer's copy, given back changed, not saved: it saves it)
+                    if body.get("comp"):
+                        comp, source = body["comp"], ws.comp(body["from"])
+                        if not source:
+                            raise KeyError("No such graphic")
+                        if not copy_animations(comp, source):
+                            raise ValueError(f"{source['name']} has no animated layers to copy")
+                        comp["animFrom"] = source["name"]
+                        result = {"comp": comp}
+                    else:
+                        result = {"comp": ws.copy_animations(body["id"], body["from"])}
                 elif path == "/api/comp/delete":
                     engine.delete_comp(body["id"])
                 elif path == "/api/comp/order":

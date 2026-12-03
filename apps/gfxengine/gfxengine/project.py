@@ -19,6 +19,7 @@ A composition is a 1920x1080 graphic made of layers, bottom to top:
 
 import copy
 import json
+import math
 import os
 import re
 import secrets
@@ -114,6 +115,21 @@ def _caster_tokens(text, k):
     return re.sub(r"\{\{[^{}]*\}\}", swap, text)
 
 
+def _extent(l):
+    """(left, top, right, bottom) of a layer as drawn: a turned layer (a
+    line at 90 degrees) by its turned corners, about its centre."""
+    x, y = float(l.get("x", 0)), float(l.get("y", 0))
+    w, h = float(l.get("w", 0)), float(l.get("h", 0))
+    turn = float(l.get("rotation") or 0) % 360
+    if not turn:
+        return x, y, x + w, y + h
+    a = math.radians(turn)
+    hw = (abs(w * math.cos(a)) + abs(h * math.sin(a))) / 2
+    hh = (abs(w * math.sin(a)) + abs(h * math.cos(a))) / 2
+    cx, cy = x + w / 2, y + h / 2
+    return cx - hw, cy - hh, cx + hw, cy + hh
+
+
 def caster_version(comp, n, gap=CASTER_GAP):
     """A copy of a one-caster graphic with n plates side by side, gap px
     apart, the row centred where the plate was (as far in from the canvas
@@ -128,8 +144,8 @@ def caster_version(comp, n, gap=CASTER_GAP):
     shown = [l for l in layers if l.get("visible", True)] or layers
     if not shown:
         raise ValueError("This graphic has no layers")
-    left = min(float(l.get("x", 0)) for l in shown)
-    right = max(float(l.get("x", 0)) + float(l.get("w", 0)) for l in shown)
+    left = min(_extent(l)[0] for l in shown)
+    right = max(_extent(l)[2] for l in shown)
     plate = right - left
     step = plate + gap
     row = plate * n + gap * (n - 1)
@@ -173,6 +189,84 @@ def caster_version(comp, n, gap=CASTER_GAP):
     comp["id"] = new_id("c")
     comp["name"] = _caster_name(comp.get("name") or "Graphic", n)
     return comp
+
+
+# --- copying one graphic's animations onto another ----------------------
+#
+# A new design of a graphic (a name plate from Figma) animates like the one
+# it replaces: each layer takes the In / Out (type, duration, delay, easing)
+# of the old graphic's layer that does the same job in the same place.
+
+def _plate_box(layers):
+    shown = [l for l in layers if l.get("visible", True)] or layers
+    left, top, right, bottom = (f(_extent(l)[i] for l in shown) for i, f in enumerate((min, min, max, max)))
+    return left, top, max(1.0, right - left), max(1.0, bottom - top)
+
+
+def _anim_roles(layers):
+    """Each layer's job (by id(layer)): "name" (the biggest text), "text" (other text),
+    "line" (a thin bar), "picture" (a logo / photo: a picture with a field,
+    or named so) or "box" (backgrounds, frames, the rest)."""
+    texts = sorted((l for l in layers if l.get("type") == "text"),
+                   key=lambda l: -float(l.get("size") or 0) * (1 if l.get("visible", True) else .5))
+    name_id = id(texts[0]) if texts else None
+    roles = {}
+    for l in layers:
+        w, h = float(l.get("w") or 0), float(l.get("h") or 0)
+        if l.get("type") == "text":
+            role = "name" if id(l) == name_id else "text"
+        elif min(w, h) <= 6:
+            role = "line"
+        elif l.get("type") in ("image", "video", "lottie") and (
+                l.get("field") or re.search(r"logo|photo|headshot|avatar|picture|pfp", l.get("name") or "", re.I)):
+            role = "picture"
+        else:
+            role = "box"
+        roles[id(l)] = role
+    return roles
+
+
+# (when the old graphic has nothing doing a layer's job: the next best)
+_ROLE_FALLBACK = {"name": ("text",), "text": ("name",), "line": ("box",), "picture": ("box",), "box": ("picture", "line")}
+
+
+def copy_animations(target, source):
+    """target's layers animate like source's: for each, the In / Out of the
+    source layer with the same job (name, other text, line, logo, box)
+    nearest the same place on the plate. Changes target; returns how many
+    layers took an animation."""
+    src = [l for l in source.get("layers") or [] if isinstance(l.get("anim"), dict)]
+    dst = target.get("layers") or []
+    if not src or not dst:
+        return 0
+    sbox, dbox = _plate_box(src), _plate_box(dst)
+    srole, drole = _anim_roles(src), _anim_roles(dst)
+
+    def spot(l, box):
+        x, y, w, h = box
+        cx = (float(l.get("x", 0)) + float(l.get("w", 0)) / 2 - x) / w
+        cy = (float(l.get("y", 0)) + float(l.get("h", 0)) / 2 - y) / h
+        return cx, cy
+
+    def shape(l):
+        return math.log(max(1.0, float(l.get("w") or 1)) / max(1.0, float(l.get("h") or 1)))
+
+    src_shown = [l for l in src if l.get("visible", True)] or src
+    done = 0
+    for l in dst:
+        role = drole[id(l)]
+        pool = []
+        for r in (role,) + _ROLE_FALLBACK[role]:
+            pool = [s for s in src_shown if srole[id(s)] == r]
+            if pool:
+                break
+        pool = pool or src_shown
+        cx, cy = spot(l, dbox)
+        best = min(pool, key=lambda s: (math.hypot(spot(s, sbox)[0] - cx, spot(s, sbox)[1] - cy)
+                                        + .15 * min(3.0, abs(shape(s) - shape(l)))))
+        l["anim"] = copy.deepcopy(best["anim"])
+        done += 1
+    return done
 
 
 def blank_project():
@@ -320,6 +414,17 @@ class Workspace:
             made.append(self.add_comp(c, after=after))
             after = made[-1]["id"]
         return made
+
+    def copy_animations(self, cid, from_id):
+        """Graphic cid's layers animate like graphic from_id's (see
+        copy_animations). Only cid changes. Returns it."""
+        comp, source = self.comp(cid), self.comp(from_id)
+        if not comp or not source:
+            raise KeyError("No such graphic")
+        if not copy_animations(comp, source):
+            raise ValueError(f"{source['name']} has no animated layers to copy")
+        comp["animFrom"] = source["name"]
+        return self.put_comp(comp)
 
     def delete_comp(self, cid):
         with self.lock:
