@@ -226,6 +226,14 @@ class ServerTests(unittest.TestCase):
                 self.assertFalse(app.config.get()["show"]["replay_cams"])
                 self.assertTrue(app.config.get()["show"]["players"])
                 post("/api/config", {"show": {"replay_cams": True}})
+                # ...and when the goal goes in: both off = no cams on the replay screen.
+                self.assertTrue(app.config.get()["show"]["goal_cams"])
+                self.assertIn("goal_cams", page("/overlay-newgerrit"))
+                self.assertIn('data-show="goal_cams"', page("/control"))
+                post("/api/config", {"show": {"goal_cams": False}})
+                self.assertFalse(app.config.get()["show"]["goal_cams"])
+                self.assertTrue(app.config.get()["show"]["replay_cams"])
+                post("/api/config", {"show": {"goal_cams": True}})
                 import rlhud.config as config_mod
                 import rlhud.replaystinger as rs_mod
                 old_dirs = (config_mod.STINGER_DIR, rs_mod.STINGER_DIR)

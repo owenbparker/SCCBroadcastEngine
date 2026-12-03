@@ -653,7 +653,8 @@
   const view = { mode: "hud", goalSide: null, cams: false, lower: false, hudAway: true, away: true, backAt: 0, tuck: false };
   let sim = null;            // the control panel's preview: {goal, replay} times
   let lowerTimer = null, backTimer = null;
-  // Control's "Player cams during the replay" (on unless turned off).
+  // Control's "Player cams when a goal goes in" / "during the replay" (on unless turned off).
+  function goalCams() { return ((S.config || {}).show || {}).goal_cams !== false; }
   function replayCams() { return ((S.config || {}).show || {}).replay_cams !== false; }
   // No stinger: over the normal replay time the replay graphics fly in and out.
   function startReplay() {
@@ -689,11 +690,12 @@
       startReplay();
     } else if (!replay && view.mode === "replay") endReplay();
     else if (goalNow && view.mode === "hud") {
-      view.mode = "goal"; view.cams = true; view.goalSide = goalTeam();
+      view.mode = "goal"; view.cams = goalCams(); view.goalSide = goalTeam();
     } else if (!goalNow && view.mode === "goal") {
       view.mode = "hud"; view.cams = false;
     }
     if (view.mode === "replay") view.cams = replayCams();
+    else if (view.mode === "goal") view.cams = goalCams();
     if (view.mode !== "replay" && Date.now() >= (view.backAt || 0)) view.hudAway = view.away;
     if (view.away) { view.hudAway = true; view.cams = false; view.lower = false; }
     paint();

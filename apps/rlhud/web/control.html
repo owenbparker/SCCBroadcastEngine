@@ -191,8 +191,12 @@
     <p class="note">Each one is also at its own address: <code>/overlay-classic</code>, <code>/overlay-gerrit2026</code>, <code>/overlay-newgerrit</code>.</p>
     <div id="ng-box" hidden>
       <h2 style="margin-top:16px">NEW GERRIT replay</h2>
-      <p class="note" style="margin-top:0">A goal: GOAL takes over the middle of the top bar and the player cams fly in down both sides. While the clock runs, the team name bars sit tucked under the middle; they come back out for the replay. The game's replay starts (no stinger): the HUD's lower parts fly out and the replay lower third flies in. The replay ends: the cams and lower third fly out, then the HUD flies back in.</p>
-      <label style="margin-top:10px;display:flex;gap:8px;align-items:center"><input type="checkbox" data-show="replay_cams"> Player cams during the replay (off: they still fly in on the goal, and fly out as the replay starts)</label>
+      <p class="note" style="margin-top:0">A goal: GOAL takes over the middle of the top bar and the player cams fly in down both sides (unless turned off below). While the clock runs, the team name bars sit tucked under the middle; they come back out for the replay. The game's replay starts (no stinger): the HUD's lower parts fly out and the replay lower third flies in. The replay ends: the cams and lower third fly out, then the HUD flies back in.</p>
+      <div class="checks" style="margin-top:10px">
+        <label><input type="checkbox" data-show="goal_cams"> Player cams when a goal goes in</label>
+        <label><input type="checkbox" data-show="replay_cams"> Player cams during the replay</label>
+      </div>
+      <p class="note" style="margin-top:4px">Turn both off for a replay screen with no cams: just the lower third and REPLAY.</p>
       <div class="row" style="margin-top:10px;flex-wrap:wrap;gap:8px">
         <button id="ng-preview0">Preview a blue goal and replay</button>
         <button id="ng-preview1">Preview an orange goal and replay</button>
@@ -251,6 +255,10 @@
   <section class="wide" data-page="teams">
     <div class="h2row"><h2>Player cams</h2><label class="toggle" style="margin:0"><input type="checkbox" id="cams-on"> Show the cams</label></div>
     <p class="note" style="margin-top:0">The spectated player's cam shows in the GFX Engine overlay's cam box, which slides away when they have none. Two ways in: the player runs <b>SCC Player Cam</b> on their PC, picks Rocket League and types their in-game name and this PC's address; or type a cam link (a VDO.Ninja view link) beside their in-game name below. A link wins. Other PCs need "Let other PCs on the network read the HUD" on.</p>
+    <div class="checks" style="margin:6px 0 10px">
+      <label><input type="checkbox" data-show="goal_cams"> NEW GERRIT: cams when a goal goes in</label>
+      <label><input type="checkbox" data-show="replay_cams"> NEW GERRIT: cams during the replay</label>
+    </div>
     <div class="cam-links" id="cam-links"></div>
     <div class="cam-list" id="cam-list"></div>
   </section>
