@@ -40924,6 +40924,35 @@
    "layers": [
     {
      "id": "lnp01",
+     "name": "Logo box",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "",
+     "anim": {
+      "in": {
+       "type": "scale",
+       "dur": 450,
+       "delay": 152
+      },
+      "out": {
+       "type": "fade",
+       "dur": 250,
+       "delay": 0
+      }
+     },
+     "x": 717.0,
+     "y": 899.0,
+     "w": 130.0,
+     "h": 130.0,
+     "rotation": 0,
+     "src": "assets/Name Plate Solo (New)/image 15.png",
+     "fit": "fill",
+     "loop": true
+    },
+    {
+     "id": "lnp02",
      "name": "Line left",
      "type": "rect",
      "opacity": 1.0,
@@ -40934,7 +40963,7 @@
       "in": {
        "type": "wipe-right",
        "dur": 450,
-       "delay": 108
+       "delay": 84
       },
       "out": {
        "type": "fade",
@@ -40954,7 +40983,7 @@
      "mask": "assets/Name Plate Solo (New)/Rectangle 901 mask.svg"
     },
     {
-     "id": "lnp02",
+     "id": "lnp03",
      "name": "Line right",
      "type": "rect",
      "opacity": 1.0,
@@ -40965,7 +40994,7 @@
       "in": {
        "type": "wipe-right",
        "dur": 450,
-       "delay": 216
+       "delay": 192
       },
       "out": {
        "type": "fade",
@@ -40985,7 +41014,7 @@
      "mask": "assets/Name Plate Solo (New)/Rectangle 902 mask.svg"
     },
     {
-     "id": "lnp03",
+     "id": "lnp04",
      "name": "Plate",
      "type": "image",
      "opacity": 1.0,
@@ -40996,7 +41025,7 @@
       "in": {
        "type": "scale",
        "dur": 450,
-       "delay": 236
+       "delay": 212
       },
       "out": {
        "type": "fade",
@@ -41014,7 +41043,7 @@
      "loop": true
     },
     {
-     "id": "lnp04",
+     "id": "lnp05",
      "name": "Caster 1 handle",
      "type": "text",
      "opacity": 1.0,
@@ -41025,7 +41054,7 @@
       "in": {
        "type": "slide-up",
        "dur": 450,
-       "delay": 330
+       "delay": 306
       },
       "out": {
        "type": "fade",
@@ -41055,7 +41084,7 @@
      "baseline": 20.01
     },
     {
-     "id": "lnp05",
+     "id": "lnp06",
      "name": "Caster 1",
      "type": "text",
      "opacity": 1.0,
@@ -41066,7 +41095,7 @@
       "in": {
        "type": "slide-up",
        "dur": 450,
-       "delay": 318
+       "delay": 294
       },
       "out": {
        "type": "fade",
@@ -41096,94 +41125,7 @@
      "baseline": 29.16
     },
     {
-     "id": "lnp06",
-     "name": "Logo box",
-     "type": "image",
-     "opacity": 1.0,
-     "visible": true,
-     "blend": "normal",
-     "field": "",
-     "anim": {
-      "in": {
-       "type": "scale",
-       "dur": 450,
-       "delay": 164
-      },
-      "out": {
-       "type": "fade",
-       "dur": 250,
-       "delay": 0
-      }
-     },
-     "x": 717.0,
-     "y": 899.0,
-     "w": 130.0,
-     "h": 130.0,
-     "rotation": 0,
-     "src": "assets/Name Plate Solo (New)/Rectangle 888.svg",
-     "fit": "fill",
-     "loop": true
-    },
-    {
      "id": "lnp07",
-     "name": "Logo box texture",
-     "type": "image",
-     "opacity": 1.0,
-     "visible": true,
-     "blend": "normal",
-     "field": "",
-     "anim": {
-      "in": {
-       "type": "scale",
-       "dur": 450,
-       "delay": 176
-      },
-      "out": {
-       "type": "fade",
-       "dur": 250,
-       "delay": 0
-      }
-     },
-     "x": 717.0,
-     "y": 899.0,
-     "w": 130.0,
-     "h": 130.0,
-     "rotation": 0,
-     "src": "assets/Name Plate Solo (New)/Rectangle 888-2.png",
-     "fit": "fill",
-     "loop": true
-    },
-    {
-     "id": "lnp08",
-     "name": "Logo frame",
-     "type": "image",
-     "opacity": 1.0,
-     "visible": true,
-     "blend": "normal",
-     "field": "",
-     "anim": {
-      "in": {
-       "type": "scale",
-       "dur": 450,
-       "delay": 152
-      },
-      "out": {
-       "type": "fade",
-       "dur": 250,
-       "delay": 0
-      }
-     },
-     "x": 715.0,
-     "y": 897.0,
-     "w": 134.0,
-     "h": 134.0,
-     "rotation": 0,
-     "src": "assets/Name Plate Solo (New)/Rectangle 889.svg",
-     "fit": "fill",
-     "loop": true
-    },
-    {
-     "id": "lnp09",
      "name": "Line top",
      "type": "rect",
      "opacity": 1.0,
@@ -41194,7 +41136,7 @@
       "in": {
        "type": "wipe-right",
        "dur": 450,
-       "delay": 192
+       "delay": 168
       },
       "out": {
        "type": "fade",
@@ -41214,7 +41156,7 @@
      "mask": "assets/Name Plate Solo (New)/Rectangle 903 mask.svg"
     },
     {
-     "id": "lnp10",
+     "id": "lnp08",
      "name": "Line bottom",
      "type": "rect",
      "opacity": 1.0,
@@ -41225,7 +41167,7 @@
       "in": {
        "type": "wipe-right",
        "dur": 450,
-       "delay": 204
+       "delay": 180
       },
       "out": {
        "type": "fade",
@@ -41245,7 +41187,7 @@
      "mask": "assets/Name Plate Solo (New)/Rectangle 905 mask.svg"
     },
     {
-     "id": "lnp11",
+     "id": "lnp09",
      "name": "Line plate end",
      "type": "rect",
      "opacity": 1.0,
@@ -41256,7 +41198,7 @@
       "in": {
        "type": "wipe-right",
        "dur": 450,
-       "delay": 228
+       "delay": 204
       },
       "out": {
        "type": "fade",
@@ -41276,7 +41218,7 @@
      "mask": "assets/Name Plate Solo (New)/Rectangle 897 mask.svg"
     },
     {
-     "id": "lnp12",
+     "id": "lnp10",
      "name": "Logo",
      "type": "image",
      "opacity": 1.0,
@@ -41287,7 +41229,7 @@
       "in": {
        "type": "scale",
        "dur": 450,
-       "delay": 200
+       "delay": 176
       },
       "out": {
        "type": "fade",
@@ -45568,7 +45510,7 @@
    "2319be821d8e3799"
   ],
   "Name Plate Solo (New)": [
-   "4b481e104c8b9f3a"
+   "dc79ee337caad14b"
   ]
  },
  "pack_removed": [

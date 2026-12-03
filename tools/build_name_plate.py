@@ -42,7 +42,7 @@ NAMES = {
     "Rectangle 901": "Line left", "Rectangle 902": "Line right", "Rectangle 886": "Plate",
     "CHRONO": "Caster 1", "@CHRONOCREATIVE": "Caster 1 handle",
     "Rectangle 889": "Logo frame", "Rectangle 903": "Line top", "Rectangle 905": "Line bottom",
-    "Rectangle 897": "Line plate end", "Rectangle 906": "Logo",
+    "Rectangle 897": "Line plate end", "Rectangle 906": "Logo", "image 15": "Logo box",
 }
 TEXT_X, TEXT_W = 862, 340          # (the names centred on the plate's box, 847-1207, not cut off)
 
