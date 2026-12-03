@@ -69,6 +69,7 @@ def shell_url():
 # How long a HUD keeps its place on the engine after it last sent (another
 # copy of the same HUD is turned away meanwhile).
 FEED_HOLD = 12
+FEED_QUIET = 6   # (a HUD sends at least every 4 s: one quiet this long has stopped)
 # The game HUDs a Composer graphic can be added to (as their overlay): game -> the HUD's name.
 HUD_LOOK_GAMES = {"rl": "Rocket League HUD"}
 
@@ -757,14 +758,28 @@ class Engine:
         rows = [["Field", "Value"]] + [[str(k)[:80], "" if v is None else str(v)[:500]] for k, v in fields.items()]
         old = self.feeds.get(name)
         hud_id = str(body.get("hud_id") or "")[:40]
-        if old and time.time() - old["at"] < FEED_HOLD and (
-                (old.get("hud_id") != hud_id) if (hud_id and old.get("hud_id")) else (old["from"] != client)):
+        run = str(body.get("run") or "")[:40]   # (this copy of the HUD, while it runs)
+        if old and run and old.get("run") and old.get("hud_id") == hud_id and old["run"] != run:
+            # Two copies of the same HUD (the same settings, so the same ID: a
+            # second SCC Broadcast Engine opened, or one left running): each
+            # sending its own series score, Global's flipped between the two
+            # several times a second. The first keeps the engine; a HUD that was
+            # restarted takes over once the old copy has gone quiet.
+            other = time.time() - old["at"] < FEED_QUIET
+        elif old:
+            other = time.time() - old["at"] < FEED_HOLD and (
+                (old.get("hud_id") != hud_id) if (hud_id and old.get("hud_id")) else (old["from"] != client))
+        else:
+            other = False
+        if other:
             # Another copy of this HUD is sending here: the first one keeps the engine.
             if time.time() - self._turned_away.get((name, client), 0) > 60:
                 self._turned_away[(name, client)] = time.time()
                 log(f"Turned away a second {name} from {client}: the one on {old['from']} is connected", "warn")
-            raise Paired(f"This GFX Engine ({self.name()}) already has a {name} connected, from {old['from']}. "
-                         f"Disconnect that one first.", "taken")
+            twin = run and old.get("run") and old.get("hud_id") == hud_id
+            raise Paired(f"This GFX Engine ({self.name()}) already has a {name} connected, from {old['from']}"
+                         + (" (another copy of this same HUD: is SCC Broadcast Engine open twice on that PC? "
+                            "Close the extra one)." if twin else ". Disconnect that one first."), "taken")
         try:
             protocol = int(body.get("protocol") or 0)
         except (TypeError, ValueError):
@@ -775,7 +790,7 @@ class Engine:
         was_live = self.stats.live()
         self.feeds[name] = {"rows": rows, "from": client, "game": str(body.get("game") or ""), "at": time.time(),
                             "hud": self._hud_pages(name, body.get("hud"), client), "hud_id": hud_id,
-                            "look_rev": fields.get("look_rev"), "protocol": protocol}
+                            "look_rev": fields.get("look_rev"), "protocol": protocol, "run": run}
         if self.feeds[name]["hud"] != (old or {}).get("hud"):
             self.feeds_rev += 1
             self._add_hud_graphics(name, self.feeds[name]["hud"])

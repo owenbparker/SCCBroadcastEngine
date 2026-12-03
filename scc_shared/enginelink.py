@@ -226,6 +226,7 @@ class EngineLink:
         self.key = saved.get("key") or ""               # its pairing code (an engine on another PC can ask for it)
         same_pc = saved.get("hud_pc") == socket.gethostname()   # (settings copied from another PC: a new ID)
         self.hud_id = (saved.get("hud_id") if same_pc else "") or uuid.uuid4().hex[:16]   # this HUD, to the engine
+        self.run_id = uuid.uuid4().hex[:12]   # this copy of it, while it runs (two copies don't both send)
         self._looked_at = 0.0      # when it last looked for its engine at another address
         self.ok = False            # the last send got through
         self.error = ""
@@ -517,7 +518,7 @@ class EngineLink:
             mine = snap.get("series") or {}
             body = {"source": self.source, "game": self.game, "fields": snap.get("fields") or {},
                     "series": _scores_only(mine), "hud": snap.get("hud"),
-                    "engine": self.engine_id, "hud_id": self.hud_id, "protocol": PROTOCOL}
+                    "engine": self.engine_id, "hud_id": self.hud_id, "run": self.run_id, "protocol": PROTOCOL}
             if "gameflow" in snap:      # (CoD: Hardpoint / Hijack's score over time)
                 body["gameflow"] = snap["gameflow"]
             if body == self._last_body and time.time() - self.sent_at < 4:
