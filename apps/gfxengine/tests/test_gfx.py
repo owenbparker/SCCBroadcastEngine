@@ -1825,6 +1825,51 @@ class EnginePairingTests(unittest.TestCase):
         self.assertTrue(json.loads(urllib.request.urlopen(req, timeout=5).read())["ok"])
 
 
+    def test_two_copies_of_one_hud_dont_fight_over_the_score(self):
+        """Two copies of one HUD on one PC (the same settings, so the same HUD
+        ID: one left running when SCC Broadcast Engine was opened twice...),
+        each with its own series score: the first keeps the engine, and Global's
+        score doesn't flip between theirs."""
+        link = self._link()
+        e, url = self._engine(8797)
+        e.set_global({"left": {"name": "MU", "score": 0}, "right": {"name": "SCC", "score": 0}})
+        store = {"saved": {"url": url, "connected": True, "hud_id": "same", "hud_pc": link.socket.gethostname()}}
+        scores = {"a": [0, 0], "b": [1, 2]}
+        ticks = {"a": 0, "b": 0}
+
+        def make(k):
+            def snapshot():
+                ticks[k] += 1   # (live: the fields change every send)
+                return {"fields": {"Tick": ticks[k]},
+                        "series": {"left": {"score": scores[k][0]}, "right": {"score": scores[k][1]}, "best_of": 5}}
+
+            def apply_global(g, fetch):
+                scores[k] = [g["left"]["score"], g["right"]["score"]]
+                return "teams"
+            hud = link.EngineLink("VALORANT HUD", "valorant", snapshot, apply_global, load=lambda: dict(store["saved"]),
+                                  save=lambda d: None)
+            hud.every = 0.1
+            self.addCleanup(hud.stop)
+            return hud
+
+        a = make("a")
+        self.assertTrue(self._wait(lambda: a.ok))
+        b = make("b")
+        self.assertEqual(a.hud_id, b.hud_id)
+        seen = set()
+        end = time.time() + 3
+        while time.time() < end:
+            g = e.global_config()
+            seen.add((g["left"]["score"], g["right"]["score"]))
+            time.sleep(0.02)
+        self.assertEqual(seen, {(0, 0)})
+        self.assertFalse(b.ok)
+        self.assertIn("already has", b.error)
+        # The first copy closed: the other one takes over once it's gone quiet.
+        a.stop()
+        self.assertTrue(self._wait(lambda: b.ok, 20), b.error)
+
+
 class PairingCodeTests(unittest.TestCase):
     """Other PCs (and other web pages) need the engine's pairing code to change
     anything; outputs and the engine's own PC don't."""

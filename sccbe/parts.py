@@ -268,7 +268,17 @@ class Part:
         args = parser.parse_args([])
         build = getattr(main, "build_engine", None) or main.build_app
         app = build(args)
-        importlib.import_module(f"{self.package}.app").start(app)
+        try:
+            importlib.import_module(f"{self.package}.app").start(app)
+        except BaseException:
+            # (its link to the GFX Engine started with it: left running, a HUD
+            # that couldn't start kept sending its old series score, and Global's
+            # flipped between it and the one that's on)
+            try:
+                app.stop()
+            except Exception:
+                pass
+            raise
         return app
 
     def _read_port(self):
