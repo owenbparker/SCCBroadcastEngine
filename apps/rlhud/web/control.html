@@ -8,7 +8,7 @@
 <style>
   @font-face { font-family: "Inter"; src: url("fonts/Inter.ttf") format("truetype"); font-weight: 100 900; }
   :root { --bg: #0e1012; --panel: #171a1d; --line: #2a2f34; --text: #e8eaed; --muted: #8b939b;
-          --left: #1d5fd6; --right: #d1892b; --accent: #31c392; }
+          --left: #1ba9f5; --right: #f26522; --accent: #31c392; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Inter", system-ui, sans-serif; }
   html, body { height: 100%; }
@@ -165,8 +165,13 @@
 <div class="layout">
 <main>
   <section class="wide" data-page="teams">
-    <div class="h2row"><h2>Teams</h2><button id="swap-sides" title="The teams change sides: names, tricodes, regions, logos and games won (blue stays blue)">⇄ Swap sides</button></div>
+    <div class="h2row"><h2>Teams</h2><button id="swap-sides" title="The teams change sides: names, tricodes, regions, logos and games won. A team on Blue #1BA9F5 / Orange #F26522 takes its new side's colour; a team's own colour goes with it">⇄ Swap sides</button></div>
     <div class="teams" id="teams"></div>
+    <div class="checks" style="margin-top:10px">
+      <label><input type="checkbox" data-auto="sides"> Read which team is on Blue and Orange from the game (team names and players) and swap to match</label>
+      <label><input type="checkbox" data-auto="wins"> When a game ends, give the team whose colour won a game in the series</label>
+    </div>
+    <p class="note" style="margin-top:4px">A game is counted once. The − / + buttons still correct the series by hand.</p>
   </section>
   <section data-page="tournament">
     <h2>Series &amp; scorebug</h2>
@@ -318,6 +323,8 @@ const config = changes => post("/api/config", changes);
 const setIfIdle = (el, v) => { if (document.activeElement !== el && el.value !== String(v)) el.value = v; };
 
 $("swap-sides").onclick = () => post("/api/swap", {});
+for (const el of document.querySelectorAll("[data-auto]"))
+  el.onchange = () => config({ auto_series: { [el.dataset.auto]: el.checked } });
 $("clear-stats").onclick = () => post("/api/clear-stats", {});
 
 function buildTeams() {
@@ -363,7 +370,7 @@ function apply(s) {
         const opts = '<option value="">No logo</option>' + s.logos.map(l => `<option value="${l}">${l.split("/").pop()}</option>`).join("");
         if (el.dataset.opts !== opts) { el.innerHTML = opts; el.dataset.opts = opts; }
       }
-      setIfIdle(el, t[el.dataset.k] || (el.type === "color" ? "#000000" : ""));
+      setIfIdle(el, t[el.dataset.k] || (el.type === "color" ? (box.dataset.side === "left" ? "#1ba9f5" : "#f26522") : ""));
     }
     const img = box.querySelector("img");
     if (t.logo) img.src = t.logo; else img.removeAttribute("src");
@@ -377,6 +384,7 @@ function apply(s) {
   setIfIdle($("api-host"), cfg.stats_api.host);
   setIfIdle($("api-port"), cfg.stats_api.port);
   for (const el of document.querySelectorAll("[data-show]")) el.checked = cfg.show[el.dataset.show] !== false;
+  for (const el of document.querySelectorAll("[data-auto]")) el.checked = (cfg.auto_series || {})[el.dataset.auto] !== false;
   // Live data.
   const st = app.stats;
   $("reader").classList.toggle("reading", !!st.read);

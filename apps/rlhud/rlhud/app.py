@@ -17,13 +17,14 @@ from urllib.parse import parse_qs, unquote, urlparse
 from scc_shared import remoteaccess   # (browser control from another device)
 from . import appearance, look, statsapi, startpick
 from .cams import CamHub, cam_links
-from .config import DATA_DIR, LOGO_DIR, SPONSOR_DIR, WEB_DIR, web_file
+from .config import DATA_DIR, LOGO_DIR, SIDE_COLOURS, SPONSOR_DIR, WEB_DIR, is_side_colour, web_file
 from .replaystinger import ReplayStinger
 from hudbuilder import embed as hud_builder
 from hudbuilder import hudedit   # (HUD Builder > Game HUDs: changes saved over this HUD's pages)
 from .demo import DemoMatch
 from .enginelink import EngineLink, save_logo_bytes, save_sponsors
 from .game import GameState
+from .series import SeriesWatch
 from .log import log, since
 from .updater import Updater, clean_up_old_update
 
@@ -72,6 +73,11 @@ class HudApp:
         self.look = look.LookSync(DATA_DIR, self.engine, self.changed)
         # NEW GERRIT's replay stinger: your own, else the engine's "Replay stinger", else the built-in one.
         self.stinger = ReplayStinger(self.config, self.engine, self.changed)
+        # Which team is on Blue / Orange, and a won game into the series, read from the game.
+        # (its swap in the background: the engine's Global swaps too, over the network)
+        swap = lambda: threading.Thread(target=self.swap_sides, daemon=True, name="auto-swap").start()
+        self.series = SeriesWatch(self.config, swap, log, changed=self.changed,
+                                  global_teams=lambda: self.engine.engine_global if self.engine.connected else None)
         if demo:
             self.set_demo(True)
 
@@ -93,6 +99,11 @@ class HudApp:
     def feed(self, event, data, source):
         self.last_source = source
         self.state.apply(event, data)
+        if source != "demo" and not self.demo:   # (the demo match never touches the real series)
+            try:
+                self.series.feed(event, data, self.state)
+            except Exception as e:
+                log(f"Couldn't read the sides / series from the game: {e}", "warn")
         with self._cond:
             self._cond.notify_all()
 
@@ -427,13 +438,22 @@ class HudApp:
         regions, logos, colours and games won (a team keeps its colour, as the
         engine's Global teams do when they swap)."""
         cfg = self.config.get()
-        self.config.update({"left": dict(cfg["right"]), "right": dict(cfg["left"])})
+        left, right = dict(cfg["right"]), dict(cfg["left"])
+        # A team on its side's colour (Blue #1BA9F5 / Orange #F26522) takes the
+        # colour of the side it's on now; a team's own colour goes with it.
+        recolour = {}
+        for side, team in (("left", left), ("right", right)):
+            if is_side_colour(team.get("color")) and team.get("color") != SIDE_COLOURS[side]:
+                team["color"] = recolour[side] = SIDE_COLOURS[side]
+        self.config.update({"left": left, "right": right})
         g = self._global_colours
         g["left"], g["right"] = g.get("right"), g.get("left")
         log(f"Sides swapped: {cfg['right']['name'] or 'orange team'} on blue")
         self.changed()
         if engine:   # (connected: the GFX Engine's Global teams swap too, as the HUD follows them)
             self.engine.swap_global()
+        if recolour:   # (and Global's colours for those sides, as the HUD shows them)
+            self.colours_changed({s: {"color": c} for s, c in recolour.items()})
 
     def changed(self):
         with self._cond:

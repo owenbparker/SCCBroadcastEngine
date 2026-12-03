@@ -34,9 +34,18 @@ DEFAULTS = {
     "observer_url": "",
     "overlay_screen": 0,
 
-    # The teams: blue (left) and orange (right), as the game has them.
-    "left": {"name": "TEAM FALCONS", "tricode": "FLCN", "region": "MENA2", "logo": "", "color": "#1d5fd6", "wins": 2},
-    "right": {"name": "NRG", "tricode": "NRG", "region": "NA1", "logo": "", "color": "#d1892b", "wins": 1},
+    # The teams: blue (left) and orange (right), as the game has them. A team
+    # on its side's colour (SIDE_COLOURS) shows the colour of whichever side
+    # it's on; another colour goes with the team.
+    "left": {"name": "TEAM FALCONS", "tricode": "FLCN", "region": "MENA2", "logo": "", "color": "#1BA9F5", "wins": 2},
+    "right": {"name": "NRG", "tricode": "NRG", "region": "NA1", "logo": "", "color": "#F26522", "wins": 1},
+    # Read from the game (rlhud/series.py): which team is on Blue / Orange
+    # (sides), and a game won for the team whose colour won it (wins).
+    "auto_series": {"sides": True, "wins": True},
+    # The game last given a win ({"match": MatchGuid, "side", "at"}): not counted twice.
+    "last_game_won": {},
+    # The players seen with each team (by team name), for telling which side it's on.
+    "lineups": {},
     "best_of": 7,
     # The scorebug's header: the event (shown with the team names) and the stage.
     "event": "ROCKET LEAGUE 2026 WORLD CHAMPIONSHIP",
@@ -75,6 +84,17 @@ DEFAULTS = {
     "gfx_engine": {"url": "", "name": "", "connected": False},
 }
 
+# The sides' own colours (owen, 2026-12-03): Blue #1BA9F5 (left), Orange #F26522 (right).
+SIDE_COLOURS = {"left": "#1BA9F5", "right": "#F26522"}
+# A Colour box on one of these is "the side's colour", not the team's own:
+# the sides' colours, the HUD's first defaults, or empty.
+SIDE_LIKE = {"", "#1ba9f5", "#f26522", "#1d5fd6", "#d1892b"}
+
+
+def is_side_colour(value):
+    return str(value or "").strip().lower() in SIDE_LIKE
+
+
 _lock = threading.Lock()
 
 
@@ -95,6 +115,12 @@ class Config:
         if os.path.exists(path):
             with open(path, encoding="utf-8") as f:
                 self.data = _merge(DEFAULTS, json.load(f))
+            # (a box on the HUD's first defaults, or on the other side's colour
+            # from an older swap: the side's own colour now)
+            for side in ("left", "right"):
+                team = self.data.get(side)
+                if isinstance(team, dict) and team.get("color") and is_side_colour(team["color"]):
+                    team["color"] = SIDE_COLOURS[side]
         self.version = 0
 
     def get(self):
@@ -104,6 +130,15 @@ class Config:
     def update(self, changes):
         with _lock:
             self.data = _merge(self.data, changes)
+            self.version += 1
+            snapshot = copy.deepcopy(self.data)
+        self.save(snapshot)
+        return snapshot
+
+    def replace(self, key, value):
+        """One setting replaced whole (update() merges dicts into what's there)."""
+        with _lock:
+            self.data[key] = copy.deepcopy(value)
             self.version += 1
             snapshot = copy.deepcopy(self.data)
         self.save(snapshot)

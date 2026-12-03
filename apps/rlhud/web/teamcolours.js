@@ -1,15 +1,17 @@
 // The teams' colours on the HUD: the Colour boxes on Players & Teams (the
 // left / blue team and the right / orange team). Each design calls
 // RLColours.apply(config, ["#blue", "#orange"]) with its own blue and orange,
-// used while a box is empty (or still on the old default). It sets, on the page:
+// used while a box is empty or on a side's colour (see SIDE below). It sets, on the page:
 //   --blue / --orange          the team colour (fills: name bars, scores, edges)
 //   --blue-ink / --orange-ink  text on that colour (white, or dark on a light colour)
 //   --blue-hi / --orange-hi    the colour lifted so it shows on the dark panels
 // and returns { left: {c, ink, hi}, right: {...} } for things drawn in script.
 (function () {
   "use strict";
-  // (the HUD's first defaults: a box still on these hasn't been picked)
-  const OLD = ["#1d5fd6", "#d1892b"];
+  // A box on one of these hasn't been given the team's own colour: the sides'
+  // colours (Blue #1BA9F5, Orange #F26522) and the HUD's first defaults. The
+  // side's own colour (the design's) shows, whichever side the team is on.
+  const SIDE = ["#1ba9f5", "#f26522", "#1d5fd6", "#d1892b"];
   const DARK = "#0a0e14";
 
   function rgb(hex) {
@@ -27,9 +29,9 @@
   const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
   const mix = (c, to, t) => c.map((v, i) => v + (to[i] - v) * t);
 
-  function one(value, fallback, old) {
+  function one(value, fallback) {
     let c = rgb(value);
-    if (!c || hex(c) === old) c = rgb(fallback);
+    if (!c || SIDE.includes(hex(c))) c = rgb(fallback);
     const L = lum(c);
     // Text on the colour: white, as the design has it, unless the colour is so
     // light (yellow, white, light grey...) that white won't read on it.
@@ -43,8 +45,8 @@
   let last = "";
   function apply(cfg, defaults) {
     cfg = cfg || {};
-    const left = one((cfg.left || {}).color, defaults[0], OLD[0]);
-    const right = one((cfg.right || {}).color, defaults[1], OLD[1]);
+    const left = one((cfg.left || {}).color, defaults[0]);
+    const right = one((cfg.right || {}).color, defaults[1]);
     const key = JSON.stringify([left, right]);
     if (key !== last) {
       last = key;
