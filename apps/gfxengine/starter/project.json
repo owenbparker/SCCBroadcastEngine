@@ -40914,6 +40914,341 @@
    "kind": "lower third"
   },
   {
+   "id": "cnameplate2",
+   "name": "Name Plate Solo (New)",
+   "layer": 0,
+   "width": 1920,
+   "height": 1080,
+   "kind": "lower third",
+   "animFrom": "Name Plate Solo",
+   "layers": [
+    {
+     "id": "lnp01",
+     "name": "Logo box",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "",
+     "anim": {
+      "in": {
+       "type": "scale",
+       "dur": 450,
+       "delay": 152
+      },
+      "out": {
+       "type": "fade",
+       "dur": 250,
+       "delay": 0
+      }
+     },
+     "x": 717.0,
+     "y": 899.0,
+     "w": 130.0,
+     "h": 130.0,
+     "rotation": 0,
+     "src": "assets/Name Plate Solo (New)/image 15.png",
+     "fit": "fill",
+     "loop": true
+    },
+    {
+     "id": "lnp02",
+     "name": "Line left",
+     "type": "rect",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "",
+     "anim": {
+      "in": {
+       "type": "wipe-right",
+       "dur": 450,
+       "delay": 84
+      },
+      "out": {
+       "type": "fade",
+       "dur": 250,
+       "delay": 0
+      }
+     },
+     "x": 665.5,
+     "y": 962.5,
+     "w": 65.0,
+     "h": 2.0,
+     "rotation": 90.0,
+     "fill": "#eda81f",
+     "radius": 0.0,
+     "stroke": "#ffffff",
+     "strokeWidth": 0,
+     "mask": "assets/Name Plate Solo (New)/Rectangle 901 mask.svg"
+    },
+    {
+     "id": "lnp03",
+     "name": "Line right",
+     "type": "rect",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "",
+     "anim": {
+      "in": {
+       "type": "wipe-right",
+       "dur": 450,
+       "delay": 192
+      },
+      "out": {
+       "type": "fade",
+       "dur": 250,
+       "delay": 0
+      }
+     },
+     "x": 1193.5,
+     "y": 962.5,
+     "w": 65.0,
+     "h": 2.0,
+     "rotation": 90.0,
+     "fill": "#eda81f",
+     "radius": 0.0,
+     "stroke": "#ffffff",
+     "strokeWidth": 0,
+     "mask": "assets/Name Plate Solo (New)/Rectangle 902 mask.svg"
+    },
+    {
+     "id": "lnp04",
+     "name": "Plate",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "",
+     "anim": {
+      "in": {
+       "type": "scale",
+       "dur": 450,
+       "delay": 212
+      },
+      "out": {
+       "type": "fade",
+       "dur": 250,
+       "delay": 0
+      }
+     },
+     "x": 847.0,
+     "y": 899.0,
+     "w": 360.0,
+     "h": 130.0,
+     "rotation": 0,
+     "src": "assets/Name Plate Solo (New)/Rectangle 886.png",
+     "fit": "fill",
+     "loop": true
+    },
+    {
+     "id": "lnp05",
+     "name": "Caster 1 handle",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "Caster 1 handle",
+     "anim": {
+      "in": {
+       "type": "slide-up",
+       "dur": 450,
+       "delay": 306
+      },
+      "out": {
+       "type": "fade",
+       "dur": 250,
+       "delay": 0
+      }
+     },
+     "x": 862,
+     "y": 977.45,
+     "w": 340,
+     "h": 34.3,
+     "rotation": 0,
+     "text": "@HANDLE",
+     "font": "BarlowCondensed-Regular",
+     "size": 28.59,
+     "color": "#ffffff",
+     "align": "center",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": false,
+     "smallCaps": false,
+     "lineHeight": 1.2,
+     "fit": "shrink",
+     "weight": 400,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 20.01
+    },
+    {
+     "id": "lnp06",
+     "name": "Caster 1",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "Caster 1",
+     "anim": {
+      "in": {
+       "type": "slide-up",
+       "dur": 450,
+       "delay": 294
+      },
+      "out": {
+       "type": "fade",
+       "dur": 250,
+       "delay": 0
+      }
+     },
+     "x": 862,
+     "y": 931.0,
+     "w": 340,
+     "h": 53.0,
+     "rotation": 0,
+     "text": "CASTER NAME",
+     "font": "BioSans-BoldItalic",
+     "size": 42.88,
+     "color": "#ffffff",
+     "align": "center",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": false,
+     "smallCaps": false,
+     "lineHeight": 1.236,
+     "fit": "shrink",
+     "weight": 700,
+     "italic": true,
+     "scroll": 0,
+     "baseline": 29.16
+    },
+    {
+     "id": "lnp07",
+     "name": "Line top",
+     "type": "rect",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "",
+     "anim": {
+      "in": {
+       "type": "wipe-right",
+       "dur": 450,
+       "delay": 168
+      },
+      "out": {
+       "type": "fade",
+       "dur": 250,
+       "delay": 0
+      }
+     },
+     "x": 962.0,
+     "y": 891.0,
+     "w": 130.0,
+     "h": 2.0,
+     "rotation": -180.0,
+     "fill": "#eda81f",
+     "radius": 0.0,
+     "stroke": "#ffffff",
+     "strokeWidth": 0,
+     "mask": "assets/Name Plate Solo (New)/Rectangle 903 mask.svg"
+    },
+    {
+     "id": "lnp08",
+     "name": "Line bottom",
+     "type": "rect",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "",
+     "anim": {
+      "in": {
+       "type": "wipe-right",
+       "dur": 450,
+       "delay": 180
+      },
+      "out": {
+       "type": "fade",
+       "dur": 250,
+       "delay": 0
+      }
+     },
+     "x": 962.0,
+     "y": 1035.0,
+     "w": 130.0,
+     "h": 2.0,
+     "rotation": -180.0,
+     "fill": "#eda81f",
+     "radius": 0.0,
+     "stroke": "#ffffff",
+     "strokeWidth": 0,
+     "mask": "assets/Name Plate Solo (New)/Rectangle 905 mask.svg"
+    },
+    {
+     "id": "lnp09",
+     "name": "Line plate end",
+     "type": "rect",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "",
+     "anim": {
+      "in": {
+       "type": "wipe-right",
+       "dur": 450,
+       "delay": 204
+      },
+      "out": {
+       "type": "fade",
+       "dur": 250,
+       "delay": 0
+      }
+     },
+     "x": 1141.0,
+     "y": 963.0,
+     "w": 130.0,
+     "h": 2.0,
+     "rotation": 90.0,
+     "fill": "#eda81f",
+     "radius": 0.0,
+     "stroke": "#ffffff",
+     "strokeWidth": 0,
+     "mask": "assets/Name Plate Solo (New)/Rectangle 897 mask.svg"
+    },
+    {
+     "id": "lnp10",
+     "name": "Logo",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "Caster 1 logo",
+     "anim": {
+      "in": {
+       "type": "scale",
+       "dur": 450,
+       "delay": 176
+      },
+      "out": {
+       "type": "fade",
+       "dur": 250,
+       "delay": 0
+      }
+     },
+     "x": 740.0,
+     "y": 922.0,
+     "w": 85.0,
+     "h": 85.0,
+     "rotation": 0,
+     "src": "assets/Caster 1x lower third/SCS_WHITEBORDER.png",
+     "fit": "contain",
+     "loop": true
+    }
+   ]
+  },
+  {
    "id": "c76ed2c53",
    "name": "Recent results",
    "layer": 0,
@@ -45173,6 +45508,9 @@
    "be127a6166e9ea0a",
    "9b02f31ec7d34b8b",
    "2319be821d8e3799"
+  ],
+  "Name Plate Solo (New)": [
+   "dc79ee337caad14b"
   ]
  },
  "pack_removed": [
@@ -45202,6 +45540,7 @@
   "Head to head",
   "Group bracket E-H",
   "Game flow",
-  "CEN Desk Front TV"
+  "CEN Desk Front TV",
+  "Name Plate Solo (New)"
  ]
 }

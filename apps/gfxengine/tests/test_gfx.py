@@ -1,3 +1,4 @@
+import copy
 import io
 import json
 import os
@@ -2166,3 +2167,99 @@ class CasterVersionTests(unittest.TestCase):
             ws.close()
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+
+
+class NewNamePlateTests(unittest.TestCase):
+    """Name Plate Solo (New): animates like the workspace's Name Plate Solo,
+    and its 2 + 3 caster versions keep 20 px between the plates as drawn."""
+
+    def _solo(self):
+        A = lambda t, d, dl, ot="fade": {"in": {"type": t, "dur": d, "delay": dl, "ease": "linear"}, "out": {"type": ot, "dur": 250, "delay": 0}}
+        solo = blank_comp("Name Plate Solo")
+        solo["layers"] = [
+            blank_layer("rect", name="Box", x=700, y=900, w=520, h=120, anim=A("wipe-right", 600, 0, "wipe-left")),
+            blank_layer("rect", name="Accent", x=700, y=1018, w=520, h=4, anim=A("grow-x", 500, 250)),
+            blank_layer("image", name="Logo", x=710, y=910, w=100, h=100, field="Logo", anim=A("pop", 500, 300, "scale")),
+            blank_layer("text", name="Caster 1", x=830, y=915, w=380, h=55, size=48, field="Caster 1", anim=A("slide-left", 450, 420)),
+            blank_layer("text", name="Handle", x=830, y=970, w=380, h=35, size=26, field="Handle", anim=A("slide-left", 450, 520)),
+        ]
+        return solo
+
+    def test_starter_graphic(self):
+        with open(os.path.join(ROOT, "starter", "project.json"), encoding="utf-8") as f:
+            project = json.load(f)
+        comp = next(c for c in project["compositions"] if c["name"] == "Name Plate Solo (New)")
+        self.assertIn("Name Plate Solo (New)", project["pack_new"])
+        self.assertEqual(comp["animFrom"], "Name Plate Solo")
+        fields = {l["field"] for l in comp["layers"] if l.get("field")}
+        self.assertEqual(fields, {"Caster 1", "Caster 1 handle", "Caster 1 logo"})
+        for l in comp["layers"]:
+            for key in ("src", "mask"):
+                if l.get(key, "").startswith("assets/"):
+                    self.assertTrue(os.path.isfile(os.path.join(ROOT, "starter", l[key])), l[key])
+
+    def test_animations_follow_the_old_plate(self):
+        from gfxengine import pack
+        from gfxengine.project import copy_animations
+        tmp = tempfile.mkdtemp()
+        try:
+            new = blank_comp("Name Plate Solo (New)")
+            new["animFrom"] = "Name Plate Solo"
+            new["layers"] = [
+                blank_layer("image", name="Plate", x=847, y=899, w=360, h=130),
+                blank_layer("image", name="Logo frame", x=715, y=897, w=134, h=134),
+                blank_layer("text", name="Caster 1", x=862, y=931, w=340, h=53, size=43, field="Caster 1"),
+                blank_layer("text", name="Caster 1 handle", x=862, y=977, w=340, h=34, size=28, field="Caster 1 handle"),
+                blank_layer("rect", name="Line top", x=962, y=891, w=130, h=2),
+                blank_layer("image", name="Logo", x=740, y=922, w=85, h=85, field="Caster 1 logo"),
+            ]
+            solo = self._solo()
+            by = {l["name"]: l["anim"] for l in solo["layers"]}
+            got = copy.deepcopy(new)
+            self.assertEqual(copy_animations(got, solo), 6)
+            anims = {l["name"]: l["anim"] for l in got["layers"]}
+            self.assertEqual(anims["Plate"], by["Box"])
+            self.assertEqual(anims["Caster 1"], by["Caster 1"])
+            self.assertEqual(anims["Caster 1 handle"], by["Handle"])
+            self.assertEqual(anims["Logo"], by["Logo"])
+            self.assertEqual(anims["Logo frame"], by["Logo"])
+            self.assertEqual(anims["Line top"], by["Accent"])
+            # (a workspace with its own Name Plate Solo gets the new one animating like it)
+            starter = os.path.join(tmp, "starter")
+            os.makedirs(starter)
+            with open(os.path.join(starter, "project.json"), "w") as f:
+                json.dump({"compositions": [dict(new, id="cn")], "pack_new": [new["name"]],
+                           "pack_history": {new["name"]: [pack.signature(new)]}}, f)
+            ws = Workspace(os.path.join(tmp, "ws"), starter="")
+            # (made from the pack: it has one of the pack's graphics, "Other")
+            ws.data["compositions"] = [dict(solo, id="cs"), dict(blank_comp("Other"), id="co")]
+            ws.data.update(colours_linked=True, team_bars_linked=True)
+            with open(os.path.join(starter, "project.json")) as f:
+                p = json.load(f)
+            p["compositions"].append(dict(blank_comp("Other"), id="co"))
+            with open(os.path.join(starter, "project.json"), "w") as f:
+                json.dump(p, f)
+            before = json.dumps(ws.comp("cs"), sort_keys=True)
+            self.assertEqual(pack.upgrade(ws, starter), ["Name Plate Solo (New)"])
+            added = next(c for c in ws.data["compositions"] if c["name"] == "Name Plate Solo (New)")
+            self.assertEqual({l["name"]: l["anim"] for l in added["layers"]}, anims)
+            self.assertEqual(json.dumps(ws.comp("cs"), sort_keys=True), before)    # the old plate is as it was
+            # (and by hand in the Composer: "Animations from…")
+            other = ws.add_comp(copy.deepcopy(new))
+            self.assertEqual({l["name"]: l["anim"] for l in ws.copy_animations(other["id"], "cs")["layers"]}, anims)
+            ws.close()
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_turned_lines_count_as_drawn_for_the_gap(self):
+        from gfxengine.project import caster_version
+        comp = blank_comp("Name Plate Solo (New)")
+        comp["layers"] = [
+            blank_layer("rect", name="Box", x=715, y=899, w=492, h=130),
+            # (a 65 px line turned upright: 2 px wide where it's drawn, at x 697-699)
+            blank_layer("rect", name="Tick", x=665.5, y=962.5, w=65, h=2, rotation=90),
+        ]
+        duo = caster_version(comp, 2)
+        boxes = [l for l in duo["layers"] if l["name"] == "Box"]
+        ticks = [l for l in duo["layers"] if l["name"] == "Tick"]
+        self.assertEqual(ticks[1]["x"] + 32.5 - 1 - (boxes[0]["x"] + 492), 20)

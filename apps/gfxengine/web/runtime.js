@@ -23,7 +23,7 @@
     // (stands in for Brick, the Smash scoreboard's names, at Brick's size)
     ["Permanent Marker", "fonts/PermanentMarker-Regular.ttf", "400", "size-adjust:80%"],
     ...[400, 500, 700, 800, 900].map(w => ["Montserrat", `fonts/Montserrat-${w}.woff2`, String(w)]),
-    ...[500, 600, 700].map(w => ["Barlow Condensed", `fonts/BarlowCondensed-${w}.woff2`, String(w)]),
+    ...[400, 500, 600, 700].map(w => ["Barlow Condensed", `fonts/BarlowCondensed-${w}.woff2`, String(w)]),
     ...[700, 900].map(w => ["Vazirmatn", `fonts/Vazirmatn-${w}.woff2`, String(w)]),
     // (the SCC 2026 graphics' font: Footer, Caster, Head to Head...)
     ...[300, 700].map(w => ["Open Sauce One", `fonts/OpenSauceOne-${w}.woff2`, String(w)]),
@@ -37,6 +37,11 @@
     [/open.?sauce.*(light|thin|300)/i, "Open Sauce One", 300], [/open.?sauce/i, "Open Sauce One", 700],
     [/anton/i, "Anton", 400], [/brick/i, "Permanent Marker", 400],
     [/redzone|carbon|bebas|impact|oswald/i, "Bebas Neue", 400],
+    [/barlow.?condensed.*(extra.?bold|black)/i, "Barlow Condensed", 700], [/barlow.?condensed.*semi/i, "Barlow Condensed", 600],
+    [/barlow.?condensed.*bold/i, "Barlow Condensed", 700], [/barlow.?condensed.*medium/i, "Barlow Condensed", 500],
+    [/barlow.?condensed/i, "Barlow Condensed", 400],
+    // (Bio Sans, the new name plate's names: an Adobe font, where it isn't on the PC)
+    [/bio.?sans.*(black|heavy|extra.?bold)/i, "Montserrat", 900], [/bio.?sans.*bold/i, "Montserrat", 800], [/bio.?sans/i, "Montserrat", 500],
     [/neographik/i, "Montserrat", 800], [/bourgeois/i, "Barlow Condensed", 700], [/dharma.?gothic/i, "Bebas Neue", 400],
     [/(helvetica|arial|roboto|sf.?pro|segoe).*(black|heavy)/i, "Inter", 900],
     [/(helvetica|arial|roboto|sf.?pro|segoe).*bold/i, "Inter", 700],

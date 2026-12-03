@@ -23,7 +23,7 @@ import time
 
 from . import export
 from .log import log
-from .project import new_id
+from .project import copy_animations, new_id
 
 
 def signature(comp):
@@ -126,6 +126,15 @@ def upgrade(ws, starter):
                     fresh = copy.deepcopy(latest[name])
                     fresh["id"] = new_id("c")
                     copy_files(fresh, starter, ws)
+                    # (a new design of a graphic the workspace has: it animates like that one,
+                    # e.g. Name Plate Solo (New) like the workspace's own Name Plate Solo)
+                    like = (fresh.get("animFrom") or "").strip().lower()
+                    old = next((c for c in comps if like and (c.get("name") or "").strip().lower() == like), None)
+                    try:
+                        if old and copy_animations(fresh, old):
+                            log(f"{name}: animations copied from {old['name']}")
+                    except Exception as e:      # (never in the way of opening the workspace)
+                        log(f"{name}: couldn't copy the animations of {old['name']} ({e})")
                     comps.append(fresh)
                     done.append(name)
             if seen != list(ws.data.get("pack_seen") or []):
