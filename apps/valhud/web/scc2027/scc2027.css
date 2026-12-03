@@ -52,7 +52,7 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
    #373737 edge outside, a 1px line #373737 -> team colour toward the bar,
    TIMEOUTS in DIN 2014 Narrow Bold 20px, two dots (team colour = one left).
    Each sits in a clip box and slides out from under the bar. */
-#top .tos { top: 11px; width: 138px; height: 50px; overflow: hidden;
+#top .tos { top: 11px; width: 138px; height: 50px; overflow: hidden; z-index: -1;
   transition: left .5s cubic-bezier(.2, .8, .2, 1); }
 #top .tos.l { left: 407px; }
 #top .tos.r { left: 1375px; }
@@ -76,25 +76,37 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
 #top .tos .dot.used::after { display: none; }
 #top .tos.l .dot { left: 117px; }
 #top .tos.r .dot { left: 8px; }
-#top .ol { left: 545px; width: 830px; height: 1px; background: linear-gradient(90deg, var(--left), #fff 50%, var(--right)); }
-/* (the straight lines stop where the halves' rounded ends start, 10px in,
-   so they never poke out square past a rounded corner; the halves draw the
-   curve themselves. Clipped rather than shortened so the colours stay put.) */
-#top .ol { clip-path: inset(0 10px); }
-#top .ol.t { top: 0; }
-#top .ol.b { top: 71px; }
-#top .ol { transition: left .5s cubic-bezier(.2, .8, .2, 1), width .5s cubic-bezier(.2, .8, .2, 1); }
-#top.cond .ol { left: 710px; width: 501px; }
-#top .half.l { left: 545px; width: 345px; border-radius: 10px 0 0 10px;
-  background: linear-gradient(90deg, var(--left), #fff) 0 0 / calc(100% + 70px) 100% no-repeat; }
-#top .half.r { left: 1030px; width: 345px; border-radius: 0 10px 10px 0;
-  background: linear-gradient(270deg, var(--right), #fff) 100% 0 / calc(100% + 70px) 100% no-repeat; }
+/* The frame: owen's "Baked Large Bar" / "Baked Small Bar" figs (2026-12-02),
+   the outline and team-colour ends drawn as one picture (fig 624..1296 /
+   709..1212, a pixel outside the bar each side), so no line can run past a
+   rounded corner any more. The pictures are used as a mask: their shape
+   exactly, their colours from the teams (the figs' blue #66B5F4 / red
+   #EE5B58 are the left / right team colours): solid ends, the 1px outline
+   going team colour -> white in the middle -> team colour, over the hole too.
+   The ends are fixed 16px caps and the 1px lines between them stretch, so
+   the same art fits the longer live bar (544..1376) and slides with it to
+   the small bar. The element is where the old straight lines were (.ol), so
+   HUD Builder edits saved against the parts after it still find them. */
+#top .ol { top: 0; height: 72px; left: 544px; width: 832px; z-index: 1;
+  background: linear-gradient(90deg, var(--left) 0 12px, transparent 12px calc(100% - 12px), var(--right) calc(100% - 12px)),
+              linear-gradient(90deg, var(--left), #fff 50%, var(--right));
+  -webkit-mask: url("assets/topbar-large-l.png") 0 0 / 16px 72px no-repeat,
+                url("assets/topbar-mid.png") 16px 0 / calc(100% - 32px) 72px no-repeat,
+                url("assets/topbar-large-r.png") 100% 0 / 16px 72px no-repeat;
+  mask: url("assets/topbar-large-l.png") 0 0 / 16px 72px no-repeat,
+        url("assets/topbar-mid.png") 16px 0 / calc(100% - 32px) 72px no-repeat,
+        url("assets/topbar-large-r.png") 100% 0 / 16px 72px no-repeat;
+  transition: left .5s cubic-bezier(.2, .8, .2, 1), width .5s cubic-bezier(.2, .8, .2, 1); }
+#top.cond .ol { left: 709px; width: 503px;
+  -webkit-mask-image: url("assets/topbar-small-l.png"), url("assets/topbar-mid.png"), url("assets/topbar-small-r.png");
+  mask-image: url("assets/topbar-small-l.png"), url("assets/topbar-mid.png"), url("assets/topbar-small-r.png"); }
+#top .ol.b { display: none; }   /* (spare: keeps the parts after it where saved edits expect them) */
+#top .half.l { left: 545px; width: 345px; border-radius: 10px 0 0 10px; }
+#top .half.r { left: 1030px; width: 345px; border-radius: 0 10px 10px 0; }
 #top .half .fill { top: 1px; bottom: 1px; background: var(--navy); }
 #top .half.l .fill { left: 1px; right: 0; border-radius: 9px 0 0 9px; }
 #top .half.r .fill { left: 0; right: 1px; border-radius: 0 9px 9px 0; }
-#top .half .edge { top: 0; bottom: 0; width: 10px; }
-#top .half.l .edge { left: 0; background: var(--left); }
-#top .half.r .edge { right: 0; background: var(--right); }
+#top .half .edge { display: none; }   /* (the frame draws the team-colour ends) */
 #top .div { top: 1px; width: 1px; height: 70px; background: #fff; }
 #top .div.l { left: 829px; }
 #top .div.r { left: 1089px; }
@@ -116,7 +128,6 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
 #top .tri, #top .sub { transition: opacity .3s ease; }
 #top.cond .half.l { left: 710px; width: 180px; }
 #top.cond .half.r { width: 181px; }
-#top.cond .half .edge { width: 9px; }
 #top.cond .logo { top: 11px; width: 50px; height: 50px; }
 #top.cond .logo.l { left: 750px; }
 #top.cond .logo.r { left: 1121px; }
