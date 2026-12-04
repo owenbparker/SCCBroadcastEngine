@@ -289,7 +289,7 @@ class ServerTests(unittest.TestCase):
                 c = post("/api/swap", {})["config"]
                 self.assertEqual((c["left"]["name"], c["left"]["wins"], c["right"]["name"], c["right"]["tricode"]),
                                  ("NRG", 1, "SAINTS", "FLCN"))
-                self.assertEqual((c["left"]["color"], c["right"]["color"]), ("#d1892b", "#1d5fd6"))   # a team keeps its colour
+                self.assertEqual((c["left"]["color"], c["right"]["color"]), ("#1BA9F5", "#F26522"))   # side colours stay with the side
                 post("/api/swap", {})
                 post("/api/demo", {"on": True})
                 time.sleep(0.5)
@@ -390,7 +390,7 @@ class EngineLinkTests(unittest.TestCase):
                         self.assertEqual(f.read(), logo)
 
                     # Colours: the HUD's Colour boxes aren't overwritten just by taking Global in...
-                    self.assertEqual((c["left"]["color"], c["right"]["color"]), ("#1d5fd6", "#d1892b"))
+                    self.assertEqual((c["left"]["color"], c["right"]["color"]), ("#1BA9F5", "#F26522"))
                     # ...a box changed here goes to Global...
                     app.colours_changed({"left": {"color": "#ff0000"}})
                     deadline = time.time() + 5
@@ -402,7 +402,7 @@ class EngineLinkTests(unittest.TestCase):
                     colours["right"] = "#00ff00"
                     app.engine.use_global()
                     c = cfg.get()
-                    self.assertEqual((c["left"]["color"], c["right"]["color"]), ("#1d5fd6", "#00ff00"))   # (left: the box's own colour, not taken back)
+                    self.assertEqual((c["left"]["color"], c["right"]["color"]), ("#1BA9F5", "#00ff00"))   # (left: the box's own colour, not taken back)
                 finally:
                     app.stop()
                     server.shutdown()
@@ -511,3 +511,129 @@ class BoostZeroTest(unittest.TestCase):
         g = GameState()
         g.apply("UpdateState", {"Players": [{"Name": "A", "TeamNum": 0}, {"Name": "B", "TeamNum": 1, "Boost": 0}]}, now=1)
         self.assertEqual([p["boost"] for p in g.snapshot(now=1)["players"]], [0, 0])
+
+
+class SeriesFromTheGameTests(unittest.TestCase):
+    """owen 2026-12-03: Blue #1BA9F5 / Orange #F26522; which team is on which
+    side read from the game; the colour that won a game gives that team a win."""
+
+    def setUp(self):
+        from rlhud.series import SeriesWatch
+        self.tmp = tempfile.TemporaryDirectory()
+        self.cfg = Config(os.path.join(self.tmp.name, "config.json"))
+        self.cfg.update({"left": {"name": "SAINTS", "tricode": "SNT", "wins": 0},
+                         "right": {"name": "FUEL", "tricode": "FUEL", "wins": 0}, "best_of": 5})
+        self.swaps = 0
+        self.global_teams = None
+
+        def swap():
+            self.swaps += 1
+            c = self.cfg.get()
+            self.cfg.update({"left": dict(c["right"]), "right": dict(c["left"])})
+        self.watch = SeriesWatch(self.cfg, swap, lambda *a: None, global_teams=lambda: self.global_teams)
+        self.state = GameState()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def send(self, event, data):
+        self.state.apply(event, data)
+        self.watch.feed(event, data, self.state)
+
+    def update(self, guid, blue, orange, names=("Blue", "Orange"), winner=False):
+        players = [{"Name": n, "TeamNum": 0} for n in blue] + [{"Name": n, "TeamNum": 1} for n in orange]
+        self.send("UpdateState", {"MatchGuid": guid, "Players": players, "Game": {
+            "Teams": [{"Name": names[0], "TeamNum": 0, "Score": 0}, {"Name": names[1], "TeamNum": 1, "Score": 0}],
+            "bHasWinner": winner}})
+
+    def test_default_colours(self):
+        c = self.cfg.get()
+        self.assertEqual((c["left"]["color"], c["right"]["color"]), ("#1BA9F5", "#F26522"))
+
+    def test_old_default_colours_become_the_side_colours(self):
+        path = os.path.join(self.tmp.name, "old.json")
+        with open(path, "w") as f:
+            json.dump({"left": {"color": "#d1892b"}, "right": {"color": "#1d5fd6"}}, f)
+        c = Config(path).get()
+        self.assertEqual((c["left"]["color"], c["right"]["color"]), ("#1BA9F5", "#F26522"))
+        with open(path, "w") as f:
+            json.dump({"left": {"color": "#ff0000"}, "right": {"color": ""}}, f)
+        c = Config(path).get()
+        self.assertEqual((c["left"]["color"], c["right"]["color"]), ("#ff0000", ""))   # (a picked colour stays)
+
+    def test_win_goes_to_the_winning_colour_once(self):
+        self.send("MatchCreated", {"MatchGuid": "G1"})
+        self.update("G1", ["a"], ["b"])
+        self.send("MatchEnded", {"MatchGuid": "G1", "WinnerTeamNum": 1})
+        self.send("MatchEnded", {"MatchGuid": "G1", "WinnerTeamNum": 1})   # (again: not counted twice)
+        c = self.cfg.get()
+        self.assertEqual((c["left"]["wins"], c["right"]["wins"]), (0, 1))
+        # A restart of the app on the end screen: still once (the game is remembered).
+        from rlhud.series import SeriesWatch
+        again = SeriesWatch(Config(self.cfg.path), lambda: None, lambda *a: None)
+        again.feed("MatchEnded", {"MatchGuid": "G1", "WinnerTeamNum": 1}, self.state)
+        self.assertEqual(Config(self.cfg.path).get()["right"]["wins"], 1)
+        # A fix by hand stands; the next game counts.
+        self.cfg.update({"right": {"wins": 0}, "left": {"wins": 1}})
+        self.send("MatchCreated", {"MatchGuid": "G2"})
+        self.send("MatchEnded", {"MatchGuid": "G2", "WinnerTeamNum": 0})
+        c = self.cfg.get()
+        self.assertEqual((c["left"]["wins"], c["right"]["wins"]), (2, 0))
+
+    def test_no_win_past_the_series_or_when_off(self):
+        self.cfg.update({"left": {"wins": 3}})
+        self.send("MatchEnded", {"MatchGuid": "G1", "WinnerTeamNum": 1})
+        self.assertEqual(self.cfg.get()["right"]["wins"], 0)
+        self.cfg.update({"left": {"wins": 0}, "auto_series": {"wins": False}})
+        self.send("MatchEnded", {"MatchGuid": "G2", "WinnerTeamNum": 0})
+        self.assertEqual(self.cfg.get()["left"]["wins"], 0)
+
+    def test_sides_from_the_players_seen_last_game(self):
+        self.send("MatchCreated", {"MatchGuid": "G1"})
+        self.update("G1", ["saint1", "saint2"], ["fuel1", "fuel2"])
+        self.assertEqual(self.swaps, 0)   # (nothing known yet)
+        self.send("MatchEnded", {"MatchGuid": "G1", "WinnerTeamNum": 0})   # SAINTS on Blue win
+        self.assertEqual(self.cfg.get()["left"]["wins"], 1)
+        # Game 2: the teams changed colours in the game.
+        self.send("MatchCreated", {"MatchGuid": "G2"})
+        self.update("G2", ["Fuel1", "fuel2"], ["saint1", "saint2"])
+        self.update("G2", ["Fuel1", "fuel2"], ["saint1", "saint2"])
+        self.assertEqual(self.swaps, 1)
+        c = self.cfg.get()
+        self.assertEqual((c["left"]["name"], c["right"]["name"]), ("FUEL", "SAINTS"))
+        # Orange (SAINTS now) wins: their second game.
+        self.send("MatchEnded", {"MatchGuid": "G2", "WinnerTeamNum": 1})
+        c = self.cfg.get()
+        self.assertEqual((c["left"]["wins"], c["right"]["wins"]), (0, 2))
+
+    def test_sides_from_team_names_and_global_rosters(self):
+        self.send("MatchCreated", {"MatchGuid": "G1"})
+        self.update("G1", ["x"], ["y"], names=("FUEL", "Saints"))
+        self.assertEqual(self.swaps, 1)
+        # Global's rosters: the players on Blue are the left team's -> stays.
+        self.global_teams = {"left": {"name": "FUEL", "players": [{"ign": "x"}]},
+                             "right": {"name": "SAINTS", "players": [{"ign": "y"}]}}
+        self.send("MatchCreated", {"MatchGuid": "G2"})
+        self.update("G2", ["x"], ["y"])
+        self.assertEqual(self.swaps, 1)
+        self.send("MatchCreated", {"MatchGuid": "G3"})
+        self.update("G3", ["y"], ["x"])
+        self.assertEqual(self.swaps, 2)
+
+
+class SwapColourTests(unittest.TestCase):
+    def test_side_colour_stays_with_side_own_colour_goes_with_team(self):
+        from rlhud import app as app_mod
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Config(os.path.join(tmp, "config.json"))
+            app = app_mod.HudApp(cfg)
+            try:
+                app.swap_sides(engine=False)
+                c = cfg.get()
+                self.assertEqual((c["left"]["color"], c["right"]["color"]), ("#1BA9F5", "#F26522"))
+                cfg.update({"left": {"color": "#ff0000"}})
+                app.swap_sides(engine=False)
+                c = cfg.get()
+                self.assertEqual((c["left"]["color"], c["right"]["color"]), ("#1BA9F5", "#ff0000"))
+            finally:
+                app.stop()

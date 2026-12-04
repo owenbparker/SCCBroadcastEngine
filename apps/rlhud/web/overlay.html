@@ -19,7 +19,7 @@
 <style>
   @font-face { font-family: "RL"; src: url("fonts/Saira-ExtraBoldItalic.ttf"); font-weight: 800; font-style: italic; }
   @font-face { font-family: "RL"; src: url("fonts/Saira-SemiBoldItalic.ttf"); font-weight: 600; font-style: italic; }
-  :root { --blue: #1d5fd6; --orange: #d1892b; --panel: rgba(18, 19, 23, .94); --panel-solid: #121317;
+  :root { --blue: #1ba9f5; --orange: #f26522; --panel: rgba(18, 19, 23, .94); --panel-solid: #121317;
           --track: #2b2d33; --ease: cubic-bezier(.2, .8, .2, 1); }
   html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
   body { font: italic 800 22px "RL", sans-serif; color: #fff; text-transform: uppercase; }
@@ -176,7 +176,7 @@
 
   function renderBug() {
     const L = cfg.left, R = cfg.right, g = game;
-    RLColours.apply(cfg, ["#1d5fd6", "#d1892b"]);   // (the teams' Colour boxes, with text that reads on them)
+    RLColours.apply(cfg, ["#1ba9f5", "#f26522"]);   // (the teams' Colour boxes, with text that reads on them)
     const open = cfg.scorebug === "expanded" || (cfg.scorebug !== "compact" && g.phase !== "live" && g.phase !== "none");
     $("#bug").classList.toggle("open", open);
     $("#bug .head .title span").textContent = open && cfg.event ? `${cfg.event} | ${cfg.stage}` : cfg.stage;
