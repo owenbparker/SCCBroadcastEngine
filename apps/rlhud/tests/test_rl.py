@@ -389,20 +389,21 @@ class EngineLinkTests(unittest.TestCase):
                     with open(os.path.join(logo_dir, "engine-KC.png"), "rb") as f:
                         self.assertEqual(f.read(), logo)
 
-                    # Colours: the HUD's Colour boxes aren't overwritten just by taking Global in...
+                    # Colours: the RL HUD's Colour boxes and Global's team colours are kept
+                    # apart. Taking Global in leaves the boxes alone...
                     self.assertEqual((c["left"]["color"], c["right"]["color"]), ("#1BA9F5", "#F26522"))
-                    # ...a box changed here goes to Global...
-                    app.colours_changed({"left": {"color": "#ff0000"}})
-                    deadline = time.time() + 5
-                    while time.time() < deadline and not global_posts:
-                        time.sleep(0.05)
-                    self.assertEqual(global_posts[0], {"left": {"color": "#ff0000"}})
-                    time.sleep(0.2)
-                    # ...and a colour changed on the engine comes here.
+                    # ...a box changed here never goes to Global...
+                    app.config.update({"left": {"color": "#ff0000"}})
+                    app.swap_sides()   # (a swap moves Global's teams, colours and all, but sends no RL colour)
+                    time.sleep(0.5)
+                    self.assertNotIn("#ff0000", json.dumps(global_posts))
+                    self.assertNotIn("#1BA9F5", json.dumps(global_posts).upper())
+                    self.assertNotIn("#F26522", json.dumps(global_posts).upper())
+                    # ...and a colour changed on the engine stays out of the boxes.
                     colours["right"] = "#00ff00"
                     app.engine.use_global()
                     c = cfg.get()
-                    self.assertEqual((c["left"]["color"], c["right"]["color"]), ("#1BA9F5", "#00ff00"))   # (left: the box's own colour, not taken back)
+                    self.assertNotIn("#00ff00", (c["left"]["color"], c["right"]["color"]))
                 finally:
                     app.stop()
                     server.shutdown()

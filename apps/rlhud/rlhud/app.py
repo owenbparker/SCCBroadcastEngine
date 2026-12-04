@@ -60,7 +60,6 @@ class HudApp:
         self._stop = threading.Event()
         self._cond = threading.Condition()
         # (the engine's Global team colours last seen: one changed there comes here)
-        self._global_colours = {}
         # The SCC GFX Engine: the match and series go to it; its teams can come here.
         self.engine = EngineLink("Rocket League HUD", "rl", self._engine_snapshot, self._engine_apply_global,
                                  load=lambda: self.config.get().get("gfx_engine"),
@@ -348,9 +347,8 @@ class HudApp:
             f["target_" + stat] = tp[stat] if tp else ""
         f["target_boost"] = tp["boost"] if tp and tp["boost"] is not None else ""
         f["target_logo"] = pic(cfg[side]["logo"]) if side else ""
-        gb = self._global_bits() or {}
-        # (the team's Colour box on Players & Teams; the engine's Global colour if that's empty)
-        f["target_color"] = (cfg[side]["color"] or (gb.get(side) or {}).get("color") or "") if side else ""
+        # (the team's Colour box on Players & Teams, else its side's colour: never Global's)
+        f["target_color"] = (cfg[side]["color"] or SIDE_COLOURS[side]) if side else ""
         cam = self.target_cam(game) if tp else None
         f["target_has_cam"] = 1 if cam else ""
         # (one page for whoever is spectated: it switches cams itself, never reloading)
@@ -388,14 +386,8 @@ class HudApp:
                     team["logo"] = f"logos/{name}"
                 except Exception as e:
                     log(f"Couldn't fetch the {side} logo from the GFX Engine: {e}", "warn")
-            # The team's colour, when it's changed on the engine (not just because the
-            # HUD connected: the Colour boxes here keep what was picked here).
-            gc = t.get("color") if isinstance(t.get("color"), str) else ""
-            seen = self._global_colours.get(side)
-            if gc and seen is not None and gc.lower() != seen.lower():
-                team["color"] = gc
-            if gc:
-                self._global_colours[side] = gc
+            # (never the team's colour: the RL HUD's Colour boxes are its own,
+            # Blue/Orange side colours, kept apart from Global's team colours)
             if str(t.get("score", "")).isdigit():   # (the series score: Global's is the one shown)
                 team["wins"] = int(t["score"])
             if team:
@@ -418,21 +410,6 @@ class HudApp:
         with self._cond:
             self._cond.wait(timeout)
 
-    def colours_changed(self, body):
-        """A team's Colour box was changed here: the engine's Global colour for
-        that side changes too (in the background), so the engine's graphics
-        show the same team colour as the HUD."""
-        sides = {s: {"color": v["color"]} for s, v in (body or {}).items()
-                 if s in ("left", "right") and isinstance(v, dict) and isinstance(v.get("color"), str) and v["color"]}
-        if not sides:
-            return
-
-        def push():
-            if self.engine.set_global_teams(sides):   # (sent: so it isn't taken back as an engine change)
-                for s, v in sides.items():
-                    self._global_colours[s] = v["color"]
-        threading.Thread(target=push, daemon=True, name="global-colour").start()
-
     def swap_sides(self, engine=True):
         """The teams change sides (blue and orange): their names, tricodes,
         regions, logos, colours and games won (a team keeps its colour, as the
@@ -441,19 +418,15 @@ class HudApp:
         left, right = dict(cfg["right"]), dict(cfg["left"])
         # A team on its side's colour (Blue #1BA9F5 / Orange #F26522) takes the
         # colour of the side it's on now; a team's own colour goes with it.
-        recolour = {}
         for side, team in (("left", left), ("right", right)):
             if is_side_colour(team.get("color")) and team.get("color") != SIDE_COLOURS[side]:
-                team["color"] = recolour[side] = SIDE_COLOURS[side]
+                team["color"] = SIDE_COLOURS[side]
         self.config.update({"left": left, "right": right})
-        g = self._global_colours
-        g["left"], g["right"] = g.get("right"), g.get("left")
         log(f"Sides swapped: {cfg['right']['name'] or 'orange team'} on blue")
         self.changed()
-        if engine:   # (connected: the GFX Engine's Global teams swap too, as the HUD follows them)
+        if engine:   # (connected: the GFX Engine's Global teams swap too, as the HUD follows them;
+            # the Colour boxes stay here: RL's side colours never go into Global)
             self.engine.swap_global()
-        if recolour:   # (and Global's colours for those sides, as the HUD shows them)
-            self.colours_changed({s: {"color": c} for s, c in recolour.items()})
 
     def changed(self):
         with self._cond:
@@ -732,7 +705,6 @@ def make_handler(app):
                     return self._json(reply)
                 if path == "/api/config":
                     app.config.update(body)
-                    app.colours_changed(body)
                     if "stats_api" in body:
                         app._apply_reading()
                     app.changed()
