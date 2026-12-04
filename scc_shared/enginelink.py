@@ -417,24 +417,6 @@ class EngineLink:
             self.log(f"Couldn't swap the sides on the GFX Engine: {getattr(e, 'reason', e)}", "warn")
             return False
 
-    def set_global_teams(self, changes):
-        """Something the person changed on the HUD by hand (e.g. a team's Colour
-        box) into the engine's Global teams too: {"left": {"color": ...}, ...}.
-        Only the keys given change. Quietly does nothing when not connected."""
-        if not (self.connected and self.url):
-            return False
-        sides = {s: dict(v) for s, v in (changes or {}).items() if s in ("left", "right") and isinstance(v, dict) and v}
-        if not sides:
-            return False
-        try:
-            _post(self.url + "/api/global", {"global": sides, "engine": self.engine_id}, 5, key=self.key)
-            self._last_body = None
-            self._wake.set()
-            return True
-        except Exception as e:
-            self.log(f"Couldn't change {self.name}'s Global teams: {getattr(e, 'reason', e)}", "warn")
-            return False
-
     # --- following the engine's Global teams -------------------------------------
 
     def _check_follow(self, g, mine):
