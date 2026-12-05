@@ -173,8 +173,14 @@
   // under their tab (web/cams.js); the scoreboard keeps its two top rows and
   // drops down by the three rows it lost.
   var DUO_TABS = [500, 790];   // the tabs' tops (each tab, then its cam, down to 1062)
-  function setDuo(on) {
+  // 2v2 with its cams turned off (config duo_cams false): the two tabs sit
+  // where 5v5's last two do, at the bottom, with no gap where the cams were.
+  var DUO_TABS_NOCAMS = [868, 974];
+  var duoNoCams = false;
+  function setDuo(on, noCams) {
+    duoNoCams = on && !!noCams;
     document.documentElement.classList.toggle("scc-2v2", on);
+    document.documentElement.classList.toggle("scc-2v2-nocams", duoNoCams);
     if (document.getElementById("scc-2v2")) return;
     var st = document.createElement("style");
     st.id = "scc-2v2";
@@ -190,6 +196,9 @@
       : DUO_TABS.map(function (top, n) {
           return "html.scc-2v2 body > div.ScoreBoard > div.TeamIzquierda > div.TIP" + (n + 1) +
             ", html.scc-2v2 body > div.ScoreBoard > div.TeamDerecha > div.TDP" + (n + 1) + " { top: " + top + "px; }";
+        }).join("") + DUO_TABS_NOCAMS.map(function (top, n) {
+          return "html.scc-2v2-nocams body > div.ScoreBoard > div.TeamIzquierda > div.TIP" + (n + 1) +
+            ", html.scc-2v2-nocams body > div.ScoreBoard > div.TeamDerecha > div.TDP" + (n + 1) + " { top: " + top + "px; }";
         }).join(""));
     document.head.appendChild(st);
   }
@@ -198,7 +207,7 @@
   function spikePlayer(slot, duo) {
     SpikePlayer(slot);
     var spike = document.getElementById("portador");
-    if (spike && duo && slot <= 2) spike.style.top = DUO_TABS[slot - 1] - 7 + "px";
+    if (spike && duo && slot >= 1 && slot <= 2) spike.style.top = (duoNoCams ? DUO_TABS_NOCAMS : DUO_TABS)[slot - 1] - 7 + "px";
   }
 
   // Player names on one line, made smaller to fit before the K / D / A (on
@@ -275,7 +284,7 @@
 
     // Players: team 0 is the left panel, team 1 the right; slots 1-5.
     var duo = Number(cfg.team_size) === 2;
-    setDuo(duo);
+    setDuo(duo, cfg.duo_cams === false);
     g.players.forEach(function (p) {
       var t = p.team === "left" ? 0 : 1, i = p.slot, k = "p" + t + i + ":";
       // (2v2: the hidden players sort below the two on the scoreboard)
@@ -335,7 +344,7 @@
     var carrier = m.spike.carrier;
     if (m.spike.state === "carried" && carrier && m.phase !== "end") {
       call("spiketeam", SpikeTeam, [carrier[0] === "left" ? 0 : 1]);
-      call("spikeplayer", spikePlayer, [carrier[1], duo]);
+      call("spikeplayer", spikePlayer, [carrier[1], duo, duoNoCams]);   // (no-cams moves the tabs: placed again)
     } else {
       call("spikeplayer", SpikePlayer, [0]);
     }

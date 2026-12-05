@@ -220,6 +220,7 @@
       <div><label>Best of</label><select id="best-of"><option value="1">1</option><option value="3">3</option><option value="5">5</option></select></div>
       <div><label>Attacks first</label><select id="attack-first"><option value="left">Left team</option><option value="right">Right team</option></select></div>
       <div><label>Players</label><select id="team-size" title="2v2: two player tabs a side, each with the player's webcam under it"><option value="5">5v5</option><option value="2">2v2 skirmish</option></select></div>
+      <div id="duo-cams-box"><label>2v2 cams</label><select id="duo-cams" title="2v2 skirmish: show each player's webcam under their tab, or no cams (the tabs move down to the bottom)"><option value="on">Show</option><option value="off">Hide</option></select></div>
     </div>
     <label>Maps (pick the one being played; the scores and winners are read by themselves, or type them in)</label>
     <div class="maps" id="maps"></div>
@@ -534,6 +535,7 @@ $("best-of").onchange = e => {
 };
 $("attack-first").onchange = e => post("/api/config", { attack_first: e.target.value });
 $("team-size").onchange = e => post("/api/config", { team_size: Number(e.target.value) });
+$("duo-cams").onchange = e => post("/api/config", { duo_cams: e.target.value !== "off" });
 // A map's winner from its score: 13 with a lead of 2 (overtime: win by two).
 function mapWinner(sc) {
   if (!sc) return "";
@@ -852,6 +854,8 @@ function apply(s) {
   setIfIdle($("best-of"), String(cfg.best_of));
   setIfIdle($("attack-first"), cfg.attack_first);
   setIfIdle($("team-size"), String(cfg.team_size === 2 ? 2 : 5));
+  setIfIdle($("duo-cams"), cfg.duo_cams === false ? "off" : "on");
+  $("duo-cams-box").style.display = cfg.team_size === 2 ? "" : "none";
   renderMaps(cfg);
   applyMapBans(s);
   $("tech-pause").classList.toggle("on", cfg.tech_pause);

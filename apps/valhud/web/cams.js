@@ -92,6 +92,8 @@
   style.textContent +=
     ".scc-duo { position: absolute; width: " + DUO.w + "px; height: " + (DUO.tab + DUO.h) + "px; pointer-events: none; display: none; }" +
     "html.scc-2v2 .scc-duo { display: block; }" +
+    // (2v2 with its cams turned off in Control: no boxes at all)
+    "html.scc-2v2.scc-2v2-nocams .scc-duo { display: none !important; }" +
     ".scc-duo .scc-duo-cam { position: absolute; left: 0; right: 0; bottom: 0; height: " + DUO.h + "px; overflow: hidden;" +
     " transition: filter .5s ease-in-out;" +
     " background: radial-gradient(circle at 50% 40%, #2c2c34, #101014 75%); box-shadow: inset 0 0 0 1px #c3c3c3; }" +
@@ -348,9 +350,18 @@
     if (Number(cfg.team_size) === 2) {
       box.classList.remove("on");
       renderTiles(s, on ? pubs : [], links);
-      renderDuo(s, on ? pubs : [], links, tileSeats());
+      // 2v2 cams turned off (config duo_cams false): no cam under the tabs
+      // (and no pop-up cam); Listen In's tiles still show theirs.
+      var duoCams = cfg.duo_cams !== false;
+      document.documentElement.classList.toggle("scc-2v2-nocams", !duoCams);
+      if (duoCams) renderDuo(s, on ? pubs : [], links, tileSeats());
+      else duoBoxes.forEach(function (b) {
+        Array.prototype.forEach.call(b.cam.querySelectorAll("video"), function (v) { moveVideo(v, videos); });
+        Array.prototype.forEach.call(b.cam.querySelectorAll("iframe"), function (f) { f.classList.remove("on"); });
+      });
       return sweepFrames();
     }
+    document.documentElement.classList.remove("scc-2v2-nocams");
     // (back from 2v2: the cams return to the pop-up box)
     duoBoxes.forEach(function (b) {
       Array.prototype.forEach.call(b.cam.querySelectorAll("video"), function (v) { moveVideo(v, videos); });
