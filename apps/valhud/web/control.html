@@ -219,8 +219,8 @@
     <div class="row">
       <div><label>Best of</label><select id="best-of"><option value="1">1</option><option value="3">3</option><option value="5">5</option></select></div>
       <div><label>Attacks first</label><select id="attack-first"><option value="left">Left team</option><option value="right">Right team</option></select></div>
-      <div><label>Players</label><select id="team-size" title="2v2: two player tabs a side, each with the player's webcam under it"><option value="5">5v5</option><option value="2">2v2 skirmish</option></select></div>
-      <div id="duo-cams-box"><label>2v2 cams</label><select id="duo-cams" title="2v2 skirmish: show each player's webcam under their tab, or no cams (the tabs move down to the bottom)"><option value="on">Show</option><option value="off">Hide</option></select></div>
+      <div><label>Players</label><select class="team-size" title="2v2: two player tabs a side, each with the player's webcam under it (unless 2v2 cams is Hide)"><option value="5">5v5</option><option value="2">2v2 skirmish</option></select></div>
+      <div><label>2v2 cams</label><select class="duo-cams" title="2v2 skirmish: show each player's webcam under their tab, or no cams (the tabs move down to the bottom)"><option value="on">Show</option><option value="off">Hide</option></select></div>
     </div>
     <label>Maps (pick the one being played; the scores and winners are read by themselves, or type them in)</label>
     <div class="maps" id="maps"></div>
@@ -268,6 +268,12 @@
     </div>
     <p class="note" style="margin:6px 0 0">Player photos are the headshots in the GFX Engine's Teams tab (matched by in-game ID);
       a player without one shows their agent.</p>
+    <h3>2v2 skirmish</h3>
+    <div class="row">
+      <div><label>Players</label><select class="team-size" title="2v2: two player tabs a side, each with the player's webcam under it (unless 2v2 cams is Hide)"><option value="5">5v5</option><option value="2">2v2 skirmish</option></select></div>
+      <div><label>2v2 cams</label><select class="duo-cams" title="2v2 skirmish: show each player's webcam under their tab, or no cams (the tabs move down to the bottom)"><option value="on">Show</option><option value="off">Hide</option></select></div>
+    </div>
+    <p class="note" style="margin:6px 0 0">2v2 cams only matter in a 2v2 skirmish. Hide: no cams, and the two tabs a side sit at the bottom.</p>
   </section>
 
   <section data-page="editor">
@@ -376,6 +382,11 @@
   <section class="wide" data-page="teams">
     <h2>Player cams</h2>
     <label class="toggle"><input type="checkbox" id="cams-on"> Show the spectated player's webcam on the HUD</label>
+    <div class="row">
+      <div><label>Players</label><select class="team-size" title="2v2: two player tabs a side, each with the player's webcam under it (unless 2v2 cams is Hide)"><option value="5">5v5</option><option value="2">2v2 skirmish</option></select></div>
+      <div><label>2v2 cams</label><select class="duo-cams" title="2v2 skirmish: show each player's webcam under their tab, or no cams (the tabs move down to the bottom)"><option value="on">Show</option><option value="off">Hide</option></select></div>
+    </div>
+    <p class="note" style="margin:6px 0 0">2v2 cams only matter in a 2v2 skirmish. Hide: no cams, and the two tabs a side sit at the bottom.</p>
     <div class="row cam-fonts">
       <div><label>Name font</label><select id="cam-name-font"></select>
         <label>Name size <span id="cam-name-size-val"></span></label><input type="range" id="cam-name-size" min="10" max="32" step="1"></div>
@@ -389,7 +400,7 @@
     <p class="note">Players run the <b>SCC Player Cam</b> app on their PC, pick VALORANT, enter this PC's address
       (<span id="cam-address">tick "Let other PCs on the network read the HUD" in Outputs</span>) and their Riot ID.
       When the observer is spectating them, their cam pops up above the bottom left of the HUD, framed in black,
-      with their name and K / D / A by a strip in their side's colour. In a 2v2 (Series &amp; maps &gt; Players) every
+      with their name and K / D / A by a strip in their side's colour. In a 2v2 (Players above) every
       player's cam stays up under their tab instead, showing the team logo until their cam connects.</p>
     <p class="note">Or paste a player's <b>cam link</b> (a VDO.Ninja view link, or any page showing just their cam) beside
       their Riot ID above. The Riot ID finds them in the match (by the name before the #), and the link takes over from
@@ -534,8 +545,9 @@ $("best-of").onchange = e => {
   post("/api/config", { best_of: n, maps, current_map: Math.min(state.config.current_map, n - 1) });
 };
 $("attack-first").onchange = e => post("/api/config", { attack_first: e.target.value });
-$("team-size").onchange = e => post("/api/config", { team_size: Number(e.target.value) });
-$("duo-cams").onchange = e => post("/api/config", { duo_cams: e.target.value !== "off" });
+// (the same switches are on Series & maps, HUD Editor and Players & Teams)
+document.querySelectorAll("select.team-size").forEach(el => el.onchange = e => post("/api/config", { team_size: Number(e.target.value) }));
+document.querySelectorAll("select.duo-cams").forEach(el => el.onchange = e => post("/api/config", { duo_cams: e.target.value !== "off" }));
 // A map's winner from its score: 13 with a lead of 2 (overtime: win by two).
 function mapWinner(sc) {
   if (!sc) return "";
@@ -853,9 +865,8 @@ function apply(s) {
   if (first) loadLogos(cfg);
   setIfIdle($("best-of"), String(cfg.best_of));
   setIfIdle($("attack-first"), cfg.attack_first);
-  setIfIdle($("team-size"), String(cfg.team_size === 2 ? 2 : 5));
-  setIfIdle($("duo-cams"), cfg.duo_cams === false ? "off" : "on");
-  $("duo-cams-box").style.display = cfg.team_size === 2 ? "" : "none";
+  document.querySelectorAll("select.team-size").forEach(el => setIfIdle(el, String(cfg.team_size === 2 ? 2 : 5)));
+  document.querySelectorAll("select.duo-cams").forEach(el => setIfIdle(el, cfg.duo_cams === false ? "off" : "on"));
   renderMaps(cfg);
   applyMapBans(s);
   $("tech-pause").classList.toggle("on", cfg.tech_pause);
