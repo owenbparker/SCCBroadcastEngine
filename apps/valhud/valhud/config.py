@@ -52,6 +52,9 @@ DEFAULTS = {
     # Players a team: 5, or 2 for skirmish streams (two player tabs a side,
     # each with that player's 16:9 webcam under it).
     "team_size": 5,
+    # 2v2 skirmish: each player's cam under their tab (False: no cams, the
+    # two tabs a side sit at the bottom like 5v5's last two).
+    "duo_cams": True,
     # The HUD's two side colours (the templates' teal and red); they still
     # swap at half time. See valhud/recolor.py.
     "defense_color": "#00ffcc",

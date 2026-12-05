@@ -1015,6 +1015,9 @@
     var g = s.game, m = g.match, cfg = s.config;
     var duo = Number(cfg.team_size) === 2;
     toggle(document.documentElement, "scc-2v2", duo);
+    // (2v2 with its cams off: the two tabs sit at the bottom, where 5v5's last two do)
+    var duoNoCams = duo && cfg.duo_cams === false;
+    toggle(document.documentElement, "scc-2v2-nocams", duoNoCams);
     var round = Math.max(1, m.round || (m.rounds || []).length + 1);
     var swapped = !duo && (params.get("half") ? params.get("half") === "2" : sidesSwapped(round));
     if (sent.swapped !== swapped) {
@@ -1067,7 +1070,7 @@
     g.players.forEach(function (p) {
       var side = p.team === "left" ? "left" : "right", i = (p.slot || 1) - 1;
       if (i < 0 || i > 4) return;
-      var top = duo ? (i < 2 ? DUO_TOPS[i] : TAB_TOPS[i]) : TAB_TOPS[i];
+      var top = duo ? (i < 2 ? (duoNoCams ? TAB_TOPS[i + 3] : DUO_TOPS[i]) : TAB_TOPS[i]) : TAB_TOPS[i];
       setTab(ui.tabs[side][i], p, m, duo, top);
       setRow(ui.rows[side][i], p, m);
     });
