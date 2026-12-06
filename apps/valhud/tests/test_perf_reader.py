@@ -20,7 +20,7 @@ def _frames():
         if path.endswith(".json"):
             continue
         img = Image.open(path).convert("RGB")
-        out.append((os.path.relpath(path, FIXTURES), img))
+        out.append((os.path.relpath(path, FIXTURES).replace(os.sep, "/"), img))
     return out
 
 
