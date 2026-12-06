@@ -1009,7 +1009,7 @@ class HudApp:
                 self._changed.wait(timeout)
             return self._change_n
 
-    STREAM_GAP = 0.1      # (at most ten states a second to a page)
+    STREAM_GAP = 0.25     # (at most four states a second to a page: as often as it used to ask)
     STREAM_AGAIN = 5.0    # the same state is sent again this often (the app's status in it; a page gone is noticed)
 
     def current_fields(self):

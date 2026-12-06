@@ -32,6 +32,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from . import adobefonts, appearance, sysfonts, companion, discover, export, globalcfg, media, pack, share, wsshare
+from scc_shared import perf
 from scc_shared.enginelink import PROTOCOL as LINK_PROTOCOL
 from .assets import Assets
 from .config import DATA_DIR, WEB_DIR, Settings, safe_join
@@ -1402,6 +1403,14 @@ def make_handler(engine):
                 return self._send(engine.state_json())
             if path == "/api/stream":
                 return self._stream()
+            if path == "/api/perf":
+                # SCC Broadcast Engine's Settings > Performance (this process's timings, the output pages')
+                if not _is_local(self.client_address[0]):
+                    return self._json({"error": "Only on this PC"}, 403)
+                return self._json(perf.report("engine"))
+            if path == "/api/perf/watch":
+                # (an output page: should it measure its frames? Only while Performance is open)
+                return self._json({"watch": perf.watched()})
             if path == "/api/companion":
                 return self._json(companion.state(engine))
             if path == "/api/assets":
@@ -1542,6 +1551,17 @@ def make_handler(engine):
         def do_POST(self):
             if not self._allowed():
                 return self._json({"error": "This engine doesn't allow other PCs (Outputs > Network)"}, 403)
+            if urlparse(self.path).path == "/api/perf/frame":
+                # An output page's frame rate (Settings > Performance), from any PC showing it.
+                try:
+                    n = int(self.headers.get("Content-Length") or 0)
+                    if n > 4096:
+                        self.close_connection = True   # (the rest isn't read)
+                        raise ValueError("Too big")
+                    body = json.loads(self.rfile.read(n) or b"{}")
+                    return self._json(perf.frame_report("engine", body, self.client_address[0]))
+                except (ValueError, TypeError) as e:
+                    return self._json({"error": str(e)}, 400)
             problem = self._key_problem()
             if problem:
                 self.close_connection = True   # (its body isn't read)

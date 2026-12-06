@@ -57,7 +57,26 @@
   function setText(box, value) {
     var v = value == null ? "" : String(value);
     if (box.i.textContent !== v) { box.i.textContent = v; box.fitted = false; }
-    fit(box);
+    if (!box.fitted && box.style.width) later(box);
+  }
+  // The boxes whose text changed are fitted together once the state's been
+  // drawn in (one look at the page's layout for all of them, not one each:
+  // ten health numbers changing used to lay the page out ten times).
+  var toFit = [];
+  function later(box) {
+    if (toFit.indexOf(box) >= 0) return;
+    if (!toFit.length) Promise.resolve().then(fitAll);
+    toFit.push(box);
+  }
+  function fitAll() {
+    var boxes = toFit.filter(function (b) { return !b.fitted && b.style.width; });
+    toFit = [];
+    boxes.forEach(function (b) { b.i.style.fontSize = ""; });
+    var sizes = boxes.map(function (b) {
+      var room = parseFloat(b.style.width), w = b.i.scrollWidth;
+      return w > room && w > 0 ? Math.max(10, Math.floor((parseFloat(getComputedStyle(b.i).fontSize) || 20) * room / w)) : 0;
+    });
+    boxes.forEach(function (b, n) { if (sizes[n]) b.i.style.fontSize = sizes[n] + "px"; b.fitted = true; });
   }
   // Shrinks a name to fit its box.
   function fit(box) {
@@ -725,6 +744,29 @@
     return SIDEARMS[w] ? { side: src, main: "" } : { side: "", main: src };
   }
   function shieldCode(p) { return p.regen_shield ? "R" : p.shield >= 50 ? "50" : p.shield > 0 ? "25" : ""; }
+  // The health bar: its width set at once (laid out once), and the change
+  // shown by sliding it there by a transform (drawn by the graphics card,
+  // without laying the page out every frame, as a width transition did).
+  // Looks the same: from where it was, eased over HP_MS, ending at the width.
+  var HP_MS = 350;
+  function setHp(b, hp) {
+    var w = hp + "%";
+    if (b.style.width === w) return;
+    var from = b._hp, a = b._anim;
+    if (a && from != null && a.playState === "running") {
+      var t = a.effect.getComputedTiming().progress;   // (eased)
+      if (t != null) from = a._from + (from - a._from) * t;
+    }
+    if (a) a.cancel();
+    b._anim = null;
+    b._hp = hp;
+    b.style.width = w;
+    if (from == null || hp <= 0 || !b.animate || document.hidden) return;
+    var k = from / hp;
+    if (Math.abs(k - 1) < 0.002) return;
+    b._anim = b.animate([{ transform: "scaleX(" + k + ")" }, { transform: "none" }], { duration: HP_MS, easing: "ease" });
+    b._anim._from = from;
+  }
   function setTab(o, p, m, duo, top) {
     var t = o.el, dead = p.alive === false;
     if (o._top !== top) { o._top = top; t.style.top = px(top); }
@@ -747,8 +789,7 @@
     setText(o.hp, Math.max(0, p.health || 0));
     setText(o.kda, [p.kills, p.deaths, p.assists].map(function (n) { return n || 0; }).join("/"));
     var hp = dead ? 100 : Math.max(0, Math.min(100, p.health || 0));
-    var w = hp + "%";
-    if (o.hpfill.style.width !== w) o.hpfill.style.width = w;
+    setHp(o.hpfill, hp);
     // the spike carrier's badge, by the tab's top outer corner
     var carrier = m.spike && m.spike.state === "carried" && m.spike.carrier && m.phase !== "end" &&
       m.spike.carrier[0] === p.team && m.spike.carrier[1] === p.slot;

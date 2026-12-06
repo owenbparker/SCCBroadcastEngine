@@ -37,6 +37,38 @@
     });
   }
 
+  // The HUD's health bars: SetPlayerHP's width, set at once, and the change
+  // shown by a transform sliding the bar there (the template's 0.2 s width
+  // transition laid the page out every frame while health changed). A bar
+  // going to 0 shrinks first, then is set to 0 (the template tells a dead
+  // player by the bar's width, as it did after its transition).
+  var HP_MS = 200, HP_EASE = "ease-in-out";
+  function slideHP(team, slot, hp) {
+    var b = document.querySelector(team === 0 ? ".TIP" + slot + " > div.HP1" : ".TDP" + slot + " > div.HP2");
+    if (!b) return;
+    var w = hp + "%";
+    if (b._hpw === w) return;
+    var from = b._hp, a = b._anim;
+    if (a && from != null && a.playState === "running") {
+      var t = a.effect.getComputedTiming().progress;   // (eased)
+      if (t != null) from = a._from + (from - a._from) * t;
+    }
+    if (a) { a.onfinish = null; a.cancel(); }
+    b._anim = null; b._hp = hp; b._hpw = w;
+    if (from == null || !b.animate || document.hidden || Math.abs(from - hp) < 0.05) { b.style.width = w; return; }
+    b.style.transformOrigin = "0 50%";
+    if (hp > 0) {
+      b.style.width = w;
+      a = b.animate([{ transform: "scaleX(" + from / hp + ")" }, { transform: "none" }], { duration: HP_MS, easing: HP_EASE });
+    } else {
+      b.style.width = from + "%";
+      a = b.animate([{ transform: "none" }, { transform: "scaleX(0)" }], { duration: HP_MS, easing: HP_EASE, fill: "forwards" });
+      a.onfinish = function () { if (b._anim === a) { b.style.width = w; a.cancel(); b._anim = null; } };
+    }
+    a._from = from;
+    b._anim = a;
+  }
+
   function shieldCode(p) {
     if (p.regen_shield) return "R";
     return p.shield >= 50 ? "50" : p.shield > 0 ? "25" : "X";
@@ -299,7 +331,7 @@
         if (gun) gun.style.backgroundImage = "none";
       }
       call(k + "shield", SetPlayerShield, [t, i, shieldCode(p)]);
-      call(k + "hp", SetPlayerHP, [t, i, p.alive ? Math.max(1, p.health) : 0]);
+      call(k + "hp", SCOREBOARD ? SetPlayerHP : slideHP, [t, i, p.alive ? Math.max(1, p.health) : 0]);
       call(k + "kda", SetPlayerKDA, [t, i, p.kills, p.deaths, p.assists]);
       call(k + "creds", SetPlayerCreds, [t, i, p.credits]);
       var max = Math.max(6, Math.min(9, p.ult_max || 7));

@@ -63,6 +63,41 @@
     source.onerror = () => { /* EventSource reconnects by itself */ };
   }
   fetch(GFX.base + "/api/state").then(r => r.json()).then(apply).catch(() => {}).finally(connect);
+  if (q.get("monitor") !== "1") perfMeter();
+
+  // SCC Broadcast Engine's Settings > Performance: while it's open, this page
+  // counts its frames (and the ones longer than 50 ms) and says so every 5 s.
+  // Otherwise it only asks, every 20 s, whether it's wanted.
+  function perfMeter() {
+    let on = false, raf = 0, timer = 0, frames = 0, long = 0, worst = 0, last = 0, since = 0;
+    const page = "/output" + (q.get("bus") ? "?bus=" + q.get("bus") : q.get("comp") ? "?comp=" + q.get("comp") : "");
+    const tick = t => {
+      if (last) { const d = t - last; if (d > 50) long++; if (d > worst) worst = d; }
+      last = t; frames++;
+      raf = requestAnimationFrame(tick);
+    };
+    const stop = () => { on = false; cancelAnimationFrame(raf); clearInterval(timer); };
+    const send = () => {
+      const now = performance.now(), secs = Math.max(0.001, (now - since) / 1000);
+      const body = { page, fps: frames / secs, long_frames: long, worst_ms: worst, seconds: secs, hidden: document.hidden,
+        width: innerWidth, height: innerHeight };
+      frames = 0; long = 0; worst = 0; since = now;
+      fetch(GFX.base + "/api/perf/frame", { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "text/plain" } })
+        .then(r => r.json()).then(r => { if (r && r.watch === false) stop(); }).catch(() => {});
+    };
+    const ask = () => {
+      if (on || document.hidden) return;
+      fetch(GFX.base + "/api/perf/watch").then(r => r.json()).then(r => {
+        if (!r.watch || on) return;
+        on = true; frames = 0; long = 0; worst = 0; last = 0; since = performance.now();
+        raf = requestAnimationFrame(tick);
+        timer = setInterval(send, 5000);
+      }).catch(() => {});
+    };
+    document.addEventListener("visibilitychange", () => { last = 0; });
+    setInterval(ask, 20000);
+    setTimeout(ask, 3000);
+  }
 
   // --- exported graphics, on their own --------------------------------------
   function standalone(data) {
