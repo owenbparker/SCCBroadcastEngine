@@ -915,6 +915,11 @@ var Perf = (() => {   // (var: show() can run before this line)
     $("#perf-threads").innerHTML = th.length ? table(["Thread", "Program", "CPU % of a core"],
       th.slice(0, 15).map(([prog, t]) => `<tr><td>${esc(t.name)}</td><td>${esc(prog)}</td><td class="${cls(t.cpu, 30, 70)}">${n(t.cpu)}</td></tr>`))
       : `<p>${P.psutil ? "Busy threads show from the second look on." : "Not available without psutil."}</p>`;
+    const nat = (P.native || []).filter(x => x.version || Object.keys(x.paths || {}).length);
+    $("#perf-native").innerHTML = nat.length ? table(["Program", "Module", "Used for"],
+      nat.map(x => `<tr><td>${esc(x.program)}</td><td>${x.version ? "v" + esc(x.version) : "not installed"}</td><td>${
+        Object.entries(x.paths || {}).map(([f, how]) => `${esc(f)}: ${esc(how)}`).join("<br>") || "nothing read yet"}</td></tr>`))
+      : "<p>Not in use yet (shows once a reader has run).</p>";
   }
   $("#perf-watch").onclick = () => watch(!on);
   $("#perf-record").onclick = async () => {

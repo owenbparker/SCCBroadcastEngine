@@ -62,6 +62,11 @@ class HudApp:
         self.server = None
         self.builder = None         # Custom design: HUD Builder, built in (hudbuilder/embed.py)
         self.updater = Updater()
+        try:   # (which of the Rust module's fast paths the reader uses goes in the log, once each)
+            from scc_shared import native
+            native.set_logger(lambda msg: log(f"Native: {msg}"))
+        except Exception:
+            pass
         self.reader = ScreenReader(self._reader_update)
         reader_mod.set_pick(config.get().get("capture"))   # Control > Live data > Game window
         # Keeps what the reader sees (about a frame a second, and every reading)

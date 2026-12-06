@@ -258,7 +258,13 @@ def templates(rgb, mask):
 
 def windows(win, inside):
     """Windows for ncc_many, worked out once: win (O, n, 3) (0 where outside
-    the picture), inside (O, n) (1 where a window's pixel is in it)."""
+    the picture), inside (O, n) (1 where a window's pixel is in it). Native
+    (scc_shared/native.py) when the Rust module is installed."""
+    from scc_shared import native
+    return native.windows(win, inside, fallback=_windows_numpy)
+
+
+def _windows_numpy(win, inside):
     np = _np()
     win = np.ascontiguousarray(win, dtype=np.float64)
     O = win.shape[0]
@@ -276,10 +282,16 @@ def ncc_many(win, inside, bank, prepared=None):
 
     win, inside: see windows() (or prepared=windows(win, inside), to compare
     the same windows with several banks); bank: templates(). Returns ((A, O)
-    scores, (A, O) pixels compared)."""
+    scores, (A, O) pixels compared). Native (the same numbers, without
+    holding Python's lock) when the Rust module is installed."""
+    from scc_shared import native
+    return native.ncc_many(win, inside, bank, prepared, fallback=_ncc_many_numpy)
+
+
+def _ncc_many_numpy(win, inside, bank, prepared=None):
     np = _np()
     mask, tflat, tsum, tsq = bank
-    flat, inside, wsum, wsq = prepared or windows(win, inside)
+    flat, inside, wsum, wsq = prepared or _windows_numpy(win, inside)
     count = mask @ inside.T                       # pixels compared
     n = 3 * count                                 # values compared (3 a pixel)
     sa = mask @ wsum.T                            # the windows' side
@@ -365,6 +377,57 @@ def identify_agent(crop, sizes, slack=3, agents=None, kind=None):
 
 
 def _identify_agent(crop, sizes, slack, agents, kind):
+    """The native module cuts the windows out of the crop itself (no
+    multi-MB copy of every window in Python); same scores."""
+    from scc_shared import native
+    if native.native is None or native.gone("ncc_patches"):
+        return _identify_agent_numpy(crop, sizes, slack, agents, kind)
+    np = _np()
+    c = np.asarray(crop)
+    if c.ndim == 3:
+        c = c[..., :3]
+    H, W = c.shape[:2]
+    best = np.full(len(agents), -1.0)
+    for (h, w), (bank, owner) in _refs_banks(agents, kind).items():
+        if H < h or W < w:
+            continue
+        origins = [(y, x) for y in range(H - h + 1) for x in range(W - w + 1)]
+        score, _ = native.ncc_patches(c, origins, (h, w), bank, fallback=_patches_numpy)
+        np.maximum.at(best, owner, score.max(axis=1))
+    offsets = [(dy, dx) for dy in range(-slack, slack + 1) for dx in range(-slack, slack + 1)]
+    for s in sizes:
+        span = [min(H, d + s) - max(0, d) for d in range(-slack, slack + 1)]
+        spanx = [min(W, d + s) - max(0, d) for d in range(-slack, slack + 1)]
+        wide = np.array([[sy >= 10 and sx >= 10 for sx in spanx] for sy in span]).reshape(-1)
+        score, count = native.ncc_patches(c, offsets, (s, s), _icon_bank(agents, s), fallback=_patches_numpy)
+        score = np.where(wide[None, :] & (count >= 120), score, -np.inf)
+        best = np.maximum(best, score.max(axis=1))
+    out = [(round(float(b), 3), agent) for b, agent in zip(best, agents)]
+    out.sort(reverse=True)
+    return out
+
+
+def _patches_numpy(image, origins, size, bank):
+    """ncc_many of (h, w) windows of image at origins [(y, x)] (hanging off
+    it allowed: those pixels don't count)."""
+    np = _np()
+    h, w = size
+    c = np.asarray(image, dtype=np.float64)
+    if c.ndim == 2:
+        c = np.repeat(c[..., None], 3, axis=2)
+    c = c[..., :3]
+    H, W = c.shape[:2]
+    pad = max([h, w] + [abs(v) for o in origins for v in o])
+    padded = np.zeros((H + 2 * pad, W + 2 * pad, 3))
+    padded[pad:pad + H, pad:pad + W] = c
+    on = np.zeros(padded.shape[:2])
+    on[pad:pad + H, pad:pad + W] = 1
+    win = np.stack([padded[pad + y:pad + y + h, pad + x:pad + x + w].reshape(-1, 3) for y, x in origins])
+    inside = np.stack([on[pad + y:pad + y + h, pad + x:pad + x + w].reshape(-1) for y, x in origins])
+    return _ncc_many_numpy(win, inside, bank)
+
+
+def _identify_agent_numpy(crop, sizes, slack, agents, kind):
     np = _np()
     slide = np.lib.stride_tricks.sliding_window_view
     c = np.asarray(crop, dtype=np.float64)
@@ -1041,9 +1104,17 @@ def shield_level(cell):
 # --- text ---------------------------------------------------------------------
 
 class WindowsOcr:
-    """Windows.Media.Ocr through the winrt packages."""
+    """Windows.Media.Ocr: through the native module (scc_shared/native.py,
+    no asyncio loop, Python's lock let go while it reads) when installed,
+    else through the winrt packages."""
 
     def __init__(self):
+        self._local = threading.local()
+        self._memo, self._memo_lock = {}, threading.Lock()
+        self.engine = None
+        from scc_shared import native
+        if native.ocr_available():
+            return
         from winrt.windows.globalization import Language
         from winrt.windows.media.ocr import OcrEngine
         engine = OcrEngine.try_create_from_language(Language("en-US"))
@@ -1052,8 +1123,6 @@ class WindowsOcr:
         if engine is None:
             raise RuntimeError("Windows text recognition isn't installed for any of your languages")
         self.engine = engine
-        self._local = threading.local()
-        self._memo, self._memo_lock = {}, threading.Lock()
 
     def _loop(self):
         """This thread's event loop, kept (asyncio.run made and tore down a
@@ -1085,6 +1154,17 @@ class WindowsOcr:
         return out
 
     def _words(self, image):
+        from scc_shared import native
+        return native.ocr_words(image, fallback=self._words_winrt)
+
+    def _words_winrt(self, image):
+        if self.engine is None:
+            from winrt.windows.globalization import Language
+            from winrt.windows.media.ocr import OcrEngine
+            self.engine = (OcrEngine.try_create_from_language(Language("en-US"))
+                           or OcrEngine.try_create_from_user_profile_languages())
+            if self.engine is None:
+                raise RuntimeError("Windows text recognition isn't installed for any of your languages")
         from winrt.windows.graphics.imaging import BitmapAlphaMode, BitmapPixelFormat, SoftwareBitmap
         from winrt.windows.storage.streams import DataWriter
         rgba = image.convert("RGBA")
@@ -1913,6 +1993,9 @@ def _capture(top, region=None):
     if width < 200 or height < 200:
         return None, "VALORANT window is too small"
     x, y = win["x"], win["y"]
+    got = _wgc_grab(hwnd, width, height, top, region)
+    if got is not None:
+        return got, None
     if region is not None:
         box, region = _region_box(x, y, width, height, region)
         if _uncovered(hwnd, box[0], box[1], box[2] - box[0], box[3] - box[1]):
@@ -1938,6 +2021,38 @@ def _capture(top, region=None):
         return None, _black_reason(hwnd)
     image.info["full_height"] = height
     return image, None
+
+
+def _wgc_grab(hwnd, width, height, top, region):
+    """The window's own picture through Windows Graphics Capture (native
+    module): straight off the graphics card, only the area asked for, and
+    the game's picture even while another window covers it. None when it
+    can't (no native module, SCC_WGC=0, an older Windows, the window gone or
+    a black picture): the screen copy / PrintWindow below are used then."""
+    from scc_shared import native
+    if native.native is None or native.gone("grab_window") or os.environ.get("SCC_WGC", "1") in ("0", "off"):
+        return None
+    if region is not None:
+        _, (x0, y0, x1, y1) = _region_box(0, 0, width, height, region)
+        rect = (x0, y0, x1 - x0, y1 - y0)
+    else:
+        rows = height if top is None else min(height, max(1, round(top * height / REF_H)))
+        rect = (0, 0, width, rows)
+    got = native.grab_window(hwnd, [rect], fallback=lambda _h, _r: None)
+    if got is None:
+        return None
+    (image,), size = got
+    if tuple(size) != (width, height):
+        return None   # (the window's size changed under it: the usual way this time)
+    if region is None and _is_black(image):
+        return None
+    if CAPTURE.get("method") != "window capture":
+        CAPTURE["method"] = "window capture"
+    if region is not None:
+        image.info.update(origin=rect[:2], full_width=width, full_height=height)
+    else:
+        image.info["full_height"] = height
+    return image
 
 
 def _grab_box(box, uncovered):
@@ -1981,6 +2096,13 @@ def _bitmap_header(width, height):
 
 
 def _gdi_grab(box):
+    """_gdi_grab_ctypes, done by the native module when installed (the same
+    pixels, with Python's lock let go while it copies)."""
+    from scc_shared import native
+    return native.grab_box(box, fallback=_gdi_grab_ctypes)
+
+
+def _gdi_grab_ctypes(box):
     """The screen area box = (left, top, right, bottom), copied off the
     screen (what PIL's ImageGrab does, but only that area: ImageGrab copies
     every screen whole and then cuts the box out, which on a PC with three
@@ -2131,6 +2253,12 @@ def _uncovered(hwnd, x, y, width, height):
 
 
 def _print_window(hwnd, width, height):
+    """_print_window_ctypes, done by the native module when installed."""
+    from scc_shared import native
+    return native.print_window(hwnd, fallback=_print_window_ctypes, fallback_args=(width, height))
+
+
+def _print_window_ctypes(hwnd, width, height):
     """The window's client area as Windows composes it, even when other
     windows are over it, or None (it came back black: no picture)."""
     import ctypes

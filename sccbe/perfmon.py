@@ -88,6 +88,8 @@ class Monitor:
             pid = rep.get("pid")
             name = rep.get("_label") or str(pid)
             out["stalls"].append(dict(rep.get("stall") or {}, program=name, pid=pid))
+            if rep.get("native") is not None:
+                out.setdefault("native", []).append(dict(rep["native"], program=name))
             out["threads"][name] = self._thread_cpu(pid, rep.get("threads") or [])
             for group, timers in (rep.get("timers") or {}).items():
                 if timers:

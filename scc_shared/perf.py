@@ -225,6 +225,15 @@ def threads():
             for i in sorted(ids)]
 
 
+def _native():
+    """Which of the Rust module's fast paths this process uses (scc_shared/native.py)."""
+    try:
+        from scc_shared import native
+        return {"version": native.native.version() if native.native else None, "paths": native.paths()}
+    except Exception as e:
+        return {"version": None, "paths": {}, "error": repr(e)}
+
+
 # --- the answer to GET /api/perf ------------------------------------------------------------
 
 def report(part=None, looking=True):
@@ -235,7 +244,7 @@ def report(part=None, looking=True):
         look()
     out = {"pid": os.getpid(), "part": part, "time": time.time(), "stall": probe.summary(),
            "timers": {g: t.summary() for g, t in sorted(_timers.items())},
-           "frames": frames(part), "threads": threads()}
+           "frames": frames(part), "threads": threads(), "native": _native()}
     try:
         import psutil
         p = psutil.Process()
