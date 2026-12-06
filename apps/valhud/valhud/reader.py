@@ -30,6 +30,23 @@ from . import game
 from .config import WEB_DIR
 from .log import log, log_once
 
+# How long each part of reading takes (Settings > Performance in SCC
+# Broadcast Engine, through GET /api/perf): the last minute, always kept
+# (a timing is a clock read and a number put in a list).
+try:
+    from scc_shared import perf
+    TIMES = perf.timers("val.reader")
+except ImportError:   # (the reader on its own: python -m valhud.reader)
+    import contextlib
+
+    class _NoTimes:
+        def add(self, name, ms):
+            pass
+
+        def time(self, name):
+            return contextlib.nullcontext()
+    TIMES = _NoTimes()
+
 REF_H = 1080
 # Top bar: centre of each player's portrait / health bar, left team then right.
 TOP_X = {"left": [466, 532, 598, 664, 730], "right": [1191, 1257, 1323, 1389, 1455]}
@@ -69,6 +86,7 @@ class Frame:
         # The game's picture inside black bars (a 16:10 or 4:3 screen showing
         # 16:9): the layout is found inside them.
         self.top, bottom = (0, 0) if "full_height" in info else letterbox(self.image)
+        self.geom = (self.image.width, full, self.top, bottom)   # (see RegionFrame)
         full -= self.top + bottom
         self.k = full / REF_H
         self.cx = self.image.width / 2
@@ -86,6 +104,78 @@ class Frame:
         img = self.image.crop((self.x(x0), self.y(y0), self.x(x1), self.y(y1)))
         target = size or (x1 - x0, y1 - y0)
         return img if img.size == target else img.resize(target, Image.BILINEAR)
+
+
+class RegionFrame(Frame):
+    """A frame of which only some areas are captured, each when it's first
+    needed (the observer PC's spectate loop: the card in the bottom left, the
+    top bar, the timeout banner; a whole frame only when agent select is
+    looked for). Laid out like the last whole frame (geometry(frame)): the
+    same crops give the same pixels as off the whole frame.
+
+    grab(box) captures a box (pixels, the window's own) and returns the image
+    with info["origin"] (where it is) and info["full_width"/"full_height"]
+    (the window's size): a box it couldn't take alone may come back bigger
+    (the whole window, when it's covered). Raises GeometryChanged when the
+    window isn't the size the layout came from."""
+
+    # The areas captured (1080p): one covers everything a look reads there.
+    AREAS = ((0, 0, 1920, 172),          # the top bar (sides, clock, BUY PHASE, agent select's header)
+             (590, 390, 1262, 550),      # the tactical timeout banner
+             (0, 790, 1010, 1010))       # the observer card (portrait, name) and the name under the crosshair
+
+    def __init__(self, geom, grab):
+        self.width, self.height, self.top, bottom = geom
+        self.k = (self.height - self.top - bottom) / REF_H
+        self.cx = self.width / 2
+        self.image = None
+        self._grab = grab
+        self.parts = []   # [(box in pixels, image)]
+
+    def _part(self, box):
+        x0, y0, x1, y1 = box
+        clip = (max(0, x0), max(0, y0), min(self.width, x1), min(self.height, y1))
+        for b, img in self.parts:
+            if b[0] <= clip[0] and b[1] <= clip[1] and clip[2] <= b[2] and clip[3] <= b[3]:
+                return b, img
+        return None
+
+    def _fetch(self, x0, y0, x1, y1):
+        """Captures the area that covers this 1080p box (or the box itself)."""
+        area = next((a for a in self.AREAS if a[0] <= x0 and a[1] <= y0 and x1 <= a[2] and y1 <= a[3]),
+                    (x0 - 2, y0 - 2, x1 + 2, y1 + 2))
+        want = (max(0, self.x(area[0])), max(0, self.y(area[1])),
+                min(self.width, self.x(area[2])), min(self.height, self.y(area[3])))
+        img = self._grab(want)
+        if (img.info.get("full_width"), img.info.get("full_height")) != (self.width, self.height):
+            raise GeometryChanged()
+        ox, oy = img.info.get("origin", (0, 0))
+        if img.mode != "RGB":
+            img = img.convert("RGB")
+        self.parts.append(((ox, oy, ox + img.width, oy + img.height), img))
+
+    def crop(self, x0, y0, x1, y1, size=None):
+        from PIL import Image
+        box = (self.x(x0), self.y(y0), self.x(x1), self.y(y1))
+        found = self._part(box)
+        if found is None:
+            self._fetch(x0, y0, x1, y1)
+            found = self._part(box)
+            if found is None:
+                raise GeometryChanged()
+        b, img = found
+        img = img.crop((box[0] - b[0], box[1] - b[1], box[2] - b[0], box[3] - b[1]))
+        target = size or (x1 - x0, y1 - y0)
+        return img if img.size == target else img.resize(target, Image.BILINEAR)
+
+
+class GeometryChanged(Exception):
+    """The window isn't laid out as the last whole frame was: capture a whole one."""
+
+
+def geometry(frame):
+    """(width, height, black bar above, black bar below) of a whole frame (for RegionFrame)."""
+    return frame.geom
 
 
 def _np():
@@ -984,8 +1074,10 @@ class WindowsOcr:
         with self._memo_lock:
             done = self._memo.get(key)
         if done is not None:
+            TIMES.add("ocr.remembered", 0.0)
             return list(done)
-        out = self._words(image)
+        with TIMES.time("ocr"):
+            out = self._words(image)
         with self._memo_lock:
             if len(self._memo) >= self.MEMO:
                 self._memo.pop(next(iter(self._memo)))
@@ -1017,10 +1109,16 @@ class WindowsOcr:
         return out
 
 
+_INK_LUT = {}
+
+
 def ink(img, scale=2, level=150):
     """White text -> black on white, enlarged: what Windows OCR reads best."""
     from PIL import Image
-    gray = img.convert("L").point(lambda v: 0 if v >= level else 255)
+    lut = _INK_LUT.get(level)
+    if lut is None:   # (the table, made once a level: a lambda made it again, 256 calls, for every cell)
+        lut = _INK_LUT[level] = [0 if v >= level else 255 for v in range(256)]
+    gray = img.convert("L").point(lut)
     return gray.resize((gray.width * scale, gray.height * scale), Image.LANCZOS)
 
 
@@ -1052,11 +1150,22 @@ def _label(text, height):
     return _label_cache[key]
 
 
+def _ink_columns(cell):
+    """[bool] per column: has the column a pixel darker than 128? (A grey
+    cell, as ink() makes them: all of its pixels at once, where a pixel at a
+    time was half the Tab scoreboard's read.)"""
+    w, h = cell.size
+    if cell.mode == "L":
+        np = _np()
+        return (np.asarray(cell) < 128).any(axis=0).tolist() if h else [False] * w
+    return [any(cell.getpixel((x, y)) < 128 for y in range(h)) for x in range(w)]
+
+
 def _drop_currency(cell):
     """Remove the credits symbol in front of the number (the first blob of
     ink, followed by a wider gap than between digits)."""
     w, h = cell.size
-    cols = [any(cell.getpixel((x, y)) < 128 for y in range(h)) for x in range(w)]
+    cols = _ink_columns(cell)
     runs, x = [], 0
     while x < w:
         if cols[x]:
@@ -1735,9 +1844,16 @@ def _look_for_window():
     return hits[0], None
 
 
-def capture_valorant(top=None):
+def capture_valorant(top=None, region=None):
     """(image, None) with the VALORANT window's client area (only its top
     `top` rows, in 1080p terms, if given), or (None, reason).
+
+    region: just this box of it (x0, y0, x1, y1 in the window's own pixels;
+    see RegionFrame). The image says where it is (info["origin"]) and how big
+    the whole window is (info["full_width"], info["full_height"]); while
+    another window covers VALORANT it's the whole window. Not checked for a
+    black capture (a dark corner of the game is black): the whole frames
+    taken in between are.
 
     While VALORANT is on top it's copied off the screen. When another window
     covers it (someone tabbed into the HUD or a browser on this PC), the
@@ -1748,10 +1864,18 @@ def capture_valorant(top=None):
     any screen, whatever each screen's display scaling."""
     from scc_shared import dpi
     with dpi.real_pixels():
-        return _capture(top)
+        return _capture(top, region)
 
 
-def _capture(top):
+def _region_box(left, top_, width, height, region):
+    """The screen box of region (clipped to the window), and the region clipped."""
+    x0, y0, x1, y1 = region
+    x0, y0 = max(0, min(width - 1, x0)), max(0, min(height - 1, y0))
+    x1, y1 = max(x0 + 1, min(width, x1)), max(y0 + 1, min(height, y1))
+    return (left + x0, top_ + y0, left + x1, top_ + y1), (x0, y0, x1, y1)
+
+
+def _capture(top, region=None):
     import ctypes
     user32 = ctypes.windll.user32
     if PICK["screen"]:
@@ -1762,9 +1886,14 @@ def _capture(top):
             return None, f"Screen {n} isn't connected: pick another under Game window"
         left, top_, right, bottom = screens[n - 1]
         height = bottom - top_
+        CAPTURE["window"] = f"Screen {n} ({right - left}x{height}), whole screen"
+        if region is not None:
+            box, region = _region_box(left, top_, right - left, height, region)
+            image = _grab_box(box, False)
+            image.info.update(origin=region[:2], full_width=right - left, full_height=height)
+            return image, None
         rows = height if top is None else min(height, max(1, round(top * height / REF_H)))
         box = (left, top_, right, top_ + rows)
-        CAPTURE["window"] = f"Screen {n} ({right - left}x{height}), whole screen"
         image = _grab_box(box, True)
         if _is_black(image):
             return None, _black_reason(None)
@@ -1784,6 +1913,18 @@ def _capture(top):
     if width < 200 or height < 200:
         return None, "VALORANT window is too small"
     x, y = win["x"], win["y"]
+    if region is not None:
+        box, region = _region_box(x, y, width, height, region)
+        if _uncovered(hwnd, box[0], box[1], box[2] - box[0], box[3] - box[1]):
+            image, origin = _grab_box(box, False), region[:2]
+        else:
+            # (covered: the game's own picture, all of it; the next areas
+            # this look needs are cropped off it)
+            image, origin = _print_window(hwnd, width, height), (0, 0)
+            if image is None:
+                image, origin = _grab_box(box, False), region[:2]
+        image.info.update(origin=origin, full_width=width, full_height=height)
+        return image, None
     rows = height if top is None else min(height, max(1, round(top * height / REF_H)))
     box = (x, y, x + width, y + rows)
     uncovered = _uncovered(hwnd, x, y, width, rows)
@@ -2036,7 +2177,7 @@ def _print_window(hwnd, width, height):
         gdi32.DeleteDC(dc)
     image = Image.frombuffer("RGBX", (width, height), data, "raw", "BGRX", 0, 1).convert("RGB")
     small = image.resize((64, 36))
-    if max(max(p) for p in _pixels(small)) < 8:
+    if int(_np().asarray(small).max()) < 8:   # (every channel of every pixel at once)
         return None
     return image
 
@@ -2261,9 +2402,9 @@ class ScreenReader:
         self.enabled = bool(on) and self.available
         if self.enabled and not (self._thread and self._thread.is_alive()):
             self._stop.clear()
-            self._thread = threading.Thread(target=self._run, daemon=True)
+            self._thread = threading.Thread(target=self._run, name="val-reader", daemon=True)
             self._thread.start()
-            threading.Thread(target=self._run_alive, daemon=True).start()
+            threading.Thread(target=self._run_alive, name="val-reader-alive", daemon=True).start()
             log("Reading VALORANT off the screen")
         elif not self.enabled:
             self._stop.set()
@@ -2283,7 +2424,7 @@ class ScreenReader:
         self.spectate = bool(on)
         if self.spectate and not (self._spectate_thread and self._spectate_thread.is_alive()):
             self._spectate_stop.clear()
-            self._spectate_thread = threading.Thread(target=self._run_spectate, daemon=True)
+            self._spectate_thread = threading.Thread(target=self._run_spectate, name="val-spectate", daemon=True)
             self._spectate_thread.start()
             log("Scanning for the spectated player")
         elif not self.spectate:
@@ -2306,20 +2447,31 @@ class ScreenReader:
         # moment (an ability's flash over it, a look mid-switch, used to pop
         # the player's cam out and back in).
         card, kept_text, kept_at = Steady(confirm=2, lose_after=0.8), "", 0.0
+        geom = None   # (the last whole frame's layout: the looks between take only the areas they read)
         while not self._spectate_stop.is_set():
             reason = None
+            t_look = time.perf_counter()
             try:
-                image, reason = capture_valorant()
                 # Agent select (read and sent by the tracker, twice a second
                 # while it's up, else checked once a second): nobody to spectate.
                 since = time.time() - self.select.checked_at
-                if image is not None and (since >= 1 or (self.select.active and since >= 0.5)):
-                    if self.select.check(image, self.ocr):
-                        image = None
-                elif self.select.active:
-                    image = None
-                if image is not None:
-                    frame = Frame(image)
+                due = since >= 1 or (self.select.active and since >= 0.5)
+                frame = None
+                if due or geom is None:
+                    with TIMES.time("spectate.capture_whole"):
+                        image, reason = capture_valorant()
+                    if image is not None:
+                        frame = Frame(image)
+                        geom = geometry(frame)
+                        if due:
+                            with TIMES.time("select.check"):
+                                if self.select.check(image, self.ocr):
+                                    frame = None
+                        elif self.select.active:
+                            frame = None
+                elif not self.select.active:
+                    frame = RegionFrame(geom, self._grab_area)
+                if frame is not None:
                     # The observer card's portrait says who it is in a few
                     # milliseconds: a cut is sent straight away, and the name
                     # (slow to read) follows in the next look. Without a card
@@ -2362,8 +2514,12 @@ class ScreenReader:
                         self.spectate_status = (f"Spectating {who}" if who else
                                                 "Not spectating anyone (free cam)" if not text and not agent else
                                                 f"Read \"{text or agent}\": no player by that name or agent on the HUD")
+            except GeometryChanged:
+                geom = None   # (the window changed size, or went: a whole frame next, straight away)
+                continue
             except Exception as e:
                 reason = f"Couldn't send to the GFX PC: {e}" if isinstance(e, OSError) else f"Scan failed: {e!r}"
+            TIMES.add("spectate_loop", (time.perf_counter() - t_look) * 1000)
             if reason:
                 self.spectate_status = reason
             if reason != last_reason:
@@ -2371,6 +2527,15 @@ class ScreenReader:
                     log(reason, "warn")
                 last_reason = reason
             self._spectate_stop.wait(wait)
+
+    @staticmethod
+    def _grab_area(box):
+        """RegionFrame's capture: one area of the game window."""
+        with TIMES.time("spectate.capture_area"):
+            image, reason = capture_valorant(region=box)
+        if image is None:
+            raise GeometryChanged()
+        return image
 
     def save_frame(self, folder):
         """Capture the screen as the reader sees it and save it with what was
@@ -2447,8 +2612,10 @@ class ScreenReader:
         takes a second or more). The full read leaves these to this loop."""
         last, sent_at = None, 0.0
         while not self._stop.is_set():
+            t_look = time.perf_counter()
             try:
-                image, reason = capture_valorant(top=self.ALIVE_TOP)
+                with TIMES.time("alive.capture"):
+                    image, reason = capture_valorant(top=self.ALIVE_TOP)
                 frame = Frame(image) if image is not None else None
                 players = []
                 for side in ("left", "right") if frame else ():
@@ -2474,6 +2641,7 @@ class ScreenReader:
                 # (the full read reports capture problems; this says when
                 # the death / health check itself breaks)
                 log_once("alive-loop", f"Health bar check failed: {e!r}")
+            TIMES.add("alive_loop", (time.perf_counter() - t_look) * 1000)
             self._stop.wait(self.ALIVE_EVERY)
 
     DEAD_READS = 2     # a health bar gone this many reads running is a death...
@@ -2819,15 +2987,18 @@ class ScreenReader:
         last_reason = None
         while not self._stop.is_set():
             reason = None
+            t_look = time.perf_counter()
             try:
                 shot_at = time.time()
-                image, reason = capture_valorant()
+                with TIMES.time("capture"):
+                    image, reason = capture_valorant()
                 if image is not None and self.spectate and time.time() - self.select.checked_at < 0.4:
                     # (the spectate loop read agent select off a frame just
                     # now: not read again, it's the slow part of agent select)
                     selecting = self.select.active
                 else:
-                    selecting = image is not None and self.select.check(image, self.ocr)
+                    with TIMES.time("select.check"):
+                        selecting = image is not None and self.select.check(image, self.ocr)
                 self._record(image, selecting)
                 if image is None:
                     self.health.frame("black" if "black" in str(reason or "").lower() else "none")
@@ -2866,7 +3037,8 @@ class ScreenReader:
                 else:
                     self.health.frame("match")
                     self._held_now = []
-                    update = read_frame(image, self.ocr, self.agents, self.bank)
+                    with TIMES.time("read_frame"):
+                        update = read_frame(image, self.ocr, self.agents, self.bank)
                     if "timeout" in update["match"]:   # (the top bar's on screen: its clock too)
                         update["match"]["tech_pause"] = self.clock.see(clock_face(Frame(image)), shot_at,
                                                                        bool(update["match"]["timeout"]),
@@ -2895,7 +3067,8 @@ class ScreenReader:
                                     self._held("kda", f"{seat[0]} {seat[1]}: {why}")
                     else:
                         try:
-                            self._read_kill_feed(image, update, shot_at)
+                            with TIMES.time("kill_feed"):
+                                self._read_kill_feed(image, update, shot_at)
                         except Exception as e:
                             log(f"Kill feed read failed: {e!r}", "warn")
                     # Every seat's K/D/A from the tally, the board's too: the
@@ -2922,6 +3095,7 @@ class ScreenReader:
                     self.send(update)
             except Exception as e:
                 reason = f"Screen read failed: {e!r}"
+            TIMES.add("main_loop", (time.perf_counter() - t_look) * 1000)
             self.status = reason or "reading"
             if reason != last_reason:
                 log(reason or "Reading the spectator screen", "warn" if reason else "info")

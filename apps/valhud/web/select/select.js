@@ -150,5 +150,6 @@
     addEventListener("resize", fit);
     fit();
   }
-  poll();
+  // The state pushed by the app as it changes (/statefeed.js), else asked for.
+  if (window.SCCState) SCCState(apply); else poll();
 })();

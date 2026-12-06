@@ -86,6 +86,7 @@
 </style>
 <!-- HUD Builder > Game HUDs: the changes saved for this design, applied over the page -->
 <script src="/hudedit.js" data-design="val-agent-select-champions"></script>
+<script src="/statefeed.js"></script>
 </head>
 <body>
 <div id="select">
@@ -181,7 +182,8 @@ async function poll() {
   try { render(await (await fetch("/api/state", { cache: "no-store" })).json()); } catch (e) { /* app restarting */ }
   setTimeout(poll, 250);
 }
-poll();
+// The state pushed by the app as it changes (/statefeed.js), else asked for.
+if (window.SCCState) SCCState(render); else poll();
 </script>
 </body>
 </html>

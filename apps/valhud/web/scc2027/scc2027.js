@@ -1151,5 +1151,6 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () {
     stage.querySelectorAll(".t").forEach(function (b) { b.fitted = false; if (b.i) fit(b); });
   });
-  poll();
+  // The state pushed by the app as it changes (/statefeed.js), else asked for.
+  if (window.SCCState) SCCState(function (s) { applyState(s); previews(s); }); else poll();
 })();
