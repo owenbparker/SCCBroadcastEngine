@@ -227,9 +227,12 @@ def threads():
 
 # --- the answer to GET /api/perf ------------------------------------------------------------
 
-def report(part=None):
-    """What this process says about itself (and part's pages' frame reports)."""
-    look()
+def report(part=None, looking=True):
+    """What this process says about itself (and part's pages' frame reports).
+    looking: someone asked (the probe keeps going); a program of its own
+    saying it in its status (sccbe/parts.py) isn't."""
+    if looking:
+        look()
     out = {"pid": os.getpid(), "part": part, "time": time.time(), "stall": probe.summary(),
            "timers": {g: t.summary() for g, t in sorted(_timers.items())},
            "frames": frames(part), "threads": threads()}

@@ -59,6 +59,21 @@ class SeparateHudTests(unittest.TestCase):
         self.assertIsNotNone(proc.poll())
         self.assertIsNone(part.proc)
 
+    def test_says_how_it_is_doing_when_asked(self):
+        """Settings > Performance: a "p" down its stdin, and its status says
+        how it's doing (its own stall probe, threads, timings)."""
+        part = P.Part("smash", "Smash Ultimate", "game", "smashhud", "smashhud", "/control", 8784, "smash.png")
+        part.start(None, separate=True)
+        self.addCleanup(part.stop)
+        self.assertTrue(wait_for(lambda: part.status == "on"), part._log_tail())
+        self.assertNotIn("perf", part.child)   # (nothing measured until asked)
+        part.look()
+        self.assertTrue(wait_for(lambda: "perf" in part.child, 15), part._log_tail())
+        rep = part.child["perf"]
+        self.assertEqual(rep["pid"], part.proc.pid)
+        self.assertTrue(rep["stall"]["running"])
+        self.assertTrue(rep["threads"])
+
     def test_gives_up_after_too_many_crashes(self):
         part = P.Part("smash", "Smash Ultimate", "game", "smashhud", "smashhud", "/control", 8784, "smash.png")
         part.RESTARTS = 0

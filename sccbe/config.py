@@ -54,6 +54,10 @@ DEFAULTS = {
     # Game HUDs run as programs of their own: one that crashes starts again by
     # itself and can't take the GFX Engine (or the other HUDs) down with it.
     "separate_huds": False,
+    # ...or only these (on by default for VALORANT: its screen reader holds
+    # Python up to ~80 ms at a time, which stalled the GFX Engine in the same
+    # program). A game not listed runs inside the app (unless separate_huds).
+    "own_program": {"val": True},
     # Home's background: "solid" (a solid colour) or "loop" (the SCC BG loop).
     "background": "solid",
     "solid_colour": "#0c0c0e",

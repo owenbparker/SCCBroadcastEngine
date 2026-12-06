@@ -155,6 +155,7 @@ function render() {
     if (Net) Net.load();
     if (sub === "updates") $("#updates").scrollIntoView({ block: "center" });
     if (sub === "network") $("#network").scrollIntoView({ block: "start" });
+    if (sub === "performance") { $("#perf").scrollIntoView({ block: "start" }); Perf.watch(true); }
     return;
   }
   if (head === "engine") return showEngine(sub || "control");
@@ -165,6 +166,7 @@ function render() {
 }
 
 function showView(name) {
+  if (name !== "settings" && typeof Perf !== "undefined") Perf.watch(false);
   for (const v of document.querySelectorAll(".view")) v.hidden = v.id !== "v-" + name;
   for (const f of Object.values(frames)) f.hidden = true;
   if (name === "home") renderHome(); else stopMonitors();
@@ -561,6 +563,16 @@ const PART_TEXT = {
   stream: "OBS streams here once; it goes out to every platform (port 8775, RTMP 1935)",
 };
 
+// A game HUD as a program of its own (Settings: every one with "Run game HUDs
+// as separate programs", else each by its own switch; VALORANT's on to start with).
+function ownButton(p, s) {
+  const all = !!s.separate_huds, own = all || !!(s.own_program || {})[p.key];
+  const title = all ? "Every game HUD runs as its own program (Run game HUDs as separate programs, below)"
+    : own ? "Runs as its own program: a crash can't take the app down, and its reader can't hold up the GFX Engine. Press to run it inside the app."
+      : "Runs inside the app. Press to run it as its own program.";
+  return `<button class="small own${own ? " on" : ""}" data-own="${p.key}" aria-pressed="${own}" ${all ? "disabled" : ""} title="${esc(title)}">Own program</button>`;
+}
+
 function renderSettings() {
   const s = S.settings;
   roleCards($("#roles"), s.role, role => post("/api/setup", { role }));
@@ -573,6 +585,7 @@ function renderSettings() {
       ${p.status === "error" || (p.status === "starting" && p.error) ? `<span class="err">${esc(p.error)}</span>` : ""}
       ${p.separate && p.restarts ? `<span class="err">Started again ${p.restarts} time${p.restarts > 1 ? "s" : ""} after stopping by itself</span>` : ""}</div>
       ${p.status === "on" || p.status === "error" ? `<button class="small" data-restart="${p.key}">Restart</button>` : ""}
+      ${p.kind === "game" && (on || p.status !== "off") ? ownButton(p, s) : ""}
       <button class="toggle${on ? " on" : ""}" data-toggle="${p.key}" aria-pressed="${on}" title="${on ? "Switch off" : "Switch on"}"></button></div>`;
   }).join("");
   const sep = $("#separate-huds");
@@ -622,9 +635,10 @@ function renderSettings() {
 }
 
 $("#parts-list").addEventListener("click", e => {
-  const t = e.target.closest("[data-toggle]"), r = e.target.closest("[data-restart]");
+  const t = e.target.closest("[data-toggle]"), r = e.target.closest("[data-restart]"), o = e.target.closest("[data-own]");
   if (t) post("/api/part", { key: t.dataset.toggle, on: !t.classList.contains("on") });
   if (r) post("/api/part/restart", { key: r.dataset.restart });
+  if (o && !o.disabled) post("/api/settings", { own_program: { [o.dataset.own]: !o.classList.contains("on") } });
 });
 $("#save-control-pc").onclick = () => post("/api/settings", { control_pc: $("#control-pc").value });
 $("#browser-on").onclick = () => post("/api/browser-control", { on: !(S.browser && S.browser.on) });
@@ -826,4 +840,87 @@ var Net = (() => {   // (var: show() can run before this line)
   $("#net-fw-check").onclick = () => fw(false);
   $("#net-fw-fix").onclick = () => fw(true);
   return { load };
+})();
+
+// --- Settings > Performance -------------------------------------------------------
+// Asks for /api/perf every 2 s while watched (and only then: leaving Settings
+// stops it); the app samples nothing otherwise. "Record 2 minutes" samples
+// every second in the app itself and saves data/shell/perf/perf-<time>.json.
+
+var Perf = (() => {   // (var: show() can run before this line)
+  let on = false, timer = 0, P = null;
+  const n = (v, d = 1) => v == null ? "–" : Number(v).toFixed(d);
+  const cls = (v, hot, bad) => v == null ? "" : v >= bad ? "bad" : v >= hot ? "hot" : "";
+  function watch(want) {
+    if (REMOTE) return;
+    if (want === on) return;
+    on = want;
+    clearTimeout(timer);
+    $("#perf-watch").textContent = on ? "Stop watching" : "Watch live";
+    $("#perf-body").hidden = !on && !P;
+    if (on) load();
+  }
+  async function load() {
+    clearTimeout(timer);
+    try { P = await api("/api/perf"); render(); } catch (e) { $("#perf-status").textContent = e.message; }
+    if (on || (P && P.recording && P.recording.on)) timer = setTimeout(load, P && P.recording && P.recording.on ? 1000 : 2000);
+  }
+  function table(head, rows) {
+    return `<table><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr>${rows.join("")}</table>`;
+  }
+  function render() {
+    if (!P) return;
+    $("#perf-body").hidden = false;
+    const r = P.recording || {};
+    const rec = $("#perf-record");
+    rec.disabled = !!r.on;
+    rec.textContent = r.on ? `Recording… ${r.left} s` : "Record 2 minutes";
+    const ram = P.ram ? ` · memory in use ${P.ram.used_pct}% of ${Math.round(P.ram.total_mb / 1024)} GB` : "";
+    $("#perf-status").innerHTML = (P.psutil ? `${P.cpus} CPU threads · whole PC ${n(P.cpu_total_pct, 0)}% busy${ram}`
+      : `Programs' CPU and memory need psutil, which this build hasn't got: the rest is shown.`)
+      + (r.file ? `<br>Last recording: <span class="mono">${esc(r.file)}</span>` : "");
+    // Programs: % of one core (100 = one CPU thread flat out) and of the whole PC.
+    const rows = [];
+    for (const g of P.programs || []) {
+      rows.push(`<tr><td><b>${esc(g.label)}</b>${g.count > 1 ? ` <span class="mut">(${g.count})</span>` : ""}</td>
+        <td class="${cls(g.cpu, 50, 90)}">${n(g.cpu)}</td><td>${n(g.cpu == null ? null : g.cpu / P.cpus)}</td><td>${n(g.ram_mb, 0)}</td></tr>`);
+      if (g.count > 1) for (const e of g.processes.slice(0, 6))
+        rows.push(`<tr class="sub"><td>${esc(e.name)} <span class="mono">${e.pid}</span></td><td>${n(e.cpu)}</td><td></td><td>${n(e.ram_mb, 0)}</td></tr>`);
+    }
+    $("#perf-programs").innerHTML = P.psutil
+      ? table(["Program", "CPU % of a core", "% of the PC", "Memory MB"], rows) + `<p>CPU is since the last look (the first look has none yet).</p>`
+      : `<p>Not available without psutil.</p>`;
+    $("#perf-stalls").innerHTML = table(["Program", "Typical ms", "95% under ms", "Worst ms", "Probe"],
+      (P.stalls || []).map(s => `<tr><td>${esc(s.program)}</td><td>${n(s.p50)}</td><td class="${cls(s.p95, 20, 50)}">${n(s.p95)}</td>
+        <td class="${cls(s.max, 50, 100)}">${n(s.max)}</td><td>${s.running ? "on" : "starting"}</td></tr>`));
+    const val = (P.timers || {})["val.reader"] || {};
+    const names = { capture: "Capture (whole frame)", "select.check": "Agent select check", read_frame: "Read frame",
+      ocr: "Text recognition", "ocr.remembered": "Text remembered (no recognition)", kill_feed: "Kill feed", main_loop: "Main loop (one look)",
+      "alive.capture": "Health bars: capture", alive_loop: "Health bars loop", "spectate.capture_whole": "Spectate: whole frame",
+      "spectate.capture_area": "Spectate: one area", spectate_loop: "Spectate loop (one look)" };
+    const keys = Object.keys(val);
+    $("#perf-timers").innerHTML = keys.length ? table(["Stage", "Count", "Per s", "Average ms", "95% under ms", "Worst ms", "ms per s"],
+      keys.map(k => { const t = val[k]; return `<tr><td>${esc(names[k] || k)}</td><td>${t.count}</td><td>${n(t.per_s)}</td><td>${n(t.avg)}</td>
+        <td class="${cls(t.p95, 50, 100)}">${n(t.p95)}</td><td class="${cls(t.max, 80, 200)}">${n(t.max)}</td><td>${n(t.avg == null ? null : t.avg * t.per_s, 0)}</td></tr>`; }))
+      : `<p>Nothing read in the last minute (the VALORANT HUD isn't reading a match).</p>`;
+    $("#perf-pages").innerHTML = (P.pages || []).length ? table(["Page", "Shown by", "FPS", "Frames over 50 ms", "Worst ms", "Size"],
+      P.pages.map(f => `<tr><td>${esc(f.part === "val" ? "VALORANT " : "GFX ")}${esc(f.page)}${f.hidden ? " <span class=\"mut\">(hidden)</span>" : ""}</td>
+        <td class="mono">${esc(f.client)}</td><td class="${cls(f.fps ? 60 - f.fps : null, 15, 30)}">${n(f.fps)}</td>
+        <td class="${cls(f.long_frames, 1, 10)}">${f.long_frames} in ${n(f.seconds, 0)} s</td><td>${n(f.worst_ms, 0)}</td><td>${f.width}x${f.height}</td></tr>`))
+      : `<p>No overlay page has reported yet (they start within a few seconds of this opening, while they're showing).</p>`;
+    const th = [];
+    for (const [prog, list] of Object.entries(P.threads || {}))
+      for (const t of list.slice(0, 8)) if (t.cpu) th.push([prog, t]);
+    th.sort((a, b) => b[1].cpu - a[1].cpu);
+    $("#perf-threads").innerHTML = th.length ? table(["Thread", "Program", "CPU % of a core"],
+      th.slice(0, 15).map(([prog, t]) => `<tr><td>${esc(t.name)}</td><td>${esc(prog)}</td><td class="${cls(t.cpu, 30, 70)}">${n(t.cpu)}</td></tr>`))
+      : `<p>${P.psutil ? "Busy threads show from the second look on." : "Not available without psutil."}</p>`;
+  }
+  $("#perf-watch").onclick = () => watch(!on);
+  $("#perf-record").onclick = async () => {
+    try { await api("/api/perf/record", {}); } catch (e) { return alertBox(e.message); }
+    load();
+  };
+  $("#perf-folder").onclick = () => post("/api/open-folder", { which: "perf" });
+  return { watch };
 })();

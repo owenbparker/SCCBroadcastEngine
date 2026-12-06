@@ -23,7 +23,7 @@ from .config import APP_DIR, DATA_DIR, FROZEN, ROLES, Settings, control_pc_url, 
 from .log import log, lines
 from scc_shared import remoteaccess
 
-from . import network, rosnet
+from . import network, perfmon, rosnet
 from .ros import EXT, RunOfShow, clean_template, export_doc, graphic_rows, read_doc
 from .companion import Companion
 from .updater import Updater, clean_up_old_update
@@ -60,6 +60,7 @@ class Shell:
         self._engine_lock = threading.Lock()
         self.ros = RunOfShow(os.path.join(DATA_DIR, "shell", "run-of-show.json"))
         self.companion = Companion(self)
+        self.perf = perfmon.Monitor(self, os.path.join(DATA_DIR, "shell", "perf"))   # (Settings > Performance)
         self._share_ros_with_workspaces()
 
     def _share_ros_with_workspaces(self):
@@ -95,9 +96,16 @@ class Shell:
                 return f"{part.title}: {reason}"
         return None
 
-    def _separate(self):
-        """Game HUDs as programs of their own (Settings)."""
-        return bool(self.settings.get().get("separate_huds"))
+    def _separate(self, part=None):
+        """Does this game HUD run as a program of its own (Settings)? Every
+        game HUD with "Run game HUDs as separate programs"; else the ones
+        switched to their own program (VALORANT, unless switched off)."""
+        s = self.settings.get()
+        if part is not None and part.kind != "game":
+            return False
+        if s.get("separate_huds"):
+            return True
+        return part is not None and bool((s.get("own_program") or {}).get(part.key))
 
     # --- parts ---------------------------------------------------------------
 
@@ -106,7 +114,7 @@ class Shell:
             network.open_once(self.settings, part)   # (a game HUD: other PCs can reach it, the first time)
         except Exception as e:
             log(f"Network: {e}", "warn")
-        part.start(self.windows, self._separate())
+        part.start(self.windows, self._separate(part))
 
     def start_parts(self):
         """Start every part switched on in Settings (in the background)."""
@@ -150,11 +158,11 @@ class Shell:
             for p in on:
                 self._start_part(p)
 
-    def restart_games(self):
-        """The game HUDs that are running, started again (in or out of this
-        program, as Settings now says)."""
+    def restart_games(self, keys=None):
+        """The game HUDs that are running (or just these), started again (in
+        or out of this program, as Settings now says)."""
         for part in self.parts:
-            if part.kind == "game" and part.status in ("on", "starting", "error"):
+            if part.kind == "game" and part.status in ("on", "starting", "error") and (keys is None or part.key in keys):
                 self.restart_part(part.key)
 
     def setup(self, body):
@@ -535,6 +543,9 @@ def make_handler(shell):
                 hints.append(shell.settings.get().get("control_pc") or "")
                 return self._json({"pcs": rosnet.find([h for h in hints if h]), "self": rosnet.pc_name(),
                                    "addresses": rosnet.own_addresses()})
+            if path == "/api/perf":
+                # Settings > Performance (asked for only while it's open)
+                return self._json(shell.perf.sample())
             if path == "/api/network":
                 return self._json(network.status(shell))
             if path == "/api/network/firewall":
@@ -683,7 +694,7 @@ def make_handler(shell):
                     log("Browser control: " + ("new code made" if body.get("renew") else
                                                "on" if body.get("on") else "off" if "on" in body else "saved"))
                 elif path == "/api/settings":
-                    allowed = {"name", "background", "solid_colour", "control_pc", "control_pc_key", "separate_huds"}
+                    allowed = {"name", "background", "solid_colour", "control_pc", "control_pc_key", "separate_huds", "own_program"}
                     changes = {k: v for k, v in body.items() if k in allowed}
                     if "background" in changes and changes["background"] not in ("solid", "loop"):
                         raise ValueError("Background is solid or loop")
@@ -693,9 +704,16 @@ def make_handler(shell):
                         changes["control_pc_key"] = re.sub(r"\D", "", str(changes["control_pc_key"] or ""))[:12]
                     if "separate_huds" in changes:
                         changes["separate_huds"] = bool(changes["separate_huds"])
+                    if "own_program" in changes:
+                        # {"val": false}: that game HUD in the app (or on its own again); the others as they were
+                        own = changes["own_program"] if isinstance(changes["own_program"], dict) else {}
+                        changes["own_program"] = {k: bool(v) for k, v in own.items()
+                                                  if k in P.BY_KEY and P.BY_KEY[k].kind == "game"}
                     shell.settings.update(changes)
                     if "separate_huds" in changes:
                         shell.restart_games()
+                    elif changes.get("own_program"):
+                        shell.restart_games(list(changes["own_program"]))
                 elif path == "/api/update/check":
                     shell.updater.check()
                 elif path == "/api/update/install":
@@ -705,9 +723,12 @@ def make_handler(shell):
                 elif path == "/api/import-old":
                     result = shell.import_old(str(body.get("folder") or ""))
                     return self._json({**shell.state(), "imported": result})
+                elif path == "/api/perf/record":
+                    return self._json(shell.perf.record())
                 elif path == "/api/open-folder":
                     which = body.get("which")
-                    open_folder(APP_DIR if which == "app" else os.path.join(DATA_DIR, "_backups") if which == "backups" else DATA_DIR)
+                    open_folder(APP_DIR if which == "app" else os.path.join(DATA_DIR, "_backups") if which == "backups"
+                                else shell.perf.folder if which == "perf" else DATA_DIR)
                 else:
                     return self._json({"error": "not found"}, 404)
                 self._json(shell.state())

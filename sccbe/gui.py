@@ -117,8 +117,26 @@ def smoke_test(shell, port, out_dir):
             except Exception as e:
                 ok = False
                 results.append(f"FAIL {part.title} as its own program {path}: {e}")
+            # Settings > Performance: the program says how it's doing when asked.
+            part.look()
+            deadline = time.monotonic() + 15
+            while time.monotonic() < deadline and "perf" not in part.child:
+                time.sleep(0.25)
+            if "perf" in part.child:
+                results.append(f"OK   {part.title} as its own program: performance report")
+            else:
+                ok = False
+                results.append(f"FAIL {part.title} as its own program: no performance report")
         part.stop()
-    libs = ["webview", "PIL", "psd_tools", "zstandard", "openpyxl", "numpy", "cv2", "cryptography", "imageio_ffmpeg"]
+    try:
+        s = shell.perf.sample()
+        if not s.get("psutil") or not s.get("programs"):
+            raise ValueError(f"psutil {s.get('psutil')}, {len(s.get('programs') or [])} programs")
+        results.append(f"OK   performance panel ({len(s['programs'])} programs, {s['cpus']} CPU threads)")
+    except Exception as e:
+        ok = False
+        results.append(f"FAIL performance panel: {e!r}")
+    libs = ["webview", "PIL", "psd_tools", "zstandard", "openpyxl", "numpy", "cv2", "cryptography", "imageio_ffmpeg", "psutil"]
     if sys.platform == "win32":
         libs += ["webview.platforms.winforms", "winrt.windows.media.ocr", "dxcam"]
     for lib in libs:

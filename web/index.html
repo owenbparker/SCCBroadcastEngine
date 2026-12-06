@@ -144,6 +144,25 @@
             <div id="parts-list"></div>
             <div class="part-set"><div class="nm"><b>Run game HUDs as separate programs</b><span>A HUD that crashes starts again by itself, and can't take the GFX Engine or the other HUDs down with it. Running HUDs restart when you change this.</span></div>
               <button class="toggle" id="separate-huds" title="Run game HUDs as separate programs"></button></div>
+            <p class="mut small note" id="own-note">With this off, a game HUD can still run as its own program by itself: its “Own program” switch above. VALORANT's is on to start with (its screen reader would otherwise hold up the GFX Engine while it reads).</p>
+          </div>
+          <div class="card glass2" id="perf">
+            <h3>Performance</h3>
+            <p class="mut">Where this PC's CPU and memory go: the app, its HUD programs, the app window, OBS and vMix, the VALORANT reader's timings and the overlays' frame rates. Only measured while this is open or a recording runs.</p>
+            <div class="row"><button id="perf-watch">Watch live</button><button class="k" id="perf-record">Record 2 minutes</button><button id="perf-folder">Open folder</button></div>
+            <p class="mut small note" id="perf-status"></p>
+            <div id="perf-body" hidden>
+              <h4 class="net-h">Programs</h4>
+              <div id="perf-programs" class="perf-t"></div>
+              <h4 class="net-h">Held up (how late a 20 ms wait wakes, last minute)</h4>
+              <div id="perf-stalls" class="perf-t"></div>
+              <h4 class="net-h">VALORANT reader (last minute)</h4>
+              <div id="perf-timers" class="perf-t"></div>
+              <h4 class="net-h">Overlay pages</h4>
+              <div id="perf-pages" class="perf-t"></div>
+              <h4 class="net-h">Busiest threads</h4>
+              <div id="perf-threads" class="perf-t"></div>
+            </div>
           </div>
           <div class="card glass2" id="network">
             <h3>Network</h3>

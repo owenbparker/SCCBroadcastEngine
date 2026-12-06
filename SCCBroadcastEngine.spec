@@ -52,9 +52,10 @@ for folder, package, resources in PARTS:
 for package in ("imageio_ffmpeg", "psd_tools", "zstandard"):
     d, b, h = collect_all(package)
     datas, binaries, hidden = datas + d, binaries + b, hidden + h
-hidden += ["openpyxl", "cryptography", "numpy", "cv2"]
+hidden += ["openpyxl", "cryptography", "numpy", "cv2", "psutil"]
 # Code every part shares (one copy: the engine link).
-hidden += ["scc_shared", "scc_shared.enginelink", "scc_shared.dpi", "scc_shared.netpeers", "scc_shared.remoteaccess", "scc_shared.ocrtable"]
+hidden += ["scc_shared", "scc_shared.enginelink", "scc_shared.dpi", "scc_shared.netpeers", "scc_shared.remoteaccess", "scc_shared.ocrtable",
+           "scc_shared.perf"]
 if sys.platform == "win32":
     # pywebview's Windows window (Edge WebView2) is loaded at runtime.
     hidden += ["webview.platforms.winforms", "webview.platforms.edgechromium", "clr"]
