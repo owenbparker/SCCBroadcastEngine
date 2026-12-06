@@ -89,6 +89,7 @@ jobs:
       - name: Read a real VALORANT spectator screenshot (agents, weapons, text)
         working-directory: apps/valhud
         run: |
+          $env:PYTHONPATH = "$env:GITHUB_WORKSPACE;$env:GITHUB_WORKSPACE\apps\valhud"
           python -m valhud.reader tests/fixtures/tab_scoreboard.png --expect tests/fixtures/tab_scoreboard.json
           if ($LASTEXITCODE) { exit 1 }
 
