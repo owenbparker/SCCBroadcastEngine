@@ -35,10 +35,14 @@ UPDATE_DIR = os.path.join(APP_DIR, "_update")
 # The version the last update replaced, kept so the app can go back to it.
 PREVIOUS_DIR = os.path.join(os.path.dirname(UPDATE_DIR), "_previous")
 PREVIOUS_MARK = "scc-previous-version.txt"
-# A file of this name next to the app opts it into test builds (GitHub
-# pre-releases, published from branches other than main). Delete it to go
-# back to normal releases only.
+# The update channel: Stable = normal releases (from main); Nightly = the
+# newest build, test builds (GitHub pre-releases, from other branches)
+# included. A file of this name next to the app picks Nightly (Settings >
+# Updates writes and deletes it; it was the old "test builds" opt-in, so a PC
+# that had opted in stays on Nightly).
 TEST_CHANNEL_FILE = os.path.join(os.path.dirname(UPDATE_DIR), "test-channel.txt")
+CHANNELS = ("stable", "nightly")
+RELEASES_URL = f"https://api.github.com/repos/{REPO}/releases"
 
 
 def previous_version():
@@ -53,6 +57,24 @@ def previous_version():
 
 def test_channel():
     return os.path.isfile(TEST_CHANNEL_FILE)
+
+
+def channel():
+    """"nightly" or "stable"."""
+    return "nightly" if test_channel() else "stable"
+
+
+def set_channel(name):
+    """Pick the update channel (kept next to the app, so it survives updates)."""
+    if name not in CHANNELS:
+        raise ValueError(f"No update channel called {name!r}: pick stable or nightly")
+    if name == "nightly":
+        with open(TEST_CHANNEL_FILE, "w", encoding="utf-8") as f:
+            f.write("Nightly: this PC updates to the newest build, test builds included. "
+                    "Delete this file (or pick Stable in Settings > Updates) for normal releases only.\n")
+    elif os.path.isfile(TEST_CHANNEL_FILE):
+        os.remove(TEST_CHANNEL_FILE)
+    log(f"Update channel: {name}")
 
 
 def parse_version(text):
@@ -71,6 +93,8 @@ class Updater:
         self.latest = None
         self.notes = ""
         self.asset = None
+        self.latest_channel = None   # the channel self.latest was found on
+        self.current_nightly = None  # is the running version a test build (a pre-release)? None: not known
         self.status = "idle"      # idle, checking, downloading, installing, error
         self.check_error = None   # why the last check for updates failed
         self.progress = 0
@@ -87,11 +111,31 @@ class Updater:
     def info(self):
         previous = previous_version()
         return {"current": self.current, "latest": self.latest, "notes": self.notes,
-                "available": bool(self.latest and self.asset and is_newer(self.latest, self.current)),
+                "available": self._available(),
+                "switch": self._switch(),
                 "can_install": self.can_install, "status": self.status,
                 "progress": self.progress, "error": self.error, "check_error": self.check_error,
                 "previous": previous if previous != self.current else None,
-                "channel": "test" if test_channel() else "stable", "busy": self._busy()}
+                "channel": channel(), "current_nightly": self.current_nightly, "busy": self._busy()}
+
+    def _switch(self):
+        """The latest release isn't newer, but this is a test build and the
+        PC is on Stable now: installing the latest release goes back to it."""
+        return bool(self.latest and self.asset and channel() == "stable" and self.latest_channel == "stable"
+                    and self.current_nightly and self.latest != self.current
+                    and not is_newer(self.latest, self.current))
+
+    def _available(self):
+        if not (self.latest and self.asset):
+            return False
+        if self.latest_channel is not None and self.latest_channel != channel():
+            return False   # (found on the other channel: checked again when the channel changes)
+        return is_newer(self.latest, self.current) or self._switch()
+
+    def set_channel(self, name):
+        set_channel(name)
+        self.latest, self.asset, self.notes, self.latest_channel = None, None, "", None
+        self.check()
 
     def _busy(self):
         try:
@@ -107,13 +151,22 @@ class Updater:
 
     def check(self):
         self.status, self.error, self.check_error = "checking", None, None
+        which = channel()
         try:
-            request = urllib.request.Request(LATEST_URL if not test_channel() else LATEST_URL.replace("/releases/latest", "/releases?per_page=1"), headers={
-                "Accept": "application/vnd.github+json", "User-Agent": f"SCC-Broadcast-Engine/{self.current}"})
-            with urllib.request.urlopen(request, timeout=10) as r:
-                release = json.loads(r.read().decode("utf-8"))
-                if isinstance(release, list):   # (test channel: the newest build, test or not)
-                    release = release[0] if release else {}
+            release = self._get(LATEST_URL if which == "stable" else RELEASES_URL + "?per_page=1")
+            if isinstance(release, list):   # (Nightly: the newest build, test or not)
+                release = release[0] if release else {}
+            if which == "stable" and self.current_nightly is None and parse_version(self.current) != (0,):
+                # (is the running version a test build? then Stable offers the latest release even
+                # when its number is lower: test builds and releases count up together)
+                try:
+                    mine = self._get(f"{RELEASES_URL}/tags/{self.current}")
+                    self.current_nightly = bool(mine.get("prerelease"))
+                except urllib.error.HTTPError as e:
+                    if e.code == 404:
+                        self.current_nightly = False
+                except Exception:
+                    pass
         except urllib.error.HTTPError as e:
             self.status = "idle"
             if e.code == 404:
@@ -128,6 +181,7 @@ class Updater:
             log(f"Couldn't check for updates ({self.check_error})", "warn")
             return
         self.latest = release.get("tag_name")
+        self.latest_channel = which
         self.notes = (release.get("body") or "").strip()
         self.asset = next((a for a in release.get("assets", []) if a.get("name") == ASSET_NAME), None)
         self.status = "idle"
@@ -135,6 +189,12 @@ class Updater:
             log(f"Update available: {self.latest} (you have {self.current})")
         else:
             log(f"SCC Broadcast Engine {self.current} is up to date")
+
+    def _get(self, url):
+        request = urllib.request.Request(url, headers={
+            "Accept": "application/vnd.github+json", "User-Agent": f"SCC-Broadcast-Engine/{self.current}"})
+        with urllib.request.urlopen(request, timeout=10) as r:
+            return json.loads(r.read().decode("utf-8"))
 
     # --- installing ------------------------------------------------------
 

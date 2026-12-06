@@ -627,7 +627,12 @@ function renderSettings() {
   back.hidden = !(up.previous && up.can_install) || ib.disabled;
   back.textContent = `↩ Go back to ${up.previous || ""}`;
   back.dataset.version = up.previous || "";
-  if (up.channel === "test") $("#u-version").textContent += " (test builds)";
+  if (up.current_nightly) $("#u-version").textContent += " (nightly build)";
+  for (const b of document.querySelectorAll("#u-channel button")) b.classList.toggle("on", b.dataset.ch === up.channel);
+  $("#u-channel-note").textContent = up.channel === "nightly"
+    ? "Nightly: updates to the newest build, test builds included. They have the latest fixes but less testing."
+    : "Stable: normal releases only." + (up.switch ? ` You're on a nightly build: install ${up.latest} to go back to the latest release.` : "");
+  if (up.switch && !["downloading", "installing"].includes(up.status)) ib.textContent = `Switch to ${up.latest} (Stable)`;
   $("#f-app").textContent = S.app.app_dir;
   $("#f-data").textContent = S.app.data_dir;
   renderImported();
@@ -675,6 +680,10 @@ $("#u-check").onclick = async () => {
 };
 $("#u-check").addEventListener("animationend", e => e.currentTarget.classList.remove("bounce"));
 $("#u-install").onclick = () => post("/api/update/install", {});
+for (const b of document.querySelectorAll("#u-channel button")) b.onclick = () => {
+  if (S.update && S.update.channel === b.dataset.ch) return;
+  post("/api/update/channel", { channel: b.dataset.ch });
+};
 $("#u-back").onclick = () => {
   if (confirm(`Go back to ${$("#u-back").dataset.version}?\n\nThis puts back the version you had before the last update. Everything closes and reopens (about 15 seconds): graphics and HUDs go blank in OBS until it's back. Your data is kept.`))
     post("/api/update/rollback", {});

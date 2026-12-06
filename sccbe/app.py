@@ -716,6 +716,8 @@ def make_handler(shell):
                         shell.restart_games(list(changes["own_program"]))
                 elif path == "/api/update/check":
                     shell.updater.check()
+                elif path == "/api/update/channel":
+                    shell.updater.set_channel(str(body.get("channel") or ""))
                 elif path == "/api/update/install":
                     shell.updater.install_in_background()
                 elif path == "/api/update/rollback":
