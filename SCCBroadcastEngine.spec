@@ -52,9 +52,17 @@ for folder, package, resources in PARTS:
 for package in ("imageio_ffmpeg", "psd_tools", "zstandard"):
     d, b, h = collect_all(package)
     datas, binaries, hidden = datas + d, binaries + b, hidden + h
-hidden += ["openpyxl", "cryptography", "numpy", "cv2"]
+hidden += ["openpyxl", "cryptography", "numpy", "cv2", "psutil"]
+# The Rust fast paths (owenbparker/SCCBroadcast-ReWritten, built by CI at the commit in native/SCC_NATIVE_REF):
+# imported lazily by scc_shared/native.py, and left out if it isn't installed (the Python paths are used then).
+try:
+    import scc_native  # noqa: F401
+    hidden += ["scc_native"]
+except ImportError:
+    print("scc_native isn't installed: building without the Rust fast paths")
 # Code every part shares (one copy: the engine link).
-hidden += ["scc_shared", "scc_shared.enginelink", "scc_shared.dpi", "scc_shared.netpeers", "scc_shared.remoteaccess", "scc_shared.ocrtable"]
+hidden += ["scc_shared", "scc_shared.native", "scc_shared.enginelink", "scc_shared.dpi", "scc_shared.netpeers", "scc_shared.remoteaccess", "scc_shared.ocrtable",
+           "scc_shared.perf"]
 if sys.platform == "win32":
     # pywebview's Windows window (Edge WebView2) is loaded at runtime.
     hidden += ["webview.platforms.winforms", "webview.platforms.edgechromium", "clr"]

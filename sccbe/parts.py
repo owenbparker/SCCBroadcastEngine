@@ -14,7 +14,9 @@ HUD that crashes (a screen reader taking the whole program down, say) can't
 take the GFX Engine with it, and it's started again by itself. The two talk
 over the child's stdin/stdout: it says every couple of seconds what port it's
 on, its version and whether a match is on; it stops when its stdin closes
-(this app closed, or crashed).
+(this app closed, or crashed). A "p" sent down its stdin means Settings >
+Performance is open: for the next 2 minutes its status says how it's doing
+too (scc_shared/perf.py).
 """
 
 import argparse
@@ -28,6 +30,8 @@ import threading
 import time
 import traceback
 import urllib.request
+
+from scc_shared import perf
 
 from .config import APPS_DIR, FROZEN
 from .log import log
@@ -83,6 +87,18 @@ class Part:
                 "error": self.error, "port": self.port, "entry": self.entry, "icon": self.icon,
                 "pages": [{"label": l, "path": p} for l, p in self.pages], "version": version,
                 "separate": self.proc is not None, "restarts": len(self.crashes)}
+
+    def look(self):
+        """Settings > Performance is open: a program of its own is told (it
+        starts its stall probe and says how it's doing in its status)."""
+        proc = self.proc
+        if proc is None or proc.stdin is None:
+            return
+        try:
+            proc.stdin.write(b"p")
+            proc.stdin.flush()
+        except (OSError, ValueError):
+            pass
 
     def busy(self):
         """Why updating now would interrupt something (a match being read), or None."""
@@ -384,15 +400,22 @@ def run_child(key):
         sys.stderr.flush()
         os._exit(3)
     stop = threading.Event()
+    wake = threading.Event()   # (say how it's doing now: asked by Performance, or stopping)
 
     def watch_stdin():
         stdin = sys.stdin if sys.stdin is not None else os.fdopen(0)
         try:
-            while stdin.read(1):
-                pass
+            while True:
+                c = stdin.read(1)
+                if not c:
+                    break
+                if c == "p":   # (Settings > Performance is open)
+                    perf.look()
+                    wake.set()
         except (OSError, ValueError):
             pass
         stop.set()
+        wake.set()
 
     def report():
         while not stop.is_set():
@@ -403,8 +426,15 @@ def run_child(key):
                 busy = None
                 print(f"Couldn't tell whether a match is on: {e!r}", file=sys.stderr)
             version = getattr(getattr(part.app, "updater", None), "current", "")
-            say(ready=True, port=part.port, version=version, busy=busy, pid=os.getpid())
-            stop.wait(2)
+            extra = {}
+            if perf.watched():
+                try:
+                    extra["perf"] = perf.report(part.key, looking=False)
+                except Exception as e:
+                    print(f"Couldn't say how it's doing: {e!r}", file=sys.stderr)
+            say(ready=True, port=part.port, version=version, busy=busy, pid=os.getpid(), **extra)
+            wake.wait(2)
+            wake.clear()
 
     threading.Thread(target=watch_stdin, daemon=True).start()
     threading.Thread(target=report, daemon=True).start()

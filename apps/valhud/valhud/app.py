@@ -17,7 +17,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
-from scc_shared import remoteaccess   # (browser control from another device)
+from scc_shared import perf, remoteaccess   # (browser control from another device)
 from . import appearance, game, mapbans, outputs, recolor, startpick
 from .teamsides import AttackFirst, AutoSides, Rosters, norm as _norm, roster_flipped, swap_reading
 from .agentselect import AgentSelect, AgentSelectDemo
@@ -62,6 +62,11 @@ class HudApp:
         self.server = None
         self.builder = None         # Custom design: HUD Builder, built in (hudbuilder/embed.py)
         self.updater = Updater()
+        try:   # (which of the Rust module's fast paths the reader uses goes in the log, once each)
+            from scc_shared import native
+            native.set_logger(lambda msg: log(f"Native: {msg}"))
+        except Exception:
+            pass
         self.reader = ScreenReader(self._reader_update)
         reader_mod.set_pick(config.get().get("capture"))   # Control > Live data > Game window
         # Keeps what the reader sees (about a frame a second, and every reading)
@@ -80,6 +85,10 @@ class HudApp:
         self.role = None
         self._lock = threading.Lock()
         self._stop = threading.Event()
+        # The pages following the state (/api/state/stream) wait on this:
+        # told whenever the state's made again or Control changes something.
+        self._changed = threading.Condition()
+        self._change_n = 0
         # The SCC GFX Engine: the game and series go to it; its teams can come here.
         self.engine = EngineLink("VALORANT HUD", "valorant", self._engine_snapshot, self._engine_apply_global,
                                  load=lambda: self.config.get().get("gfx_engine"),
@@ -749,6 +758,7 @@ class HudApp:
         with self._lock:
             self.state, self.fields = state, fields
             self.updated_at = time.time()
+        self.changed()
         self.writer.write(fields)
         if fetch:
             self._log_changes(state)
@@ -943,6 +953,7 @@ class HudApp:
             self.builder.stop()
         self.riot.stop()
         self._stop.set()
+        self.changed()   # (the pages' streams see the app's stopping, and end)
         self.reader.stop()
         self.engine.stop()
         if self.server:
@@ -960,7 +971,9 @@ class HudApp:
                 "scan": getattr(self, "last_scan", None),
                 "overlay_window": self.overlay_window.info() if self.overlay_window else {"available": False},
                 "lan_url": f"http://{lan}:{port}" if lan else None, "data_dir": DATA_DIR,
-                "https_port": self.server.https_port if self.server and self.server.httpsd else None}
+                "https_port": self.server.https_port if self.server and self.server.httpsd else None,
+                # (Settings > Performance is open: the overlay pages measure their frames)
+                "perf_watch": perf.watched()}
 
     # Every HUD page on air (and each output and monitor showing one, on
     # every PC) asks for the state four times a second: it's made at most
@@ -969,13 +982,44 @@ class HudApp:
     _state_cache = None
 
     def state_json(self):
+        return self.state_now()[0]
+
+    def state_now(self):
+        """(the state as JSON, what it says): the second is the same while
+        nothing the pages show has changed (the time it was made and the
+        app's own status, e.g. how long ago the reader read, aside), so a
+        stream only sends a state that's new."""
         cache, now = self._state_cache, time.monotonic()
         key = (self.updated_at, self.role, self.mode)
         if cache and 0 <= now - cache[0] < self.STATE_EVERY and cache[1] == key:
-            return cache[2]
-        text = json.dumps(self.snapshot()).encode("utf-8")
-        self._state_cache = (now, key, text)
-        return text
+            return cache[2], cache[3]
+        snap = self.snapshot()
+        aside = {k: snap.pop(k) for k in ("updated_at", "app")}
+        body = json.dumps(snap)
+        text = (body[:-1] + ", " + json.dumps(aside)[1:]).encode("utf-8") if len(body) > 2 else json.dumps(aside).encode("utf-8")
+        says = (hashlib.sha1(body.encode("utf-8")).digest(), self.role, self.mode)
+        self._state_cache = (now, key, text, says)
+        return text, says
+
+    def changed(self):
+        """Something the pages show may have changed (the streams look)."""
+        with self._changed:
+            self._change_n += 1
+            self._changed.notify_all()
+
+    def wait_change(self, seen, timeout):
+        """Waits up to timeout for a change after number seen; returns the latest number."""
+        with self._changed:
+            if self._change_n == seen and not self._stop.is_set():
+                self._changed.wait(timeout)
+            return self._change_n
+
+    STREAM_GAP = 0.25     # (at most four states a second to a page: as often as it used to ask)
+    STREAM_AGAIN = 5.0    # the same state is sent again this often (the app's status in it; a page gone is noticed)
+
+    def current_fields(self):
+        with self._lock:
+            return self.fields
 
     def snapshot(self):
         with self._lock:
@@ -1316,7 +1360,6 @@ def make_handler(app):
                 return
             if startpick.handle(self, "GET", path, DATA_DIR):
                 return
-            fields = app.snapshot()["fields"]
             if path == "/":
                 self.send_response(302)
                 self.send_header("Location", "/control")
@@ -1378,12 +1421,19 @@ def make_handler(app):
             elif path == "/api/log":
                 after = int((parse_qs(url.query).get("after") or ["0"])[0])
                 self._send(json.dumps(since(after)))
+            elif path == "/api/state/stream":
+                self._stream()
+            elif path == "/api/perf":
+                # SCC Broadcast Engine's Settings > Performance (this process's timings, and the pages')
+                if not _is_local(self.client_address[0]):
+                    return self._send('{"error":"forbidden"}', status=403)
+                self._send(json.dumps(perf.report("val")))
             elif path == "/hud.json":
-                self._send(json.dumps([fields]))
+                self._send(json.dumps([app.current_fields()]))
             elif path == "/hud.csv":
-                self._send(outputs.to_csv(fields), "text/csv; charset=utf-8")
+                self._send(outputs.to_csv(app.current_fields()), "text/csv; charset=utf-8")
             elif path == "/hud.xml":
-                self._send(outputs.to_xml(fields), "application/xml; charset=utf-8")
+                self._send(outputs.to_xml(app.current_fields()), "application/xml; charset=utf-8")
             elif path == "/api/fonts":
                 from . import fonts
                 self._send(json.dumps({"fonts": fonts.families()}))
@@ -1407,6 +1457,35 @@ def make_handler(app):
             else:
                 self._static(path.lstrip("/"))
 
+        def _stream(self):
+            """The state pushed to a page whenever what it says changes (at
+            most every STREAM_GAP; again every STREAM_AGAIN regardless), as
+            server-sent events. The pages fall back to asking /api/state
+            when they can't have it. Ends when the page goes, or the app stops."""
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.close_connection = True
+            seen, says, sent = -1, None, 0.0
+            try:
+                self.wfile.write(b"retry: 1000\n\n")
+                self.wfile.flush()
+                while not app._stop.is_set():
+                    text, now_says = app.state_now()
+                    now = time.monotonic()
+                    if now_says != says or now - sent >= app.STREAM_AGAIN:
+                        self.wfile.write(b"data: " + text + b"\n\n")
+                        self.wfile.flush()
+                        says, sent = now_says, now
+                    seen = app.wait_change(seen, 1.0)
+                    if not app._stop.is_set():
+                        app._stop.wait(max(0.0, app.STREAM_GAP - (time.monotonic() - now)))
+            except (ConnectionError, OSError, ValueError):
+                pass   # (the page went)
+
         def do_OPTIONS(self):
             # Player cams post here from the Player Cam app's own page.
             self.send_response(204)
@@ -1421,10 +1500,19 @@ def make_handler(app):
             # A browser on another device: this PC's browser code first (scc_shared/remoteaccess.py).
             if remoteaccess.handle(self, "POST", urlparse(self.path).path, app.config.get().get("allow_network")):
                 return
+            if urlparse(self.path).path == "/api/perf/frame":
+                # An overlay page's frame rate (Settings > Performance), from any PC showing it.
+                try:
+                    n = min(int(self.headers.get("Content-Length") or 0), 4096)
+                    body = json.loads(self.rfile.read(n) or b"{}")
+                    return self._send(json.dumps(perf.frame_report("val", body, self.client_address[0])))
+                except (ValueError, TypeError) as e:
+                    return self._send(json.dumps({"error": str(e)}), status=400)
             try:
                 self._do_post()
             finally:
                 app._state_cache = None   # (the next look at the state sees the change)
+                app.changed()
 
         def _do_post(self):
             # Other PCs may read the HUD (when allowed), but only this PC can

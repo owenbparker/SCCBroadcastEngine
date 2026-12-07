@@ -117,10 +117,40 @@ def smoke_test(shell, port, out_dir):
             except Exception as e:
                 ok = False
                 results.append(f"FAIL {part.title} as its own program {path}: {e}")
+            # Settings > Performance: the program says how it's doing when asked.
+            part.look()
+            deadline = time.monotonic() + 15
+            while time.monotonic() < deadline and "perf" not in part.child:
+                time.sleep(0.25)
+            if "perf" in part.child:
+                results.append(f"OK   {part.title} as its own program: performance report")
+            else:
+                ok = False
+                results.append(f"FAIL {part.title} as its own program: no performance report")
         part.stop()
-    libs = ["webview", "PIL", "psd_tools", "zstandard", "openpyxl", "numpy", "cv2", "cryptography", "imageio_ffmpeg"]
+    try:
+        s = shell.perf.sample()
+        if not s.get("psutil") or not s.get("programs"):
+            raise ValueError(f"psutil {s.get('psutil')}, {len(s.get('programs') or [])} programs")
+        results.append(f"OK   performance panel ({len(s['programs'])} programs, {s['cpus']} CPU threads)")
+    except Exception as e:
+        ok = False
+        results.append(f"FAIL performance panel: {e!r}")
+    libs = ["webview", "PIL", "psd_tools", "zstandard", "openpyxl", "numpy", "cv2", "cryptography", "imageio_ffmpeg", "psutil"]
     if sys.platform == "win32":
         libs += ["webview.platforms.winforms", "winrt.windows.media.ocr", "dxcam"]
+        # (the Rust fast paths: built into every Windows build; the readers fall back to Python without it)
+        try:
+            import scc_native
+            caps = scc_native.capabilities()
+            want = ("matching", "grab_box", "print_window", "ocr")
+            missing = [k for k in want if not caps.get(k)]
+            results.append(("FAIL" if missing else "OK  ") + f" Rust fast paths v{scc_native.version()}: "
+                           + ", ".join(f"{k} {'yes' if caps.get(k) else 'no'}" for k in want + ("wgc",)))
+            ok = ok and not missing
+        except Exception as e:
+            ok = False
+            results.append(f"FAIL Rust fast paths: {e!r}")
     for lib in libs:
         try:
             __import__(lib)

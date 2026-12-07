@@ -58,12 +58,38 @@ jobs:
           python -m pip install --upgrade pip
           pip install pyinstaller -r requirements-windows.txt
 
+      - name: Read the Rust module's commit
+        shell: pwsh
+        run: |
+          $ref = (Get-Content native/SCC_NATIVE_REF -Raw).Trim()
+          "SCC_NATIVE_REF=$ref" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - uses: actions/checkout@v4
+        with:
+          repository: owenbparker/SCCBroadcast-ReWritten
+          ref: ${{ env.SCC_NATIVE_REF }}
+          path: scc-native-src
+
+      - name: Build and install the Rust fast paths (scc_native)
+        shell: pwsh
+        run: |
+          pip install "maturin>=1.7,<2"
+          Push-Location scc-native-src
+          maturin build --release --out dist
+          if ($LASTEXITCODE) { exit 1 }
+          Pop-Location
+          pip install (Get-ChildItem scc-native-src/dist/scc_native-*.whl).FullName
+          if ($LASTEXITCODE) { exit 1 }
+          python -c "import scc_native, json; print(json.dumps(scc_native.capabilities()))"
+          Remove-Item -Recurse -Force scc-native-src
+
       - name: Run tests (the app's own, and every part's)
         run: python tools/run_tests.py
 
       - name: Read a real VALORANT spectator screenshot (agents, weapons, text)
         working-directory: apps/valhud
         run: |
+          $env:PYTHONPATH = "$env:GITHUB_WORKSPACE;$env:GITHUB_WORKSPACE\apps\valhud"
           python -m valhud.reader tests/fixtures/tab_scoreboard.png --expect tests/fixtures/tab_scoreboard.json
           if ($LASTEXITCODE) { exit 1 }
 

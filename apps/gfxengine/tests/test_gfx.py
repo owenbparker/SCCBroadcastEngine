@@ -1221,6 +1221,14 @@ class ServerTests(unittest.TestCase):
             state = json.loads(get("/api/state"))
             self.assertGreaterEqual(len(state["project"]["compositions"]), 4)   # the starter graphics
             self.assertEqual(json.loads(get("/api/hello"))["app"], "scc-gfx-engine")
+            # SCC Broadcast Engine's Settings > Performance: the output pages' frame reports.
+            self.assertIn("perfMeter", get("/output").decode())
+            post("/api/perf/frame", {"page": "/output", "fps": 30, "long_frames": 1, "worst_ms": 61},
+                 {"Content-Type": "text/plain"})
+            perf = json.loads(get("/api/perf"))
+            self.assertEqual(perf["pid"], os.getpid())
+            self.assertTrue(any(f["page"] == "/output" and f["fps"] == 30 for f in perf["frames"]))
+            self.assertTrue(json.loads(get("/api/perf/watch"))["watch"])   # (asked for just now)
             # A new graphic with a text field, cued and taken.
             comp = blank_comp("Test")
             layer = blank_layer("text", field="Name", text="{{Match!Left}}")

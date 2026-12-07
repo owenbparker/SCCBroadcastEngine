@@ -82,7 +82,7 @@ class UpdaterSafetyTests(unittest.TestCase):
     def test_test_channel_reads_the_newest_build(self):
         open(updater.TEST_CHANNEL_FILE, "w").close()
         u = updater.Updater()
-        self.assertEqual(u.info()["channel"], "test")
+        self.assertEqual(u.info()["channel"], "nightly")
         seen = {}
 
         class Reply:
@@ -103,6 +103,96 @@ class UpdaterSafetyTests(unittest.TestCase):
             u.check()
         self.assertTrue(seen["url"].endswith("/releases?per_page=1"))
         self.assertEqual(u.latest, "v1.0.95")
+
+
+    def _replies(self, answers):
+        """urlopen answering by URL ending: {suffix: json text or HTTP code}."""
+        seen = []
+
+        class Reply:
+            def __init__(self, text):
+                self.text = text
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def read(self):
+                return self.text.encode()
+
+        def urlopen(request, timeout=0):
+            seen.append(request.full_url)
+            for suffix, answer in answers.items():
+                if request.full_url.endswith(suffix):
+                    if isinstance(answer, int):
+                        raise updater.urllib.error.HTTPError(request.full_url, answer, "", {}, None)
+                    return Reply(answer)
+            raise AssertionError(request.full_url)
+        return urlopen, seen
+
+    ZIP = '[{"name": "SCCBroadcastEngine-windows.zip", "browser_download_url": "x"}]'
+
+    def test_channel_switch_writes_and_removes_the_file(self):
+        self.assertEqual(updater.channel(), "stable")
+        updater.set_channel("nightly")
+        self.assertTrue(os.path.isfile(updater.TEST_CHANNEL_FILE))
+        self.assertEqual(updater.channel(), "nightly")
+        updater.set_channel("stable")
+        self.assertFalse(os.path.isfile(updater.TEST_CHANNEL_FILE))
+        with self.assertRaises(ValueError):
+            updater.set_channel("beta")
+
+    def test_stable_on_a_test_build_offers_the_latest_release(self):
+        u = updater.Updater()
+        u.current = "v2.0.45"
+        urlopen, seen = self._replies({
+            "/releases/latest": '{"tag_name": "v2.0.38", "body": "", "assets": %s}' % self.ZIP,
+            "/releases/tags/v2.0.45": '{"tag_name": "v2.0.45", "prerelease": true}'})
+        with mock.patch.object(updater.urllib.request, "urlopen", urlopen):
+            u.check()
+        info = u.info()
+        self.assertEqual(info["channel"], "stable")
+        self.assertTrue(info["current_nightly"])
+        self.assertTrue(info["switch"])
+        self.assertTrue(info["available"])
+
+    def test_stable_on_a_release_never_offers_an_older_one(self):
+        u = updater.Updater()
+        u.current = "v2.0.40"
+        urlopen, seen = self._replies({
+            "/releases/latest": '{"tag_name": "v2.0.38", "body": "", "assets": %s}' % self.ZIP,
+            "/releases/tags/v2.0.40": '{"tag_name": "v2.0.40", "prerelease": false}'})
+        with mock.patch.object(updater.urllib.request, "urlopen", urlopen):
+            u.check()
+        self.assertFalse(u.info()["available"])
+        self.assertFalse(u.info()["switch"])
+
+    def test_nightly_offers_the_newest_build(self):
+        updater.set_channel("nightly")
+        u = updater.Updater()
+        u.current = "v2.0.38"
+        urlopen, seen = self._replies({
+            "/releases?per_page=1": '[{"tag_name": "v2.0.45", "body": "", "prerelease": true, "assets": %s}]' % self.ZIP})
+        with mock.patch.object(updater.urllib.request, "urlopen", urlopen):
+            u.check()
+        self.assertTrue(u.info()["available"])
+        self.assertFalse(u.info()["switch"])
+
+    def test_switching_channel_forgets_the_other_channels_answer(self):
+        u = updater.Updater()
+        u.current = "v2.0.38"
+        urlopen, seen = self._replies({
+            "/releases?per_page=1": '[{"tag_name": "v2.0.45", "body": "", "prerelease": true, "assets": %s}]' % self.ZIP,
+            "/releases/latest": '{"tag_name": "v2.0.38", "body": "", "assets": %s}' % self.ZIP,
+            "/releases/tags/v2.0.38": '{"tag_name": "v2.0.38", "prerelease": false}'})
+        with mock.patch.object(updater.urllib.request, "urlopen", urlopen):
+            u.set_channel("nightly")
+            self.assertTrue(u.info()["available"])
+            u.set_channel("stable")
+        self.assertFalse(u.info()["available"])
+        self.assertEqual(u.latest, "v2.0.38")
 
 
 if __name__ == "__main__":

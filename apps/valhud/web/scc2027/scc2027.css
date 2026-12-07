@@ -238,9 +238,10 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
 .shield .t { left: 0; top: 0; width: 21px; height: 21px; font-size: 9px; }
 .tab .hp { top: 57px; height: 14px; font-size: 20px; width: 40px; }
 .tab .hpbar { left: 0; right: 0; bottom: 0; height: 8px; background: rgba(0, 0, 0, .35); }
-.tab .hpbar > b { position: absolute; top: 0; bottom: 0; background: var(--c); transition: width .35s ease; }
-.L .tab .hpbar > b { left: 0; }
-.R .tab .hpbar > b { right: 0; }
+/* (the width is set at once; scc2027.js setHp slides it there with a transform) */
+.tab .hpbar > b { position: absolute; top: 0; bottom: 0; background: var(--c); }
+.L .tab .hpbar > b { left: 0; transform-origin: 0 50%; }
+.R .tab .hpbar > b { right: 0; transform-origin: 100% 50%; }
 .tab .kda { top: 57px; height: 14px; font-size: 20px; }
 .tab .deadonly { display: none !important; }
 /* dead (Death Left / Right) */

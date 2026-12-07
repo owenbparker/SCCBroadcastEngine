@@ -245,6 +245,16 @@
     return { index: list.length - 1, left: 0, secs: list[list.length - 1].secs, list };
   };
   const rotators = new Set();
+  // A timer that only runs while the page is showing (OBS hides a browser
+  // source that isn't on screen), and runs straight away when it shows again.
+  // Only for what goes by the clock (sponsors, cycling pictures, timers):
+  // it catches up by itself.
+  function whileShown(fn, ms) {
+    let t = 0;
+    const run = () => { clearInterval(t); t = document.hidden ? 0 : setInterval(fn, ms); };
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) fn(); run(); });
+    run();
+  }
   // A picture layer whose file is {{Sponsors all}}: every sponsor side by side,
   // centred, as tall as the box; each white like the design's unless the sponsor
   // is set to keep its colours (or the layer's "mono" is off).
@@ -327,7 +337,7 @@
     img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, easing: "ease", fill: "backwards" });
   }
   function tickRotators() { for (const b of rotators) { if (!b.isConnected && b._seen) rotators.delete(b); else { if (b.isConnected) b._seen = true; (b._turn || turn)(b); } } }
-  setInterval(tickRotators, 100);
+  whileShown(tickRotators, 100);
 
   // --- building graphics -----------------------------------------------------------
   const live = new Set();   // text elements that change with time or data
@@ -1586,7 +1596,7 @@
   // A font that finishes loading after the text was fitted: fitted again.
   if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", () => GFX.refit());
   GFX.retext = () => document.querySelectorAll(".gfx-text").forEach(b => { if (hasTokens(b._raw) || hasTokens(b._layer && b._layer.icon)) setText(b); });
-  setInterval(() => { for (const b of live) { if (!b.isConnected) live.delete(b); else if (ticking(b._raw)) setText(b); } }, 250);   // (often enough that the timer changes on the second)
+  whileShown(() => { for (const b of live) { if (!b.isConnected) live.delete(b); else if (ticking(b._raw)) setText(b); } }, 250);   // (often enough that the timer changes on the second)
 
   // What else a layer's look takes from the data (a tinted loop's colour...).
   const extraOf = layer => [...(layer.tint ? [layer.tint, layer.brightness, layer.speed] : []), layer.zoom].map(v => GFX.resolve(v ?? "")).join("|")
