@@ -663,9 +663,10 @@ $("#update-back").addEventListener("click", e => {
   function camSideField(s) {
     const el = h("div", { class: "field cam-side-field" },
       h("label", {}, "Camera player", h("span", { class: "kind" }, "global")),
-      h("div", { class: "seg", "data-k": "cam-side" },
-        h("button", { "data-v": "left", onclick: () => api("/api/global", { global: { cam_side: "left" } }) }, "Left player"),
-        h("button", { "data-v": "right", onclick: () => api("/api/global", { global: { cam_side: "right" } }) }, "Right player")),
+      h("select", { "data-k": "cam-side", onchange: e => {
+        const o = e.target.selectedOptions[0];
+        api("/api/global", { global: { cam_player: o.dataset.name || "", cam_side: o.dataset.side || "left" } });
+      } }),
       h("div", { class: "resolved", "data-k": "cam-side-note" }));
     markSize(el, s);
     return el;
@@ -780,12 +781,23 @@ $("#update-back").addEventListener("click", e => {
       const res = Object.fromEntries((s.data.tables.Results || []).slice(1));
       el.querySelector("[data-k=roster-note]").textContent += ` ${res.Count || 0} past result${res.Count === "1" ? "" : "s"} for ${res.Team || "this team"} on the Tournament page (the latest 4 show).`;
     }
-    for (const b of el.querySelectorAll("[data-k=cam-side] button"))
-      b.classList.toggle("on", (s.global.cam_side === "right" ? "right" : "left") === b.dataset.v);
+    const camSel = el.querySelector("[data-k=cam-side]");
+    if (camSel) {
+      // Both players by name: the pick stays with that player when the sides swap.
+      const t = Object.fromEntries((s.data.tables.Spotlight || []).slice(1));
+      const names = { left: t["Left solo"] || "", right: t["Right solo"] || "" };
+      const opts = ["left", "right"].map(side => [side, names[side] || `${side === "left" ? "Left" : "Right"} player`, names[side]]);
+      const sig = JSON.stringify(opts);
+      if (camSel.dataset.sig !== sig) {
+        camSel.dataset.sig = sig;
+        camSel.replaceChildren(...opts.map(([side, label, name]) => h("option", { value: side, "data-side": side, "data-name": name }, `${label} (${side})`)));
+      }
+      if (document.activeElement !== camSel) camSel.value = t["Cam side"] === "right" ? "right" : "left";
+    }
     const camNote = el.querySelector("[data-k=cam-side-note]");
     if (camNote) {
       const t = Object.fromEntries((s.data.tables.Spotlight || []).slice(1));
-      camNote.textContent = t["Cam name"] ? `Shows ${t["Cam name"]}. Names are player 1 of each team's roster in the Teams tab (else the team's name in Global).`
+      camNote.textContent = t["Cam name"] ? `Shows ${t["Cam name"]}, and stays with them when the sides swap. Names are player 1 of each team's roster in the Teams tab (else the team's name in Global).`
         : "Names are player 1 of each team's roster in the Teams tab (else the team's name in Global).";
     }
     for (const b of el.querySelectorAll("[data-k=bug-loop] button"))
