@@ -74,12 +74,17 @@ def spotlight_rows(g, find, flag):
 def _solo(g, find):
     """One player a side (the EAFC overlay): player 1 of the team's roster in
     the Teams tab, else the team's name in Global; and the camera border's
-    player, the left or right one (Control's Camera player switch)."""
+    player: the one picked by name in Control's Camera player list, on
+    whichever side they are now (so it follows them through a side swap),
+    else the left or right one (cam_side)."""
     out = {}
     for side in SIDES:
         p = _player(find(side), 1) or {}
         out[side] = p.get("name") or p.get("ign") or g[side].get("name") or ""
     cam = "right" if g.get("cam_side") == "right" else "left"
+    who = str(g.get("cam_player") or "").strip().casefold()
+    if who:
+        cam = next((side for side in (cam, "left", "right") if out[side].strip().casefold() == who), cam)
     return [["Left solo", out["left"]], ["Right solo", out["right"]], ["Cam side", cam], ["Cam name", out[cam]]]
 
 
