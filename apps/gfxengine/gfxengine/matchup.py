@@ -68,7 +68,19 @@ def spotlight_rows(g, find, flag):
             ["Headshot", player_picture(p, team.get("game") or gt.get("game"))], ["Country", p["country"]], ["Flag", flag(p["country"]) if p["country"] else ""],
             ["Team", gt.get("name") or team.get("name", "")], ["Team short", short],
             ["Team logo", gt.get("logo") or team.get("logo", "")], ["Team color", gt.get("color", "")],
-            ["Game", game], ["Line", " ".join(x for x in (short, game) if x)]] + _names(find)
+            ["Game", game], ["Line", " ".join(x for x in (short, game) if x)]] + _names(find) + _solo(g, find)
+
+
+def _solo(g, find):
+    """One player a side (the EAFC overlay): player 1 of the team's roster in
+    the Teams tab, else the team's name in Global; and the camera border's
+    player, the left or right one (Control's Camera player switch)."""
+    out = {}
+    for side in SIDES:
+        p = _player(find(side), 1) or {}
+        out[side] = p.get("name") or p.get("ign") or g[side].get("name") or ""
+    cam = "right" if g.get("cam_side") == "right" else "left"
+    return [["Left solo", out["left"]], ["Right solo", out["right"]], ["Cam side", cam], ["Cam name", out[cam]]]
 
 
 def _names(find):
