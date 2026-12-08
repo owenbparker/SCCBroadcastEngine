@@ -418,11 +418,12 @@ $("#update-back").addEventListener("click", e => {
     const pics = comp.layers.some(l => /\{\{\s*Stats!.*(headshot|champion)\}\}/i.test(l.src || ""));
     const uses = re => comp.layers.some(l => re.test((l.text || "") + (l.src || "") + (l.show || "")));
     const bugLoop = uses(/\{\{\s*Global!Bug loop\s*\}\}/i);
-    const spot = uses(/\{\{\s*Spotlight!/i), h2h = uses(/\{\{\s*Head to head!/i), past = uses(/\{\{\s*Results!/i);
+    // (the EAFC overlay's one-player-a-side names and camera border have their own switch, not the Head Chicklet's picker)
+    const spot = uses(/\{\{\s*Spotlight!(?!(Left|Right) solo|Cam )/i), camSide = uses(/\{\{\s*Spotlight!Cam /i), h2h = uses(/\{\{\s*Head to head!/i), past = uses(/\{\{\s*Results!/i);
     // (Player stats has its own setting: its picture is the MVP's)
     const picsPage = comp.layers.some(l => /\{\{\s*Stats!MVP (headshot|champion)\}\}/i.test(l.src || "")) ? "player" : "team";
-    const extras = () => [comp.hud ? hudField(s, comp) : null, caster ? casterField(s) : null, roster ? rosterField(s, opponent, past) : null, desk ? deskField(s) : null, spot ? spotlightField(s) : null, bugLoop ? bugLoopField(s) : null, h2h ? h2hField(s) : null, mvp ? mvpField(s) : null, pics ? picturesField(s, picsPage) : null, clock ? clockField(s) : null, timer ? timerField(s) : null, bracket ? sizeField(s) : null, sched ? countField(s) : null, standing ? standingsField(s) : null, textColours ? textColoursField(s) : null].filter(Boolean);
-    const sig = JSON.stringify([comp.id, fields.map(f => [f.field, f.type]), App.assetsRev, bracket, sched, standing, clock, timer, roster, mvp, caster, pics, picsPage, textColours, spot, h2h, past, bugLoop, desk,
+    const extras = () => [comp.hud ? hudField(s, comp) : null, caster ? casterField(s) : null, roster ? rosterField(s, opponent, past) : null, desk ? deskField(s) : null, spot ? spotlightField(s) : null, camSide ? camSideField(s) : null, bugLoop ? bugLoopField(s) : null, h2h ? h2hField(s) : null, mvp ? mvpField(s) : null, pics ? picturesField(s, picsPage) : null, clock ? clockField(s) : null, timer ? timerField(s) : null, bracket ? sizeField(s) : null, sched ? countField(s) : null, standing ? standingsField(s) : null, textColours ? textColoursField(s) : null].filter(Boolean);
+    const sig = JSON.stringify([comp.id, fields.map(f => [f.field, f.type]), App.assetsRev, bracket, sched, standing, clock, timer, roster, mvp, caster, pics, picsPage, textColours, spot, camSide, h2h, past, bugLoop, desk,
       Object.keys(s.data.feeds || {}), (s.data.tables.Global || []).map(r => r[0]),
       comp.hud ? JSON.stringify(s.data.feeds[comp.hud.split("/")[0]] && s.data.feeds[comp.hud.split("/")[0]].unreachable) : ""]);
     if (!force && box.dataset.sig === sig) {
@@ -658,6 +659,17 @@ $("#update-back").addEventListener("click", e => {
     markSize(el, s);
     return el;
   }
+  // The EAFC overlay's camera border: the left or the right player's name.
+  function camSideField(s) {
+    const el = h("div", { class: "field cam-side-field" },
+      h("label", {}, "Camera player", h("span", { class: "kind" }, "global")),
+      h("div", { class: "seg", "data-k": "cam-side" },
+        h("button", { "data-v": "left", onclick: () => api("/api/global", { global: { cam_side: "left" } }) }, "Left player"),
+        h("button", { "data-v": "right", onclick: () => api("/api/global", { global: { cam_side: "right" } }) }, "Right player")),
+      h("div", { class: "resolved", "data-k": "cam-side-note" }));
+    markSize(el, s);
+    return el;
+  }
   // The Back in bug's background: the live background loop, or the design's own picture (Global's).
   const zoomSave = debounce(v => api("/api/global", { global: { bug_loop_zoom: v } }), 120);
   function bugLoopField(s) {
@@ -767,6 +779,14 @@ $("#update-back").addEventListener("click", e => {
     if (ro && ro.closest(".roster-field").dataset.results) {
       const res = Object.fromEntries((s.data.tables.Results || []).slice(1));
       el.querySelector("[data-k=roster-note]").textContent += ` ${res.Count || 0} past result${res.Count === "1" ? "" : "s"} for ${res.Team || "this team"} on the Tournament page (the latest 4 show).`;
+    }
+    for (const b of el.querySelectorAll("[data-k=cam-side] button"))
+      b.classList.toggle("on", (s.global.cam_side === "right" ? "right" : "left") === b.dataset.v);
+    const camNote = el.querySelector("[data-k=cam-side-note]");
+    if (camNote) {
+      const t = Object.fromEntries((s.data.tables.Spotlight || []).slice(1));
+      camNote.textContent = t["Cam name"] ? `Shows ${t["Cam name"]}. Names are player 1 of each team's roster in the Teams tab (else the team's name in Global).`
+        : "Names are player 1 of each team's roster in the Teams tab (else the team's name in Global).";
     }
     for (const b of el.querySelectorAll("[data-k=bug-loop] button"))
       b.classList.toggle("on", (s.global.bug_loop !== false ? "1" : "") === b.dataset.v);

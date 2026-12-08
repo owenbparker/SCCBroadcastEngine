@@ -58,6 +58,8 @@ DEFAULT = {
     # The Head Chicklet's player ("left 2"), and the Head to Head board's two
     # (each side's top player by the stats, "auto", or the one picked: "3").
     "spotlight": "left 1",
+    # The EAFC overlay's camera border: the left or the right player's name.
+    "cam_side": "left",
     # The Back in bug: the live background loop behind VS and its tabs (else the design's picture).
     "bug_loop": True,
     # ...and how far it's zoomed in (100 = as it is, 300 = three times as big).
@@ -274,6 +276,7 @@ def clean(g):
     out["standings"] = standings.clean(g.get("standings"))
     out["results"] = results.clean(g.get("results"))
     out["spotlight"] = matchup.clean_spotlight(g.get("spotlight"))
+    out["cam_side"] = "right" if g.get("cam_side") == "right" else "left"
     out["bug_loop"] = g.get("bug_loop", True) is not False
     out["bug_loop_zoom"] = int(round(_num(g.get("bug_loop_zoom"), 100, 400, 100)))
     out["h2h"] = matchup.clean_h2h(g.get("h2h"))

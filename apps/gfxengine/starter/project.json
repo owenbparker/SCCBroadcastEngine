@@ -45137,6 +45137,448 @@
      "fit": "contain"
     }
    ]
+  },
+  {
+   "id": "ceafcov1",
+   "name": "EAFC Overlay",
+   "layer": 0,
+   "layers": [
+    {
+     "id": "l888858b5",
+     "name": "Rectangle 910",
+     "type": "rect",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "",
+     "anim": {
+      "in": {
+       "type": "wipe-right",
+       "dur": 450,
+       "delay": 12
+      },
+      "out": {
+       "type": "fade",
+       "dur": 250,
+       "delay": 0
+      }
+     },
+     "x": 26.0,
+     "y": 26.0,
+     "w": 270.0,
+     "h": 25.0,
+     "rotation": 0,
+     "fill": "#000000",
+     "radius": 0.0,
+     "stroke": "#ffffff",
+     "strokeWidth": 0
+    },
+    {
+     "id": "la327c7e8",
+     "name": "Rectangle 911",
+     "type": "rect",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "",
+     "anim": {
+      "in": {
+       "type": "wipe-right",
+       "dur": 450,
+       "delay": 36
+      },
+      "out": {
+       "type": "fade",
+       "dur": 250,
+       "delay": 0
+      }
+     },
+     "x": 26.0,
+     "y": 56.0,
+     "w": 197.0,
+     "h": 28.0,
+     "rotation": 0,
+     "fill": "#ffffff",
+     "radius": 0.0,
+     "stroke": "#ffffff",
+     "strokeWidth": 0
+    },
+    {
+     "id": "l11f8f319",
+     "name": "Rectangle 913",
+     "type": "rect",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "",
+     "anim": {
+      "in": {
+       "type": "wipe-right",
+       "dur": 450,
+       "delay": 84
+      },
+      "out": {
+       "type": "fade",
+       "dur": 250,
+       "delay": 0
+      }
+     },
+     "x": 26.0,
+     "y": 84.0,
+     "w": 197.0,
+     "h": 28.0,
+     "rotation": 0,
+     "fill": "#ffffff",
+     "radius": 0.0,
+     "stroke": "#ffffff",
+     "strokeWidth": 0
+    },
+    {
+     "id": "lf62449dd",
+     "name": "Rectangle 912",
+     "type": "rect",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "",
+     "anim": {
+      "in": {
+       "type": "wipe-right",
+       "dur": 450,
+       "delay": 132
+      },
+      "out": {
+       "type": "fade",
+       "dur": 250,
+       "delay": 0
+      }
+     },
+     "x": 26.0,
+     "y": 112.0,
+     "w": 132.0,
+     "h": 24.0,
+     "rotation": 0,
+     "fill": "#000000",
+     "radius": 0.0,
+     "stroke": "#ffffff",
+     "strokeWidth": 0
+    },
+    {
+     "id": "l3191ec1f",
+     "name": "Rectangle 914",
+     "type": "rect",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "",
+     "anim": {
+      "in": {
+       "type": "scale",
+       "dur": 450,
+       "delay": 128
+      },
+      "out": {
+       "type": "fade",
+       "dur": 250,
+       "delay": 0
+      }
+     },
+     "x": 26.0,
+     "y": 56.0,
+     "w": 28.0,
+     "h": 28.0,
+     "rotation": 0,
+     "fill": "#00d565",
+     "radius": 0.0,
+     "stroke": "#ffffff",
+     "strokeWidth": 0
+    },
+    {
+     "id": "l7f7d84b8",
+     "name": "Rectangle 915",
+     "type": "rect",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "",
+     "anim": {
+      "in": {
+       "type": "scale",
+       "dur": 450,
+       "delay": 176
+      },
+      "out": {
+       "type": "fade",
+       "dur": 250,
+       "delay": 0
+      }
+     },
+     "x": 26.0,
+     "y": 84.0,
+     "w": 28.0,
+     "h": 28.0,
+     "rotation": 0,
+     "fill": "#00d565",
+     "radius": 0.0,
+     "stroke": "#ffffff",
+     "strokeWidth": 0
+    },
+    {
+     "id": "l044fbf69",
+     "name": "Left school logo",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "",
+     "anim": {
+      "in": {
+       "type": "scale",
+       "dur": 450,
+       "delay": 140
+      },
+      "out": {
+       "type": "fade",
+       "dur": 250,
+       "delay": 0
+      }
+     },
+     "x": 29.0,
+     "y": 59.5,
+     "w": 22,
+     "h": 22,
+     "rotation": 0,
+     "src": "{{Global!Left logo}}",
+     "fit": "contain",
+     "loop": true
+    },
+    {
+     "id": "l8f5bd02c",
+     "name": "Right school logo",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "",
+     "anim": {
+      "in": {
+       "type": "scale",
+       "dur": 450,
+       "delay": 188
+      },
+      "out": {
+       "type": "fade",
+       "dur": 250,
+       "delay": 0
+      }
+     },
+     "x": 29.0,
+     "y": 87.5,
+     "w": 22,
+     "h": 22,
+     "rotation": 0,
+     "src": "{{Global!Right logo}}",
+     "fit": "contain",
+     "loop": true
+    },
+    {
+     "id": "ladbddc70",
+     "name": "Left player",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "",
+     "anim": {
+      "in": {
+       "type": "slide-up",
+       "dur": 450,
+       "delay": 222
+      },
+      "out": {
+       "type": "fade",
+       "dur": 250,
+       "delay": 0
+      }
+     },
+     "x": 64.0,
+     "y": 63.0,
+     "w": 102.0,
+     "h": 27.0,
+     "rotation": 0,
+     "text": "{{Spotlight!Left solo}}",
+     "font": "DIN2014-Bold",
+     "size": 20.0,
+     "color": "#000000",
+     "align": "left",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": false,
+     "smallCaps": false,
+     "lineHeight": 1.35,
+     "fit": "shrink",
+     "weight": 700,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 13.8
+    },
+    {
+     "id": "ld2cbccdc",
+     "name": "Tournament",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "",
+     "anim": {
+      "in": {
+       "type": "slide-up",
+       "dur": 450,
+       "delay": 174
+      },
+      "out": {
+       "type": "fade",
+       "dur": 250,
+       "delay": 0
+      }
+     },
+     "x": 31.0,
+     "y": 34.0,
+     "w": 262,
+     "h": 20.0,
+     "rotation": 0,
+     "text": "{{Global!Event}} {{Global!Stage}}",
+     "font": "DIN2014-Bold",
+     "size": 15.0,
+     "color": "#ffffff",
+     "align": "left",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": true,
+     "smallCaps": false,
+     "lineHeight": 1.333,
+     "fit": "shrink",
+     "weight": 700,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 10.35
+    },
+    {
+     "id": "l7554c14e",
+     "name": "Right player",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "",
+     "anim": {
+      "in": {
+       "type": "slide-up",
+       "dur": 450,
+       "delay": 270
+      },
+      "out": {
+       "type": "fade",
+       "dur": 250,
+       "delay": 0
+      }
+     },
+     "x": 64.0,
+     "y": 91.0,
+     "w": 104.0,
+     "h": 27.0,
+     "rotation": 0,
+     "text": "{{Spotlight!Right solo}}",
+     "font": "DIN2014-Bold",
+     "size": 20.0,
+     "color": "#000000",
+     "align": "left",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": false,
+     "smallCaps": false,
+     "lineHeight": 1.35,
+     "fit": "shrink",
+     "weight": 700,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 13.8
+    },
+    {
+     "id": "l23efcdeb",
+     "name": "Camera border",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "",
+     "anim": {
+      "in": {
+       "type": "fade",
+       "dur": 450,
+       "delay": 224
+      },
+      "out": {
+       "type": "fade",
+       "dur": 250,
+       "delay": 0
+      }
+     },
+     "x": 46.0,
+     "y": 726.0,
+     "w": 430.0,
+     "h": 242.0,
+     "rotation": 0,
+     "src": "assets/EAFC Overlay/image 213.png",
+     "fit": "fill",
+     "loop": true,
+     "mask": "assets/EAFC Overlay/image 213 mask.svg"
+    },
+    {
+     "id": "lb2779f5f",
+     "name": "Camera player",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "",
+     "anim": {
+      "in": {
+       "type": "slide-up",
+       "dur": 450,
+       "delay": 306
+      },
+      "out": {
+       "type": "fade",
+       "dur": 250,
+       "delay": 0
+      }
+     },
+     "x": 96,
+     "y": 940.0,
+     "w": 330,
+     "h": 32.0,
+     "rotation": 0,
+     "text": "{{Spotlight!Cam name}}",
+     "font": "DIN2014-Bold",
+     "size": 24.0,
+     "color": "#ffffff",
+     "align": "center",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": true,
+     "smallCaps": false,
+     "lineHeight": 1.333,
+     "fit": "shrink",
+     "weight": 700,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 16.56
+    }
+   ],
+   "kind": "overlay",
+   "width": 1920,
+   "height": 1080
   }
  ],
  "transitions": [
@@ -45511,6 +45953,9 @@
   ],
   "Name Plate Solo (New)": [
    "dc79ee337caad14b"
+  ],
+  "EAFC Overlay": [
+   "b2a5455382838b5f"
   ]
  },
  "pack_removed": [
@@ -45541,6 +45986,7 @@
   "Group bracket E-H",
   "Game flow",
   "CEN Desk Front TV",
-  "Name Plate Solo (New)"
+  "Name Plate Solo (New)",
+  "EAFC Overlay"
  ]
 }
