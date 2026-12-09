@@ -1922,6 +1922,7 @@
           h("button", { class: "small", onclick: () => autoAnimate() }, "Auto (one after another)"),
           h("button", { class: "small", onclick: () => allAnim("fade") }, "All fade"),
           h("button", { class: "small", onclick: () => allAnim("none") }, "None"))),
+      groupTiming(),
       selectionColours(comp.layers),
       hudSection(),
       linksSection(),
@@ -1976,6 +1977,44 @@
             l.name + (was && !v ? ` · "${String(was).slice(0, 14)}"` : "")),
           key ? LiveData.select(v, val => setShows(l, val), "(as designed)") : h("span", { class: "muted small" }, "—"));
       }));
+  }
+
+  // Timing: when each group (a map's pod) comes in, in seconds after the Take,
+  // as one piece: every layer of it moves together (its own small offsets
+  // kept). For graphics timed to something recorded (a pick/ban phase).
+  const FLY_FROM = [["", "As set"], ["fly-up", "Below"], ["fly-down", "Above"], ["fly-left", "Right"],
+    ["fly-right", "Left"], ["fade", "Fade"]];
+  function groupTiming() {
+    const groups = [];
+    for (const l of comp.layers) if (l.group && !groups.includes(l.group)) groups.push(l.group);
+    if (!groups.length) return null;
+    // (in the order they come in, then left to right)
+    const start = g => Math.min(...membersOf(g).map(m => +((m.anim || {}).in || {}).delay || 0));
+    const left = g => Math.min(...membersOf(g).map(m => m.x));
+    groups.sort((a, b) => start(a) - start(b) || left(a) - left(b));
+    const ins = g => membersOf(g).map(m => { m.anim = m.anim || {}; return (m.anim.in = m.anim.in || { type: "fade", dur: 300, delay: 0 }); });
+    const same = (g, k) => { const v = ins(g).map(a => a[k]); return v.every(x => x === v[0]) ? v[0] : ""; };
+    const setStart = (g, secs) => {
+      if (!isFinite(secs) || secs < 0) return;
+      snapshot();
+      const by = Math.round(secs * 1000) - start(g);
+      ins(g).forEach(a => { a.delay = Math.max(0, (+a.delay || 0) + by); });
+      changed({ props: true });
+    };
+    const setAll = (g, k, v) => { if (v === "" || v == null) return; snapshot(); ins(g).forEach(a => { a[k] = v; }); changed({ props: true }); };
+    const rows = groups.map(g => h("div", {}, h("div", { class: "small", style: { margin: "8px 0 2px", fontWeight: 600 } }, groupNameOf(g)),
+      h("div", { class: "grid3" },
+      lab("Starts (s)", h("input", { type: "number", min: 0, step: 0.1, value: +(start(g) / 1000).toFixed(2),
+        title: "Seconds after the Take", onchange: e => setStart(g, parseFloat(e.target.value)) })),
+      lab("Flies in from", h("select", { onchange: e => setAll(g, "type", e.target.value) },
+        FLY_FROM.map(([v, t]) => h("option", { value: v, selected: same(g, "type") === v || (!v && !FLY_FROM.some(f => f[0] && f[0] === same(g, "type"))) }, t)))),
+      lab("ms", h("input", { type: "number", min: 0, step: 50, value: same(g, "dur"), placeholder: "mixed",
+        onchange: e => setAll(g, "dur", Math.max(1, +e.target.value || 0)) })))));
+    return h("div", { class: "sect" }, h("h3", {}, "Timing"),
+      h("p", { class: "muted small" }, "Each group comes in as one piece, this many seconds after the Take (type the times from the recording)."),
+      ...rows,
+      h("div", { class: "row-gap", style: { marginTop: "8px" } },
+        h("button", { class: "small", onclick: () => { if (root) GFX.play(root, "in"); } }, "▶ Play in")));
   }
 
   function allAnim(type) {

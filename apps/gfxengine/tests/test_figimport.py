@@ -31,7 +31,9 @@ DEFS = [
                                ("name", "string", False), ("visible", "bool", False), ("opacity", "float", False),
                                ("size", "Vector", False), ("transform", "Matrix", False), ("fillPaints", "Paint", True),
                                ("fontName", "FontName", False), ("fontSize", "float", False), ("textData", "TextData", False),
-                               ("mask", "bool", False), ("cornerRadius", "float", False)]),
+                               ("mask", "bool", False), ("cornerRadius", "float", False),
+                               ("strokePaints", "Paint", True), ("strokeWeight", "float", False),
+                               ("strokeAlign", "string", False)]),
     ("Message", "message", [("nodeChanges", "NodeChange", True)]),
 ]
 INDEX = {d[0]: i for i, d in enumerate(DEFS)}
@@ -145,6 +147,9 @@ class FigTests(unittest.TestCase):
             node(14, 13, "RECTANGLE", "Rectangle 5", 150, 100, 0, 0, fillPaints=[solid(0, 0, 1)]),
             node(15, 13, "TEXT", "SCORE", 150, 100, 150, 0, fillPaints=[solid(1, 1, 1)], fontSize=32.0,
                  fontName={"family": "Inter", "style": "Bold", "postscript": "Inter-Bold"}, textData={"characters": "0"}),
+            node(16, 3, "TEXT", "OUTLINED", 200, 40, 120, 980, strokePaints=[solid(1, 1, 1)], strokeWeight=0.5,
+                 strokeAlign="OUTSIDE", fontSize=32.0, fontName={"family": "Inter", "style": "Bold", "postscript": "Inter-Bold"},
+                 textData={"characters": "LOTUS"}),
             node(11, 2, "FRAME", "Lower third", 800, 200, 3000, 0, fillPaints=[]),
             node(12, 11, "RECTANGLE", "Rectangle 4", 800, 200, 0, 0, fillPaints=[solid(0, 0, 0, 0.5)]),
         ]
@@ -169,6 +174,10 @@ class FigTests(unittest.TestCase):
             text = by["TEAM NAME"]
             self.assertEqual((text["type"], text["text"], text["font"], text["size"], text["weight"], text["field"]),
                              ("text", "SCC", "Inter-Bold", 32, 700, "TEAM NAME"))
+            # (outlined letters with no fill: just the outline, as wide as Figma's)
+            ol = by["OUTLINED"]
+            self.assertEqual((ol["color"], ol["outline"]), ("transparent", {"width": 0.5, "color": "#ffffff"}))
+            self.assertFalse(any("outline" in n for n in r["notes"]))
             dot = by["Ellipse 2"]
             self.assertEqual((dot["type"], dot["x"], dot["y"], dot["w"], dot["h"]), ("image", 600, 900, 50, 50))
             self.assertTrue(ws.asset_path(dot["src"]).endswith(".svg"))

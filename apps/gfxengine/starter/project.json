@@ -45579,6 +45579,3149 @@
    "kind": "overlay",
    "width": 1920,
    "height": 1080
+  },
+  {
+   "id": "cmpbnew1",
+   "name": "Map Pick-Ban (New)",
+   "layer": 0,
+   "width": 1920,
+   "height": 1080,
+   "kind": "overlay",
+   "layers": [
+    {
+     "id": "lmpb001",
+     "name": "Map 1 card",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 0
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 225.0,
+     "y": 784.0,
+     "w": 209.0,
+     "h": 250.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Rectangle 920.svg",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb1",
+     "groupName": "Map 1 · Abyss (ban)",
+     "field": ""
+    },
+    {
+     "id": "lmpb002",
+     "name": "Map 1 picture",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 0
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 225.0,
+     "y": 784.0,
+     "w": 209.0,
+     "h": 250.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Rectangle 920-2.png",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb1",
+     "groupName": "Map 1 · Abyss (ban)",
+     "field": "Map 1 picture"
+    },
+    {
+     "id": "lmpb003",
+     "name": "Map 1 header",
+     "type": "rect",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 0
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 225.0,
+     "y": 717.0,
+     "w": 210.0,
+     "h": 66.0,
+     "rotation": 0,
+     "fill": "#0b7039",
+     "radius": 0.0,
+     "stroke": "#ffffff",
+     "strokeWidth": 0,
+     "group": "gmpb1",
+     "groupName": "Map 1 · Abyss (ban)",
+     "field": ""
+    },
+    {
+     "id": "lmpb004",
+     "name": "Map 1 header",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "color-dodge",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 0
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 225.0,
+     "y": 717.0,
+     "w": 210.0,
+     "h": 66.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/image 213.png",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb1",
+     "groupName": "Map 1 · Abyss (ban)",
+     "field": ""
+    },
+    {
+     "id": "lmpb005",
+     "name": "Map 1 header outline",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 0
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 224.0,
+     "y": 716.0,
+     "w": 211.0,
+     "h": 68.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Outline Decider-10.svg",
+     "fit": "fill",
+     "loop": true,
+     "mask": "assets/Map Pick-Ban (New)/Outline Decider mask-10.svg",
+     "group": "gmpb1",
+     "groupName": "Map 1 · Abyss (ban)",
+     "field": ""
+    },
+    {
+     "id": "lmpb006",
+     "name": "Map 1 card outline",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 0
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 223.0,
+     "y": 782.0,
+     "w": 213.0,
+     "h": 254.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Outline Decider-11.svg",
+     "fit": "fill",
+     "loop": true,
+     "mask": "assets/Map Pick-Ban (New)/Outline Decider mask-11.svg",
+     "group": "gmpb1",
+     "groupName": "Map 1 · Abyss (ban)",
+     "field": ""
+    },
+    {
+     "id": "lmpb007",
+     "name": "Map 1 action",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "Map 1 action",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 0
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 331.0,
+     "y": 742.0,
+     "w": 58.0,
+     "h": 31.0,
+     "rotation": 0,
+     "text": "BAN",
+     "font": "DIN2014-ExtraBold",
+     "size": 24.0,
+     "color": "#ffffff",
+     "align": "left",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": false,
+     "smallCaps": false,
+     "lineHeight": 1.292,
+     "fit": "shrink",
+     "weight": 800,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 16.56,
+     "group": "gmpb1",
+     "groupName": "Map 1 · Abyss (ban)"
+    },
+    {
+     "id": "lmpb008",
+     "name": "Map 1 team logo",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 0
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 284.0,
+     "y": 733.0,
+     "w": 34.0,
+     "h": 34.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/10years-circle 3-3.png",
+     "fit": "contain",
+     "loop": true,
+     "group": "gmpb1",
+     "groupName": "Map 1 · Abyss (ban)",
+     "field": "Map 1 team logo"
+    },
+    {
+     "id": "lmpb009",
+     "name": "Map 1 name outline",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "Map 1",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 0
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 258.0,
+     "y": 891.0,
+     "w": 165.5,
+     "h": 70.31,
+     "rotation": 0,
+     "text": "ABYSS",
+     "font": "Vazirmatn-Black",
+     "size": 45.0,
+     "color": "transparent",
+     "align": "left",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": false,
+     "smallCaps": false,
+     "lineHeight": 1.562,
+     "fit": "shrink",
+     "weight": 900,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 35.99,
+     "outline": {
+      "width": 0.5,
+      "color": "#ffffff"
+     },
+     "group": "gmpb1",
+     "groupName": "Map 1 · Abyss (ban)"
+    },
+    {
+     "id": "lmpb010",
+     "name": "Map 1 name",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "Map 1",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 0
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 290.0,
+     "y": 899.0,
+     "w": 92.5,
+     "h": 39.06,
+     "rotation": 0,
+     "text": "ABYSS",
+     "font": "Vazirmatn-Black",
+     "size": 25.0,
+     "color": "#ffffff",
+     "align": "left",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": false,
+     "smallCaps": false,
+     "lineHeight": 1.562,
+     "fit": "shrink",
+     "weight": 900,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 20.0,
+     "group": "gmpb1",
+     "groupName": "Map 1 · Abyss (ban)"
+    },
+    {
+     "id": "lmpb011",
+     "name": "Map 1 ban cross",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 0
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 288.0,
+     "y": 868.0,
+     "w": 82.08,
+     "h": 82.08,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Vector.svg",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb1",
+     "groupName": "Map 1 · Abyss (ban)",
+     "field": ""
+    },
+    {
+     "id": "lmpb012",
+     "name": "Map 2 header",
+     "type": "rect",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 800
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 435.0,
+     "y": 717.0,
+     "w": 210.0,
+     "h": 66.0,
+     "rotation": 0,
+     "fill": "#e21838",
+     "radius": 0.0,
+     "stroke": "#ffffff",
+     "strokeWidth": 0,
+     "group": "gmpb2",
+     "groupName": "Map 2 · Bind (ban)",
+     "field": ""
+    },
+    {
+     "id": "lmpb013",
+     "name": "Map 2 header outline",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 800
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 434.0,
+     "y": 716.0,
+     "w": 213.0,
+     "h": 68.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Outline Decider-12.svg",
+     "fit": "fill",
+     "loop": true,
+     "mask": "assets/Map Pick-Ban (New)/Outline Decider mask-12.svg",
+     "group": "gmpb2",
+     "groupName": "Map 2 · Bind (ban)",
+     "field": ""
+    },
+    {
+     "id": "lmpb014",
+     "name": "Map 2 header",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "plus-lighter",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 800
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 435.0,
+     "y": 717.0,
+     "w": 210.0,
+     "h": 66.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/image 214.png",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb2",
+     "groupName": "Map 2 · Bind (ban)",
+     "field": ""
+    },
+    {
+     "id": "lmpb015",
+     "name": "Map 2 action",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "Map 2 action",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 800
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 541.0,
+     "y": 742.0,
+     "w": 58.0,
+     "h": 31.0,
+     "rotation": 0,
+     "text": "BAN",
+     "font": "DIN2014-ExtraBold",
+     "size": 24.0,
+     "color": "#ffffff",
+     "align": "left",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": false,
+     "smallCaps": false,
+     "lineHeight": 1.292,
+     "fit": "shrink",
+     "weight": 800,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 16.56,
+     "group": "gmpb2",
+     "groupName": "Map 2 · Bind (ban)"
+    },
+    {
+     "id": "lmpb016",
+     "name": "Map 2 team logo",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 800
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 494.0,
+     "y": 736.0,
+     "w": 35.0,
+     "h": 28.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/image 215-7.png",
+     "fit": "contain",
+     "loop": true,
+     "group": "gmpb2",
+     "groupName": "Map 2 · Bind (ban)",
+     "field": "Map 2 team logo"
+    },
+    {
+     "id": "lmpb017",
+     "name": "Map 2 card outline",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 800
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 434.0,
+     "y": 783.0,
+     "w": 211.0,
+     "h": 252.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Outline Decider-13.svg",
+     "fit": "fill",
+     "loop": true,
+     "mask": "assets/Map Pick-Ban (New)/Outline Decider mask-13.svg",
+     "group": "gmpb2",
+     "groupName": "Map 2 · Bind (ban)",
+     "field": ""
+    },
+    {
+     "id": "lmpb018",
+     "name": "Map 2 card",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 800
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 435.0,
+     "y": 784.0,
+     "w": 209.0,
+     "h": 250.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Rectangle 928.svg",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb2",
+     "groupName": "Map 2 · Bind (ban)",
+     "field": ""
+    },
+    {
+     "id": "lmpb019",
+     "name": "Map 2 picture",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 800
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 435.0,
+     "y": 784.0,
+     "w": 209.0,
+     "h": 250.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Rectangle 928-2.png",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb2",
+     "groupName": "Map 2 · Bind (ban)",
+     "field": "Map 2 picture"
+    },
+    {
+     "id": "lmpb020",
+     "name": "Map 2 name outline",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "Map 2",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 800
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 488.0,
+     "y": 891.0,
+     "w": 126.5,
+     "h": 70.31,
+     "rotation": 0,
+     "text": "BIND",
+     "font": "Vazirmatn-Black",
+     "size": 45.0,
+     "color": "transparent",
+     "align": "left",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": false,
+     "smallCaps": false,
+     "lineHeight": 1.562,
+     "fit": "shrink",
+     "weight": 900,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 35.99,
+     "outline": {
+      "width": 0.5,
+      "color": "#ffffff"
+     },
+     "group": "gmpb2",
+     "groupName": "Map 2 · Bind (ban)"
+    },
+    {
+     "id": "lmpb021",
+     "name": "Map 2 name",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "Map 2",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 800
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 511.0,
+     "y": 899.0,
+     "w": 70.5,
+     "h": 39.06,
+     "rotation": 0,
+     "text": "BIND",
+     "font": "Vazirmatn-Black",
+     "size": 25.0,
+     "color": "#ffffff",
+     "align": "left",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": false,
+     "smallCaps": false,
+     "lineHeight": 1.562,
+     "fit": "shrink",
+     "weight": 900,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 20.0,
+     "group": "gmpb2",
+     "groupName": "Map 2 · Bind (ban)"
+    },
+    {
+     "id": "lmpb022",
+     "name": "Map 2 ban cross",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 800
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 498.0,
+     "y": 868.0,
+     "w": 82.08,
+     "h": 82.08,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Vector-2.svg",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb2",
+     "groupName": "Map 2 · Bind (ban)",
+     "field": ""
+    },
+    {
+     "id": "lmpb023",
+     "name": "Map 3 card",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 1600
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 645.0,
+     "y": 784.0,
+     "w": 210.0,
+     "h": 216.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Rectangle 922.svg",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb3",
+     "groupName": "Map 3 · Summit (pick)",
+     "field": ""
+    },
+    {
+     "id": "lmpb024",
+     "name": "Map 3 picture",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 1600
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 645.0,
+     "y": 784.0,
+     "w": 210.0,
+     "h": 216.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Rectangle 922-2.png",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb3",
+     "groupName": "Map 3 · Summit (pick)",
+     "field": "Map 3 picture"
+    },
+    {
+     "id": "lmpb025",
+     "name": "Map 3 card outline",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 1600
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 644.0,
+     "y": 783.0,
+     "w": 212.0,
+     "h": 252.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Outline Decider.svg",
+     "fit": "fill",
+     "loop": true,
+     "mask": "assets/Map Pick-Ban (New)/Outline Decider mask.svg",
+     "group": "gmpb3",
+     "groupName": "Map 3 · Summit (pick)",
+     "field": ""
+    },
+    {
+     "id": "lmpb026",
+     "name": "Map 3 header",
+     "type": "rect",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 1600
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 645.0,
+     "y": 717.0,
+     "w": 210.0,
+     "h": 66.0,
+     "rotation": 0,
+     "fill": "#e21838",
+     "radius": 0.0,
+     "stroke": "#ffffff",
+     "strokeWidth": 0,
+     "group": "gmpb3",
+     "groupName": "Map 3 · Summit (pick)",
+     "field": ""
+    },
+    {
+     "id": "lmpb027",
+     "name": "Map 3 header outline",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 1600
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 644.0,
+     "y": 716.0,
+     "w": 212.0,
+     "h": 68.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Outline Decider-2.svg",
+     "fit": "fill",
+     "loop": true,
+     "mask": "assets/Map Pick-Ban (New)/Outline Decider mask-2.svg",
+     "group": "gmpb3",
+     "groupName": "Map 3 · Summit (pick)",
+     "field": ""
+    },
+    {
+     "id": "lmpb028",
+     "name": "Map 3 header",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "plus-lighter",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 1600
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 645.0,
+     "y": 717.0,
+     "w": 210.0,
+     "h": 66.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/image 215.png",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb3",
+     "groupName": "Map 3 · Summit (pick)",
+     "field": ""
+    },
+    {
+     "id": "lmpb029",
+     "name": "Map 3 action",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "Map 3 action",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 1600
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 747.0,
+     "y": 742.0,
+     "w": 64.0,
+     "h": 31.0,
+     "rotation": 0,
+     "text": "PICK",
+     "font": "DIN2014-ExtraBold",
+     "size": 24.0,
+     "color": "#ffffff",
+     "align": "left",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": false,
+     "smallCaps": false,
+     "lineHeight": 1.292,
+     "fit": "shrink",
+     "weight": 800,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 16.56,
+     "group": "gmpb3",
+     "groupName": "Map 3 · Summit (pick)"
+    },
+    {
+     "id": "lmpb030",
+     "name": "Map 3 team logo",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 1600
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 700.0,
+     "y": 736.0,
+     "w": 35.0,
+     "h": 28.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/image 215-2.png",
+     "fit": "contain",
+     "loop": true,
+     "group": "gmpb3",
+     "groupName": "Map 3 · Summit (pick)",
+     "field": "Map 3 team logo"
+    },
+    {
+     "id": "lmpb031",
+     "name": "Map 3 side bar",
+     "type": "rect",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 1600
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 645.0,
+     "y": 1001.0,
+     "w": 210.0,
+     "h": 33.0,
+     "rotation": 0,
+     "fill": "#000000",
+     "radius": 0.0,
+     "stroke": "#ffffff",
+     "strokeWidth": 0,
+     "group": "gmpb3",
+     "groupName": "Map 3 · Summit (pick)",
+     "field": ""
+    },
+    {
+     "id": "lmpb032",
+     "name": "Map 3 side bar",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "luminosity",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 1600
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 645.0,
+     "y": 1001.0,
+     "w": 210.0,
+     "h": 33.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/image 215-3.png",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb3",
+     "groupName": "Map 3 · Summit (pick)",
+     "field": ""
+    },
+    {
+     "id": "lmpb033",
+     "name": "Map 3 side bar outline",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 1600
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 644.0,
+     "y": 1000.0,
+     "w": 212.0,
+     "h": 35.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Outline Decider-3.svg",
+     "fit": "fill",
+     "loop": true,
+     "mask": "assets/Map Pick-Ban (New)/Outline Decider mask-3.svg",
+     "group": "gmpb3",
+     "groupName": "Map 3 · Summit (pick)",
+     "field": ""
+    },
+    {
+     "id": "lmpb034",
+     "name": "Map 3 side",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "Map 3 side",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 1600
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 753.0,
+     "y": 1011.0,
+     "w": 41.48,
+     "h": 24.19,
+     "rotation": 0,
+     "text": "DEF",
+     "font": "DIN2014-ExtraBold",
+     "size": 18.96,
+     "color": "#ffffff",
+     "align": "left",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": false,
+     "smallCaps": false,
+     "lineHeight": 1.276,
+     "fit": "shrink",
+     "weight": 800,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 13.08,
+     "group": "gmpb3",
+     "groupName": "Map 3 · Summit (pick)"
+    },
+    {
+     "id": "lmpb035",
+     "name": "Map 3 side logo",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 1600
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 716.0,
+     "y": 1007.0,
+     "w": 27.45,
+     "h": 22.07,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/image 215-4.png",
+     "fit": "contain",
+     "loop": true,
+     "group": "gmpb3",
+     "groupName": "Map 3 · Summit (pick)",
+     "field": "Map 3 side logo"
+    },
+    {
+     "id": "lmpb036",
+     "name": "Map 3 name outline",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "Map 3",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 1600
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 658.0,
+     "y": 874.0,
+     "w": 207.12,
+     "h": 72.27,
+     "rotation": 0,
+     "text": "SUMMIT",
+     "font": "Vazirmatn-Black",
+     "size": 46.25,
+     "color": "transparent",
+     "align": "left",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": false,
+     "smallCaps": false,
+     "lineHeight": 1.562,
+     "fit": "shrink",
+     "weight": 900,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 36.99,
+     "outline": {
+      "width": 0.5,
+      "color": "#ffffff"
+     },
+     "group": "gmpb3",
+     "groupName": "Map 3 · Summit (pick)"
+    },
+    {
+     "id": "lmpb037",
+     "name": "Map 3 name",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "Map 3",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 1600
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 704.0,
+     "y": 884.0,
+     "w": 103.56,
+     "h": 36.13,
+     "rotation": 0,
+     "text": "SUMMIT",
+     "font": "Vazirmatn-Black",
+     "size": 23.12,
+     "color": "#ffffff",
+     "align": "left",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": false,
+     "smallCaps": false,
+     "lineHeight": 1.562,
+     "fit": "shrink",
+     "weight": 900,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 18.5,
+     "group": "gmpb3",
+     "groupName": "Map 3 · Summit (pick)"
+    },
+    {
+     "id": "lmpb038",
+     "name": "Map 4 card",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 2400
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 856.0,
+     "y": 784.0,
+     "w": 209.0,
+     "h": 216.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Rectangle 923.svg",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb4",
+     "groupName": "Map 4 · Sunset (pick)",
+     "field": ""
+    },
+    {
+     "id": "lmpb039",
+     "name": "Map 4 picture",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 2400
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 856.0,
+     "y": 784.0,
+     "w": 209.0,
+     "h": 216.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Rectangle 923-2.png",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb4",
+     "groupName": "Map 4 · Sunset (pick)",
+     "field": "Map 4 picture"
+    },
+    {
+     "id": "lmpb040",
+     "name": "Map 4 card outline",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 2400
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 855.0,
+     "y": 783.0,
+     "w": 211.0,
+     "h": 218.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Outline Decider-4.svg",
+     "fit": "fill",
+     "loop": true,
+     "mask": "assets/Map Pick-Ban (New)/Outline Decider mask-4.svg",
+     "group": "gmpb4",
+     "groupName": "Map 4 · Sunset (pick)",
+     "field": ""
+    },
+    {
+     "id": "lmpb041",
+     "name": "Map 4 side bar",
+     "type": "rect",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 2400
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 856.0,
+     "y": 1001.0,
+     "w": 209.0,
+     "h": 33.0,
+     "rotation": 0,
+     "fill": "#000000",
+     "radius": 0.0,
+     "stroke": "#ffffff",
+     "strokeWidth": 0,
+     "group": "gmpb4",
+     "groupName": "Map 4 · Sunset (pick)",
+     "field": ""
+    },
+    {
+     "id": "lmpb042",
+     "name": "Map 4 side bar",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "luminosity",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 2400
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 856.0,
+     "y": 1001.0,
+     "w": 209.0,
+     "h": 33.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/image 216.png",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb4",
+     "groupName": "Map 4 · Sunset (pick)",
+     "field": ""
+    },
+    {
+     "id": "lmpb043",
+     "name": "Map 4 side bar outline",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 2400
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 855.0,
+     "y": 1000.0,
+     "w": 211.0,
+     "h": 35.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Outline Decider-5.svg",
+     "fit": "fill",
+     "loop": true,
+     "mask": "assets/Map Pick-Ban (New)/Outline Decider mask-5.svg",
+     "group": "gmpb4",
+     "groupName": "Map 4 · Sunset (pick)",
+     "field": ""
+    },
+    {
+     "id": "lmpb044",
+     "name": "Map 4 side",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "Map 4 side",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 2400
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 962.03,
+     "y": 1011.9,
+     "w": 32.97,
+     "h": 24.0,
+     "rotation": 0,
+     "text": "ATK",
+     "font": "DIN2014-ExtraBold",
+     "size": 18.44,
+     "color": "#ffffff",
+     "align": "left",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": false,
+     "smallCaps": false,
+     "lineHeight": 1.302,
+     "fit": "shrink",
+     "weight": 800,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 12.72,
+     "group": "gmpb4",
+     "groupName": "Map 4 · Sunset (pick)"
+    },
+    {
+     "id": "lmpb045",
+     "name": "Map 4 side logo",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 2400
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 926.0,
+     "y": 1005.0,
+     "w": 26.07,
+     "h": 26.06,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/10years-circle 3.png",
+     "fit": "contain",
+     "loop": true,
+     "group": "gmpb4",
+     "groupName": "Map 4 · Sunset (pick)",
+     "field": "Map 4 side logo"
+    },
+    {
+     "id": "lmpb046",
+     "name": "Map 4 header",
+     "type": "rect",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 2400
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 856.0,
+     "y": 717.0,
+     "w": 209.0,
+     "h": 66.0,
+     "rotation": 0,
+     "fill": "#0b7039",
+     "radius": 0.0,
+     "stroke": "#ffffff",
+     "strokeWidth": 0,
+     "group": "gmpb4",
+     "groupName": "Map 4 · Sunset (pick)",
+     "field": ""
+    },
+    {
+     "id": "lmpb047",
+     "name": "Map 4 header",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "color-dodge",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 2400
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 856.0,
+     "y": 717.0,
+     "w": 209.0,
+     "h": 66.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/image 216-2.png",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb4",
+     "groupName": "Map 4 · Sunset (pick)",
+     "field": ""
+    },
+    {
+     "id": "lmpb048",
+     "name": "Map 4 header outline",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 2400
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 854.0,
+     "y": 716.0,
+     "w": 212.0,
+     "h": 68.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Outline Decider-6.svg",
+     "fit": "fill",
+     "loop": true,
+     "mask": "assets/Map Pick-Ban (New)/Outline Decider mask-6.svg",
+     "group": "gmpb4",
+     "groupName": "Map 4 · Sunset (pick)",
+     "field": ""
+    },
+    {
+     "id": "lmpb049",
+     "name": "Map 4 action",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "Map 4 action",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 2400
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 958.0,
+     "y": 742.0,
+     "w": 64.0,
+     "h": 31.0,
+     "rotation": 0,
+     "text": "PICK",
+     "font": "DIN2014-ExtraBold",
+     "size": 24.0,
+     "color": "#ffffff",
+     "align": "left",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": false,
+     "smallCaps": false,
+     "lineHeight": 1.292,
+     "fit": "shrink",
+     "weight": 800,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 16.56,
+     "group": "gmpb4",
+     "groupName": "Map 4 · Sunset (pick)"
+    },
+    {
+     "id": "lmpb050",
+     "name": "Map 4 team logo",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 2400
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 911.0,
+     "y": 733.0,
+     "w": 34.0,
+     "h": 34.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/10years-circle 3-2.png",
+     "fit": "contain",
+     "loop": true,
+     "group": "gmpb4",
+     "groupName": "Map 4 · Sunset (pick)",
+     "field": "Map 4 team logo"
+    },
+    {
+     "id": "lmpb051",
+     "name": "Map 4 name outline",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "Map 4",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 2400
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 872.0,
+     "y": 874.0,
+     "w": 200.12,
+     "h": 72.27,
+     "rotation": 0,
+     "text": "SUNSET",
+     "font": "Vazirmatn-Black",
+     "size": 46.25,
+     "color": "transparent",
+     "align": "left",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": false,
+     "smallCaps": false,
+     "lineHeight": 1.562,
+     "fit": "shrink",
+     "weight": 900,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 36.99,
+     "outline": {
+      "width": 0.5,
+      "color": "#ffffff"
+     },
+     "group": "gmpb4",
+     "groupName": "Map 4 · Sunset (pick)"
+    },
+    {
+     "id": "lmpb052",
+     "name": "Map 4 name",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "Map 4",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 2400
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 916.0,
+     "y": 884.0,
+     "w": 100.56,
+     "h": 36.13,
+     "rotation": 0,
+     "text": "SUNSET",
+     "font": "Vazirmatn-Black",
+     "size": 23.12,
+     "color": "#ffffff",
+     "align": "left",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": false,
+     "smallCaps": false,
+     "lineHeight": 1.562,
+     "fit": "shrink",
+     "weight": 900,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 18.5,
+     "group": "gmpb4",
+     "groupName": "Map 4 · Sunset (pick)"
+    },
+    {
+     "id": "lmpb053",
+     "name": "Map 5 header",
+     "type": "rect",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 3200
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1065.0,
+     "y": 717.0,
+     "w": 210.0,
+     "h": 66.0,
+     "rotation": 0,
+     "fill": "#e21838",
+     "radius": 0.0,
+     "stroke": "#ffffff",
+     "strokeWidth": 0,
+     "group": "gmpb5",
+     "groupName": "Map 5 · Haven (ban)",
+     "field": ""
+    },
+    {
+     "id": "lmpb054",
+     "name": "Map 5 header outline",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 3200
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1064.0,
+     "y": 716.0,
+     "w": 212.0,
+     "h": 68.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Outline Decider-14.svg",
+     "fit": "fill",
+     "loop": true,
+     "mask": "assets/Map Pick-Ban (New)/Outline Decider mask-14.svg",
+     "group": "gmpb5",
+     "groupName": "Map 5 · Haven (ban)",
+     "field": ""
+    },
+    {
+     "id": "lmpb055",
+     "name": "Map 5 header",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "plus-lighter",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 3200
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1065.0,
+     "y": 717.0,
+     "w": 210.0,
+     "h": 66.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/image 212.png",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb5",
+     "groupName": "Map 5 · Haven (ban)",
+     "field": ""
+    },
+    {
+     "id": "lmpb056",
+     "name": "Map 5 action",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "Map 5 action",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 3200
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1171.0,
+     "y": 742.0,
+     "w": 58.0,
+     "h": 31.0,
+     "rotation": 0,
+     "text": "BAN",
+     "font": "DIN2014-ExtraBold",
+     "size": 24.0,
+     "color": "#ffffff",
+     "align": "left",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": false,
+     "smallCaps": false,
+     "lineHeight": 1.292,
+     "fit": "shrink",
+     "weight": 800,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 16.56,
+     "group": "gmpb5",
+     "groupName": "Map 5 · Haven (ban)"
+    },
+    {
+     "id": "lmpb057",
+     "name": "Map 5 team logo",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 3200
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1124.0,
+     "y": 736.0,
+     "w": 35.0,
+     "h": 28.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/image 215-8.png",
+     "fit": "contain",
+     "loop": true,
+     "group": "gmpb5",
+     "groupName": "Map 5 · Haven (ban)",
+     "field": "Map 5 team logo"
+    },
+    {
+     "id": "lmpb058",
+     "name": "Map 5 card",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 3200
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1066.0,
+     "y": 784.0,
+     "w": 208.0,
+     "h": 250.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Rectangle 921.svg",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb5",
+     "groupName": "Map 5 · Haven (ban)",
+     "field": ""
+    },
+    {
+     "id": "lmpb059",
+     "name": "Map 5 picture",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 3200
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1066.0,
+     "y": 784.0,
+     "w": 208.0,
+     "h": 250.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Rectangle 921-2.png",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb5",
+     "groupName": "Map 5 · Haven (ban)",
+     "field": "Map 5 picture"
+    },
+    {
+     "id": "lmpb060",
+     "name": "Map 5 card outline",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 3200
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1065.0,
+     "y": 783.0,
+     "w": 211.0,
+     "h": 252.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Outline Decider-15.svg",
+     "fit": "fill",
+     "loop": true,
+     "mask": "assets/Map Pick-Ban (New)/Outline Decider mask-15.svg",
+     "group": "gmpb5",
+     "groupName": "Map 5 · Haven (ban)",
+     "field": ""
+    },
+    {
+     "id": "lmpb061",
+     "name": "Map 5 name outline",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "Map 5",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 3200
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1096.0,
+     "y": 891.0,
+     "w": 170.5,
+     "h": 70.31,
+     "rotation": 0,
+     "text": "HAVEN",
+     "font": "Vazirmatn-Black",
+     "size": 45.0,
+     "color": "transparent",
+     "align": "left",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": false,
+     "smallCaps": false,
+     "lineHeight": 1.562,
+     "fit": "shrink",
+     "weight": 900,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 35.99,
+     "outline": {
+      "width": 0.5,
+      "color": "#ffffff"
+     },
+     "group": "gmpb5",
+     "groupName": "Map 5 · Haven (ban)"
+    },
+    {
+     "id": "lmpb062",
+     "name": "Map 5 name",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "Map 5",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 3200
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1129.0,
+     "y": 899.0,
+     "w": 94.5,
+     "h": 39.06,
+     "rotation": 0,
+     "text": "HAVEN",
+     "font": "Vazirmatn-Black",
+     "size": 25.0,
+     "color": "#ffffff",
+     "align": "left",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": false,
+     "smallCaps": false,
+     "lineHeight": 1.562,
+     "fit": "shrink",
+     "weight": 900,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 20.0,
+     "group": "gmpb5",
+     "groupName": "Map 5 · Haven (ban)"
+    },
+    {
+     "id": "lmpb063",
+     "name": "Map 5 ban cross",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 3200
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1129.0,
+     "y": 868.0,
+     "w": 82.08,
+     "h": 82.08,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Vector-3.svg",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb5",
+     "groupName": "Map 5 · Haven (ban)",
+     "field": ""
+    },
+    {
+     "id": "lmpb064",
+     "name": "Map 6 header",
+     "type": "rect",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 4000
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1275.0,
+     "y": 717.0,
+     "w": 210.0,
+     "h": 66.0,
+     "rotation": 0,
+     "fill": "#0b7039",
+     "radius": 0.0,
+     "stroke": "#ffffff",
+     "strokeWidth": 0,
+     "group": "gmpb6",
+     "groupName": "Map 6 · Corrode (ban)",
+     "field": ""
+    },
+    {
+     "id": "lmpb065",
+     "name": "Map 6 header",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "color-dodge",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 4000
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1275.0,
+     "y": 717.0,
+     "w": 210.0,
+     "h": 66.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/image 206.png",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb6",
+     "groupName": "Map 6 · Corrode (ban)",
+     "field": ""
+    },
+    {
+     "id": "lmpb066",
+     "name": "Map 6 header outline",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 4000
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1274.0,
+     "y": 716.0,
+     "w": 211.0,
+     "h": 68.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Outline Decider-16.svg",
+     "fit": "fill",
+     "loop": true,
+     "mask": "assets/Map Pick-Ban (New)/Outline Decider mask-16.svg",
+     "group": "gmpb6",
+     "groupName": "Map 6 · Corrode (ban)",
+     "field": ""
+    },
+    {
+     "id": "lmpb067",
+     "name": "Map 6 action",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "Map 6 action",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 4000
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1381.0,
+     "y": 742.0,
+     "w": 58.0,
+     "h": 31.0,
+     "rotation": 0,
+     "text": "BAN",
+     "font": "DIN2014-ExtraBold",
+     "size": 24.0,
+     "color": "#ffffff",
+     "align": "left",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": false,
+     "smallCaps": false,
+     "lineHeight": 1.292,
+     "fit": "shrink",
+     "weight": 800,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 16.56,
+     "group": "gmpb6",
+     "groupName": "Map 6 · Corrode (ban)"
+    },
+    {
+     "id": "lmpb068",
+     "name": "Map 6 team logo",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 4000
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1334.0,
+     "y": 733.0,
+     "w": 34.0,
+     "h": 34.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/10years-circle 3-4.png",
+     "fit": "contain",
+     "loop": true,
+     "group": "gmpb6",
+     "groupName": "Map 6 · Corrode (ban)",
+     "field": "Map 6 team logo"
+    },
+    {
+     "id": "lmpb069",
+     "name": "Map 6 card",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 4000
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1275.0,
+     "y": 784.0,
+     "w": 209.0,
+     "h": 250.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Rectangle 921-3.svg",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb6",
+     "groupName": "Map 6 · Corrode (ban)",
+     "field": ""
+    },
+    {
+     "id": "lmpb070",
+     "name": "Map 6 picture",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 4000
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1275.0,
+     "y": 784.0,
+     "w": 209.0,
+     "h": 250.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Rectangle 921-4.png",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb6",
+     "groupName": "Map 6 · Corrode (ban)",
+     "field": "Map 6 picture"
+    },
+    {
+     "id": "lmpb071",
+     "name": "Map 6 card outline",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 4000
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1275.0,
+     "y": 784.0,
+     "w": 209.0,
+     "h": 250.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Outline Decider-17.svg",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb6",
+     "groupName": "Map 6 · Corrode (ban)",
+     "field": ""
+    },
+    {
+     "id": "lmpb072",
+     "name": "Map 6 picture",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 4000
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1275.0,
+     "y": 784.0,
+     "w": 209.0,
+     "h": 250.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Outline Decider-18.png",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb6",
+     "groupName": "Map 6 · Corrode (ban)",
+     "field": "Map 6 picture"
+    },
+    {
+     "id": "lmpb073",
+     "name": "Map 6 card outline",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 4000
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1274.0,
+     "y": 783.0,
+     "w": 211.0,
+     "h": 252.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Outline Decider outline.svg",
+     "fit": "fill",
+     "loop": true,
+     "mask": "assets/Map Pick-Ban (New)/Outline Decider outline mask.svg",
+     "group": "gmpb6",
+     "groupName": "Map 6 · Corrode (ban)",
+     "field": ""
+    },
+    {
+     "id": "lmpb074",
+     "name": "Map 6 name outline",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "Map 6",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 4000
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1277.0,
+     "y": 891.0,
+     "w": 227.5,
+     "h": 70.31,
+     "rotation": 0,
+     "text": "CORRODE",
+     "font": "Vazirmatn-Black",
+     "size": 45.0,
+     "color": "transparent",
+     "align": "left",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": false,
+     "smallCaps": false,
+     "lineHeight": 1.562,
+     "fit": "shrink",
+     "weight": 900,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 35.99,
+     "outline": {
+      "width": 0.5,
+      "color": "#ffffff"
+     },
+     "group": "gmpb6",
+     "groupName": "Map 6 · Corrode (ban)"
+    },
+    {
+     "id": "lmpb075",
+     "name": "Map 6 name",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "Map 6",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 4000
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1323.0,
+     "y": 899.0,
+     "w": 126.5,
+     "h": 39.06,
+     "rotation": 0,
+     "text": "CORRODE",
+     "font": "Vazirmatn-Black",
+     "size": 25.0,
+     "color": "#ffffff",
+     "align": "left",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": false,
+     "smallCaps": false,
+     "lineHeight": 1.562,
+     "fit": "shrink",
+     "weight": 900,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 20.0,
+     "group": "gmpb6",
+     "groupName": "Map 6 · Corrode (ban)"
+    },
+    {
+     "id": "lmpb076",
+     "name": "Map 6 ban cross",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 4000
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1338.0,
+     "y": 868.0,
+     "w": 82.08,
+     "h": 82.08,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Vector-4.svg",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb6",
+     "groupName": "Map 6 · Corrode (ban)",
+     "field": ""
+    },
+    {
+     "id": "lmpb077",
+     "name": "Map 7 card",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 4800
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1485.0,
+     "y": 783.0,
+     "w": 209.0,
+     "h": 217.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Rectangle 927.svg",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb7",
+     "groupName": "Map 7 · Lotus (decider)",
+     "field": ""
+    },
+    {
+     "id": "lmpb078",
+     "name": "Map 7 picture",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 4800
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1485.0,
+     "y": 783.0,
+     "w": 209.0,
+     "h": 217.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Rectangle 927-2.png",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb7",
+     "groupName": "Map 7 · Lotus (decider)",
+     "field": "Map 7 picture"
+    },
+    {
+     "id": "lmpb079",
+     "name": "Map 7 header",
+     "type": "rect",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 4800
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1485.0,
+     "y": 717.0,
+     "w": 210.0,
+     "h": 66.0,
+     "rotation": 0,
+     "fill": "#cb9b49",
+     "radius": 0.0,
+     "stroke": "#ffffff",
+     "strokeWidth": 0,
+     "group": "gmpb7",
+     "groupName": "Map 7 · Lotus (decider)",
+     "field": ""
+    },
+    {
+     "id": "lmpb080",
+     "name": "Map 7 header",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "color-dodge",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 4800
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1485.0,
+     "y": 717.0,
+     "w": 210.0,
+     "h": 66.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/image 211.png",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb7",
+     "groupName": "Map 7 · Lotus (decider)",
+     "field": ""
+    },
+    {
+     "id": "lmpb081",
+     "name": "Map 7 header outline",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 4800
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1484.0,
+     "y": 716.0,
+     "w": 211.0,
+     "h": 68.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Outline Decider-7.svg",
+     "fit": "fill",
+     "loop": true,
+     "mask": "assets/Map Pick-Ban (New)/Outline Decider mask-7.svg",
+     "group": "gmpb7",
+     "groupName": "Map 7 · Lotus (decider)",
+     "field": ""
+    },
+    {
+     "id": "lmpb082",
+     "name": "Map 7 action",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "Map 7 action",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 4800
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1544.0,
+     "y": 742.0,
+     "w": 105.0,
+     "h": 31.0,
+     "rotation": 0,
+     "text": "DECIDER",
+     "font": "DIN2014-ExtraBold",
+     "size": 24.0,
+     "color": "#000000",
+     "align": "left",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": false,
+     "smallCaps": false,
+     "lineHeight": 1.292,
+     "fit": "shrink",
+     "weight": 800,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 16.56,
+     "group": "gmpb7",
+     "groupName": "Map 7 · Lotus (decider)"
+    },
+    {
+     "id": "lmpb083",
+     "name": "Map 7 card outline",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 4800
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1484.0,
+     "y": 783.0,
+     "w": 211.0,
+     "h": 218.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Outline Decider-8.svg",
+     "fit": "fill",
+     "loop": true,
+     "mask": "assets/Map Pick-Ban (New)/Outline Decider mask-8.svg",
+     "group": "gmpb7",
+     "groupName": "Map 7 · Lotus (decider)",
+     "field": ""
+    },
+    {
+     "id": "lmpb084",
+     "name": "Map 7 side bar",
+     "type": "rect",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 4800
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1485.0,
+     "y": 1001.0,
+     "w": 210.0,
+     "h": 33.0,
+     "rotation": 0,
+     "fill": "#000000",
+     "radius": 0.0,
+     "stroke": "#ffffff",
+     "strokeWidth": 0,
+     "group": "gmpb7",
+     "groupName": "Map 7 · Lotus (decider)",
+     "field": ""
+    },
+    {
+     "id": "lmpb085",
+     "name": "Map 7 side bar",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "luminosity",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 4800
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1485.0,
+     "y": 1001.0,
+     "w": 209.0,
+     "h": 33.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/image 215-5.png",
+     "fit": "fill",
+     "loop": true,
+     "group": "gmpb7",
+     "groupName": "Map 7 · Lotus (decider)",
+     "field": ""
+    },
+    {
+     "id": "lmpb086",
+     "name": "Map 7 side bar outline",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 4800
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1484.0,
+     "y": 1000.0,
+     "w": 211.0,
+     "h": 35.0,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/Outline Decider-9.svg",
+     "fit": "fill",
+     "loop": true,
+     "mask": "assets/Map Pick-Ban (New)/Outline Decider mask-9.svg",
+     "group": "gmpb7",
+     "groupName": "Map 7 · Lotus (decider)",
+     "field": ""
+    },
+    {
+     "id": "lmpb087",
+     "name": "Map 7 side",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "Map 7 side",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 4800
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1592.0,
+     "y": 1011.0,
+     "w": 41.48,
+     "h": 24.19,
+     "rotation": 0,
+     "text": "DEF",
+     "font": "DIN2014-ExtraBold",
+     "size": 18.96,
+     "color": "#ffffff",
+     "align": "left",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": false,
+     "smallCaps": false,
+     "lineHeight": 1.276,
+     "fit": "shrink",
+     "weight": 800,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 13.08,
+     "group": "gmpb7",
+     "groupName": "Map 7 · Lotus (decider)"
+    },
+    {
+     "id": "lmpb088",
+     "name": "Map 7 side logo",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 4800
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1555.0,
+     "y": 1007.0,
+     "w": 27.45,
+     "h": 22.07,
+     "rotation": 0,
+     "src": "assets/Map Pick-Ban (New)/image 215-6.png",
+     "fit": "contain",
+     "loop": true,
+     "group": "gmpb7",
+     "groupName": "Map 7 · Lotus (decider)",
+     "field": "Map 7 side logo"
+    },
+    {
+     "id": "lmpb089",
+     "name": "Map 7 name outline",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "Map 7",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 4800
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1518.0,
+     "y": 873.0,
+     "w": 167.12,
+     "h": 72.27,
+     "rotation": 0,
+     "text": "LOTUS",
+     "font": "Vazirmatn-Black",
+     "size": 46.25,
+     "color": "transparent",
+     "align": "left",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": false,
+     "smallCaps": false,
+     "lineHeight": 1.562,
+     "fit": "shrink",
+     "weight": 900,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 36.99,
+     "outline": {
+      "width": 0.5,
+      "color": "#ffffff"
+     },
+     "group": "gmpb7",
+     "groupName": "Map 7 · Lotus (decider)"
+    },
+    {
+     "id": "lmpb090",
+     "name": "Map 7 name",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "Map 7",
+     "anim": {
+      "in": {
+       "type": "fly-up",
+       "dur": 700,
+       "delay": 4800
+      },
+      "out": {
+       "type": "fly-up",
+       "dur": 450,
+       "delay": 0
+      }
+     },
+     "x": 1554.0,
+     "y": 883.0,
+     "w": 83.56,
+     "h": 36.13,
+     "rotation": 0,
+     "text": "LOTUS",
+     "font": "Vazirmatn-Black",
+     "size": 23.12,
+     "color": "#ffffff",
+     "align": "left",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": false,
+     "smallCaps": false,
+     "lineHeight": 1.562,
+     "fit": "shrink",
+     "weight": 900,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 18.5,
+     "group": "gmpb7",
+     "groupName": "Map 7 · Lotus (decider)"
+    }
+   ]
   }
  ],
  "transitions": [
@@ -45956,6 +49099,9 @@
   ],
   "EAFC Overlay": [
    "b2a5455382838b5f"
+  ],
+  "Map Pick-Ban (New)": [
+   "a36302590448f4ca"
   ]
  },
  "pack_removed": [
@@ -45987,6 +49133,7 @@
   "Game flow",
   "CEN Desk Front TV",
   "Name Plate Solo (New)",
-  "EAFC Overlay"
+  "EAFC Overlay",
+  "Map Pick-Ban (New)"
  ]
 }
