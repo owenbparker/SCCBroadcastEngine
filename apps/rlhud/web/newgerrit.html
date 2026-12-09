@@ -252,6 +252,14 @@
   #lower:not(.on) .bar { transition: transform .35s var(--back); }
   #lower:not(.on) .line { transition: transform .35s var(--back); }
   #lower:not(.on) .it { transition: opacity .2s; }
+  /* owen's "RL Replay Anim.mov": a red dot + REPLAY at each end of the bar,
+     on for half a second, off for half a second (its frames, as pictures; it
+     rides in and out with the bar). */
+  #lower .rpb { position: absolute; display: block; opacity: 0; }
+  #lower .rpb.l { left: 28px; top: 17px; width: 173px; height: 26px; }
+  #lower .rpb.r { left: 1719px; top: 18px; width: 173px; height: 25px; }
+  #lower.on .rpb { animation: rpblink 1s steps(1, end) infinite; }
+  @keyframes rpblink { 0% { opacity: 1; } 50% { opacity: 0; } }
 </style>
 <!-- HUD Builder > Game HUDs: the changes saved for this design, applied over the page -->
 <script src="teamcolours.js"></script>
@@ -299,7 +307,8 @@
 <div id="dial" class="away"><svg viewBox="-109.5 -109.5 219 219"></svg><div class="val">0</div></div>
 
 <div id="lower">
-  <div class="line"></div><div class="bar"></div>
+  <div class="line"></div>
+  <div class="bar"><img class="rpb l" src="designs/newgerrit/replay-left.png" alt=""><img class="rpb r" src="designs/newgerrit/replay-right.png" alt=""></div>
   <div class="items">
     <div class="it a"><img class="gi" src="designs/gerrit2026/goal.png" alt=""><span class="t scorer"></span></div>
     <div class="it b"><img class="bi" src="designs/gerrit2026/ball.png" alt=""><span class="t speed"></span><span class="t mph">MPH</span></div>
