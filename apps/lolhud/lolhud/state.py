@@ -176,7 +176,7 @@ SEAT_ROLES = ["top", "jg", "mid", "adc", "supp"]
 TRINKETS = {3340, 3363, 3364, 3330, 3348}   # Stealth Ward, Farsight, Oracle Lens, Scarecrow, Arcane Sweeper
 
 
-def scoreboard(team_players, game_time, ddragon, cfg, bars=None, side_team=None):
+def scoreboard(team_players, game_time, ddragon, cfg, bars=None, side_team=None, tracker=None):
     """Each player's line on the scoreboard (1-5 left, 6-10 right) and the
     gold difference between the laners. Riot's live game data has no health,
     mana or other players' gold: gold is the HUD's estimate (see gold.py),
@@ -210,13 +210,30 @@ def scoreboard(team_players, game_time, ddragon, cfg, bars=None, side_team=None)
                     items[items.index("")] = icon
             spells = p.get("summonerSpells") or {}
             spell = lambda k: ddragon.spell_icon_by_name((spells.get(k) or {}).get("rawDisplayName")
-                                                         or (spells.get(k) or {}).get("rawDescription")) if ddragon else ""
+                                                         or (spells.get(k) or {}).get("rawDescription"),
+                                                         (spells.get(k) or {}).get("displayName")) if ddragon else ""
             key = ddragon.champion_key(p) if (p and ddragon) else ""
+            spell_icons = [spell("summonerSpellOne"), spell("summonerSpellTwo")] if p else ["", ""]
+            ult_icon = ddragon.ult_icon(key) if (p and ddragon) else ""
+            # Cooldowns and Gnar's form off the side bars (cooldowns.py).
+            icons = (seen[seat].get("icons") if p and seat < len(seen) else None) or {}
+            who = (SCREEN_TEAM[side_team[side]], seat)
+            cds, form = {"spells": [None, None], "ult": None}, None
+            if tracker is not None and icons:
+                at = icons.get("at")
+                cds["spells"] = [tracker.cooldown(who, k, spell_icons[k], (icons.get("spells") or [None, None])[k], at)
+                                 for k in range(2)]
+                if int(p.get("level") or 0) >= 6:
+                    cds["ult"] = tracker.cooldown(who, 2, ult_icon, icons.get("ult"), at, round_=True)
+                form = tracker.form(who, key, icons.get("face"), game_time, bool(p.get("isDead")),
+                                    ddragon.version if ddragon else "16.24.1")
             players.append({
                 "name": p.get("riotIdGameName") or (p.get("summonerName") or "").split("#")[0],
                 "champion": p.get("championName", ""),
-                "icon": ddragon.champion_icon(p) if (p and ddragon) else "",
-                "ult": ddragon.ult_icon(key) if (p and ddragon) else "",
+                "icon": ddragon.champion_icon(p, form) if (p and ddragon) else "",
+                "form": form,
+                "ult": ult_icon,
+                "cooldowns": cds,
                 "level": int(p.get("level") or 0),
                 "kda": f"{s.get('kills', 0)}/{s.get('deaths', 0)}/{s.get('assists', 0)}" if p else "",
                 "cs": int(s.get("creepScore") or 0) if p else "",
@@ -224,7 +241,7 @@ def scoreboard(team_players, game_time, ddragon, cfg, bars=None, side_team=None)
                 "dead": bool(p.get("isDead")),
                 "respawn": int(round(p.get("respawnTimer") or 0)) if p.get("isDead") else 0,
                 "items": items, "trinket": trinket,
-                "spells": [spell("summonerSpellOne"), spell("summonerSpellTwo")],
+                "spells": spell_icons,
                 "keystone": ddragon.rune_icon(((p.get("runes") or {}).get("keystone") or {}).get("id")) if ddragon else "",
                 "role": ROLE_KEYS.get(p.get("position") or "", SEAT_ROLES[seat]),
                 "gold": int(g),
@@ -278,7 +295,8 @@ class SeenObjectives:
         return t[-1] if t else None
 
 
-def build_state(raw, cfg, ddragon=None, screen_gold=None, screen_counts=None, seen_objectives=None, screen_bars=None):
+def build_state(raw, cfg, ddragon=None, screen_gold=None, screen_counts=None, seen_objectives=None, screen_bars=None,
+                cooldowns=None):
     """Return {"fields": flat dict for CSV/vMix, "detail": extra structure}.
 
     screen_gold: {"blue": 8000, "red": 8900} and screen_counts:
@@ -484,7 +502,8 @@ def build_state(raw, cfg, ddragon=None, screen_gold=None, screen_counts=None, se
 
     detail = {
         "connected": connected,
-        "scoreboard": scoreboard(team_players, game_time, ddragon, cfg, screen_bars if connected else None, side_team),
+        "scoreboard": scoreboard(team_players, game_time, ddragon, cfg, screen_bars if connected else None, side_team,
+                                 cooldowns if connected else None),
         "roster": roster,
         "fight": fight,
         "game_time": game_time,
@@ -504,4 +523,12 @@ def build_state(raw, cfg, ddragon=None, screen_gold=None, screen_counts=None, se
         "gold_source": ("screen" if cfg["gold_mode"] == "screen" and screen_gold and connected
                         else "estimate" if cfg["gold_mode"] == "screen" else cfg["gold_mode"]),
     }
+    # Mega Gnar's picture, and cooldowns (seconds left, "" when up or unknown), for designs and vMix.
+    for n, sp in enumerate(detail["scoreboard"]["players"], 1):
+        if sp.get("form"):
+            f[f"P{n} CHAMPION ICON"] = sp["icon"]
+        cds = sp.get("cooldowns") or {}
+        for name, cd in (("SPELL 1", (cds.get("spells") or [None, None])[0]),
+                         ("SPELL 2", (cds.get("spells") or [None, None])[1]), ("ULT", cds.get("ult"))):
+            f[f"P{n} {name} COOLDOWN"] = (cd.get("secs") or "") if cd else ""
     return {"fields": f, "detail": detail}
