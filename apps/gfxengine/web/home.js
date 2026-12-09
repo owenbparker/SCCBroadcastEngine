@@ -261,7 +261,7 @@ App.on(s => {
     toast(i >= 0 ? `${entry.name} updated in the team list` : `${entry.name} added to the team list`);
   }
   function renderPickers() {
-    const list = (App.state.teams || []).filter(x => x.name);
+    const list = window.stClairFirst((App.state.teams || []).filter(x => x.name));
     for (const side of ["left", "right"]) {
       const sel = cards[side].querySelector("[data-k=pick]");
       const sig = JSON.stringify([list.map(teamKey), g[side].name, g[side].game]);

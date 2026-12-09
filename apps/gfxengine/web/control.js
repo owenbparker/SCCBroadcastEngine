@@ -544,11 +544,17 @@ $("#update-back").addEventListener("click", e => {
     markSize(el, s);
     return el;
   }
+  // Team pickers list the home school's teams (St. Clair College) first; the rest keep their order.
+  // Only the order shown in the list changes, never the saved team list.
+  window.stClairFirst = (list, nameOf = t => t.name) => {
+    const home = t => /\b(st\.?|saint)\s*clair\b/i.test(String(nameOf(t) || ""));
+    return [...list.filter(home), ...list.filter(t => !home(t))];
+  };
   // A team from the Teams tab, as a select's value: "team:" + [name, game].
   const teamValue = t => t && t.name ? "team:" + JSON.stringify([t.name, t.game || ""]) : "";
   const teamPicked = v => { if (!String(v).startsWith("team:")) return null; const [name, game] = JSON.parse(v.slice(5)); return { name, game }; };
-  // The Teams tab's teams as [value, label] options (the game after the name when it has one).
-  const teamOptions = s => (s.data.tables.Teams || []).slice(1).filter(r => r[0])
+  // The Teams tab's teams as [value, label] options (the game after the name when it has one), St. Clair teams first.
+  const teamOptions = s => window.stClairFirst((s.data.tables.Teams || []).slice(1).filter(r => r[0]), r => r[0])
     .map(r => [teamValue({ name: r[0], game: r[4] }), `${r[0]}${r[4] ? ` (${r[4]})` : ""}`]);
   // Options, some in groups: [value, label] or [group label, [[value, label]...]]; rebuilt only when they change.
   function fillGroups(sel, groups, value) {
