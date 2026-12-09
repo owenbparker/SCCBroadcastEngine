@@ -18,6 +18,24 @@ import threading
 import urllib.request
 
 DDRAGON = "https://ddragon.leagueoflegends.com"
+CDRAGON = "https://raw.communitydragon.org/latest"
+CD_SPELLS = f"{CDRAGON}/game/data/spells/icons2d"
+CD_ITEMS = f"{CDRAGON}/plugins/rcp-be-lol-game-data/global/default"
+# noxelisdev/LoL_DDragon: a Data Dragon mirror with extra summoner spell pictures.
+NOX_SPELLS = "https://raw.githubusercontent.com/noxelisdev/LoL_DDragon/master/extras/summonerspells"
+
+# Summoner spells the live game can report that Data Dragon has no picture
+# for (upgraded forms): their picture on the LoL_DDragon mirror, or on
+# CommunityDragon where the mirror has none (Unleashed Teleport).
+SPECIAL_SPELLS = {
+    "summonerteleportupgrade": f"{CD_SPELLS}/unleashed_teleport_new.png",    # Unleashed Teleport (14:00)
+    "summonersmiteavataroffensive": f"{NOX_SPELLS}/1101_smite.png",          # Primal Smite, Scorchclaw
+    "summonersmiteavatarutility": f"{NOX_SPELLS}/1102_smite.png",            # Primal Smite, Gustwalker
+    "summonersmiteavatardefensive": f"{NOX_SPELLS}/1103_smite.png",          # Primal Smite, Mosstomper
+}
+SPECIAL_SPELL_NAMES = {"unleashed teleport": "summonerteleportupgrade"}
+# Champions whose picture changes with a form the screen shows (see cooldowns.py).
+FORM_ICONS = {("Gnar", "mega"): f"{CDRAGON}/game/assets/characters/gnarbig/hud/gnarbig_square.png"}
 
 # Rough per-unit gold values used by the estimate.
 START_GOLD = 500
@@ -44,6 +62,7 @@ class DataDragon:
         self.spells = {}      # numeric key -> image file name (SummonerFlash.png)
         self.runes = {}       # rune id -> icon path (perk-images/...)
         self.ults = {}        # champion id (MonkeyKing) -> its R's image file name
+        self.extra_items = {} # item id -> picture on CommunityDragon, for items Data Dragon lacks
         self._ult_fetching = set()
         self.cache_path = os.path.join(cache_dir, "ddragon_cache.json")
         self._load_cache()
@@ -59,6 +78,7 @@ class DataDragon:
             self.spells = {int(k): v for k, v in cached.get("spells", {}).items()}
             self.runes = {int(k): v for k, v in cached.get("runes", {}).items()}
             self.ults = dict(cached.get("ults", {}))
+            self.extra_items = {int(k): v for k, v in cached.get("extra_items", {}).items()}
         except (OSError, ValueError, KeyError):
             pass
 
@@ -83,6 +103,15 @@ class DataDragon:
                         runes[int(r["id"])] = r["icon"]
         except Exception:
             return
+        extra = {}
+        try:   # items the live game has that Data Dragon doesn't (yet)
+            for it in self._get(f"{CD_ITEMS}/v1/items.json"):
+                path = (it.get("iconPath") or "").lower()
+                if it.get("id") not in totals and "/assets/" in path:
+                    extra[int(it["id"])] = f"{CD_ITEMS}/assets/" + path.split("/assets/", 1)[1]
+        except Exception:
+            extra = self.extra_items
+        self.extra_items = extra
         if version != self.version:
             self.ults = {}   # (a new patch can change an ult's picture)
         self.version, self.item_totals, self.champions, self.spells, self.runes = version, totals, champions, spells, runes
@@ -93,7 +122,8 @@ class DataDragon:
             os.makedirs(os.path.dirname(self.cache_path), exist_ok=True)
             with open(self.cache_path, "w", encoding="utf-8") as f:
                 json.dump({"version": self.version, "items": self.item_totals, "champions": self.champions,
-                           "spells": self.spells, "runes": self.runes, "ults": self.ults}, f)
+                           "spells": self.spells, "runes": self.runes, "ults": self.ults,
+                           "extra_items": self.extra_items}, f)
         except OSError:
             pass
 
@@ -114,13 +144,32 @@ class DataDragon:
         return f"{DDRAGON}/cdn/{self.version}/img/spell/{name}" if name else ""
 
     def item_icon(self, item_id):
-        return f"{DDRAGON}/cdn/{self.version}/img/item/{int(item_id)}.png" if item_id else ""
+        if not item_id:
+            return ""
+        item_id = int(item_id)
+        if self.item_totals and item_id not in self.item_totals and item_id in self.extra_items:
+            return self.extra_items[item_id]
+        return f"{DDRAGON}/cdn/{self.version}/img/item/{item_id}.png"
 
-    def spell_icon_by_name(self, raw):
+    def spell_icon_by_name(self, raw, display_name=""):
         """A summoner spell's icon from the live game's name for it
-        ("GeneratedTip_SummonerSpell_SummonerFlash_DisplayName")."""
-        m = re.search(r"_(Summoner[A-Za-z0-9]+)_(?:DisplayName|Description)", raw or "")
-        return f"{DDRAGON}/cdn/{self.version}/img/spell/{m.group(1)}.png" if m else ""
+        ("GeneratedTip_SummonerSpell_SummonerFlash_DisplayName",
+        "GeneratedTip_SummonerSpell_S12_SummonerTeleportUpgrade_DisplayName")."""
+        m = re.search(r"(Summoner[A-Za-z0-9]+)_(?:DisplayName|Description)", raw or "")
+        name = m.group(1) if m else SPECIAL_SPELL_NAMES.get((display_name or "").strip().lower(), "")
+        if not name:
+            return ""
+        low = name.lower()
+        if low in SPECIAL_SPELLS:
+            return SPECIAL_SPELLS[low]
+        known = {os.path.splitext(f)[0].lower(): f for f in self.spells.values()}
+        if known and low not in known:
+            # An upgraded / renamed form: the base spell's picture.
+            for base in ("Teleport", "Smite", "Flash", "Heal", "Barrier", "Exhaust", "Dot", "Haste", "Boost", "Mana"):
+                if base.lower() in low and f"summoner{base.lower()}" in known:
+                    return f"{DDRAGON}/cdn/{self.version}/img/spell/{known['summoner' + base.lower()]}"
+        f = known.get(low, f"{name}.png")
+        return f"{DDRAGON}/cdn/{self.version}/img/spell/{f}"
 
     def rune_icon(self, rune_id):
         icon = self.runes.get(int(rune_id or 0))
@@ -149,15 +198,24 @@ class DataDragon:
         finally:
             self._ult_fetching.discard(champ_key)
 
-    @staticmethod
-    def champion_key(player):
-        """Data Dragon's id for a live player's champion (MonkeyKing for Wukong)."""
-        return (player.get("rawChampionName") or "").rsplit("_", 1)[-1] or player.get("championName", "")
-
-    def champion_icon(self, player):
-        # rawChampionName ends in the internal key (e.g. MonkeyKing for Wukong),
-        # which is what Data Dragon names its images after.
+    def champion_key(self, player):
+        """Data Dragon's id for a live player's champion (MonkeyKing for
+        Wukong). rawChampionName ends in the game's internal key, which Data
+        Dragon names its pictures after, but not always in the same case
+        (FiddleSticks / Fiddlesticks), and picture names are case-sensitive."""
         key = (player.get("rawChampionName") or "").rsplit("_", 1)[-1] or player.get("championName", "")
+        key = re.sub(r"[^A-Za-z0-9]", "", key)
+        if self.champions:
+            ids = {c["id"].lower(): c["id"] for c in self.champions.values()}
+            name = re.sub(r"[^a-z0-9]", "", (player.get("championName") or "").lower())
+            names = {re.sub(r"[^a-z0-9]", "", c["name"].lower()): c["id"] for c in self.champions.values()}
+            key = ids.get(key.lower()) or names.get(name) or key
+        return key
+
+    def champion_icon(self, player, form=None):
+        key = self.champion_key(player)
+        if form and (key, form) in FORM_ICONS:
+            return FORM_ICONS[(key, form)]
         return f"{DDRAGON}/cdn/{self.version}/img/champion/{key}.png"
 
 

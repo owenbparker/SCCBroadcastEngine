@@ -35,6 +35,7 @@ from . import profiles
 from .source import DemoSource, LiveClientSource
 from hudbuilder import embed as hud_builder
 from hudbuilder import hudedit   # (HUD Builder > Game HUDs: changes saved over this HUD's pages)
+from .cooldowns import CooldownTracker
 from .state import SeenObjectives, build_state
 
 mimetypes.add_type("font/otf", ".otf")
@@ -67,6 +68,7 @@ class HudApp:
         self.server = None
         self.screen_gold = ScreenGold(config)
         self.seen_objectives = SeenObjectives()   # when the top bar's counters went up
+        self.cooldowns = CooldownTracker()        # spell / ult cooldowns + Gnar's form off the side bars
         self._dragon_banner_at = 0.0
         self.updater = Updater()
         self.overlay_window = None  # the desktop app's HUD-over-the-game window
@@ -133,7 +135,7 @@ class HudApp:
         state = build_state(self.raw, self.config.get(), self.ddragon,
                             self.screen_gold.fresh() if live else None,
                             self.screen_gold.fresh_counts() if live else None, self.seen_objectives,
-                            self.screen_gold.fresh_bars() if live else None)
+                            self.screen_gold.fresh_bars() if live else None, self.cooldowns)
         state["detail"]["error"] = self.source.last_error
         if live and state["detail"].get("connected") and state["fields"].get("P1 NAME"):
             players = {k: v for k, v in state["fields"].items() if k.startswith("P") and k[1:2].isdigit()}
@@ -153,6 +155,7 @@ class HudApp:
         if connected != self._was_connected and not connected:
             self.screen_gold.reset()  # next game starts from scratch
             self.seen_objectives.reset()
+            self.cooldowns.reset()
             self._tower_warned = False
         if connected != self._was_connected:
             if connected:

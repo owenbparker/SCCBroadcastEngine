@@ -1,7 +1,8 @@
 // The scoreboard and bottom third (design/lol-hud-SCC27.psd): the artwork
 // along the bottom (scoreboard, webcam spaces, sponsor holder, minimap
 // frame) and, for each player, champion, ultimate, items, trinket, summoner
-// spells, keystone, role, level / health / mana bars, name, CS, KDA and
+// spells (with their cooldowns and the ult's, off the spectator side bars;
+// cooldowns.py), keystone, role, level / health / mana bars, name, CS, KDA and
 // vision score, with the gold difference between the laners in the middle.
 // Positions come from the PSD (tools/scoreboard_from_psd.py ->
 // assets/scoreboard/layout.json). Drawn under the webcams.
@@ -41,6 +42,12 @@
     #scoreboard .champ.left .lvl { right: 0; } #scoreboard .champ.right .lvl { left: 0; }
     #scoreboard img.ult { border-radius: 50%; }
     #scoreboard img.ult.locked { filter: grayscale(1) brightness(.5); }
+    /* A cooldown: dark over the part still to come back, uncovered clockwise
+       from 12 o'clock like the game's own, with the seconds left. */
+    #scoreboard .cd { position: absolute; display: none; align-items: center; justify-content: center; overflow: hidden;
+                      font-weight: 700; text-shadow: 0 1px 2px #000, 0 0 3px #000; line-height: 1; }
+    #scoreboard .cd.on { display: flex; }
+    #scoreboard .cd.ult { border-radius: 50%; }
     #scoreboard .bar { position: absolute; background-repeat: no-repeat; background-size: 100% 100%; transition: width .6s ease; }
     #scoreboard .bar.right { background-position: right; }
     #scoreboard .t { position: absolute; white-space: nowrap; line-height: 1; }
@@ -71,6 +78,21 @@
     Object.assign(n.style, { left: t.x + "px", top: layout.top + t.y - t.size * 0.8 + "px", fontSize: t.size + "px",
                              transform: `translateX(${shift})` });
     return n;
+  }
+  function cdBox(r, cls) {
+    const n = place(el("div", "cd " + (cls || ""), layer), r);
+    n.style.fontSize = Math.max(10, Math.round(r[3] * 0.5)) + "px";
+    return n;
+  }
+  // cd: {left: 0-1, secs} or null (up).
+  function setCd(n, cd, show) {
+    const on = !!(show && cd && cd.left > 0);
+    n.classList.toggle("on", on);
+    if (!on) return;
+    const done = ((1 - cd.left) * 100).toFixed(1);
+    const bg = `conic-gradient(from 0deg, rgba(0,0,0,0) 0 ${done}%, rgba(0,0,0,.68) ${done}% 100%)`;
+    if (n.dataset.bg !== bg) { n.dataset.bg = bg; n.style.background = bg; }
+    setText(n, cd.secs ? cd.secs : "");
   }
   const setSrc = (img, src) => { if ((img.getAttribute("src") || "") !== (src || "")) img.setAttribute("src", src || ""); };
   const setText = (n, v) => { v = v == null ? "" : String(v); if (n.textContent !== v) n.textContent = v; };
@@ -104,9 +126,11 @@
       row.respawn = el("div", "respawn", champ);
       row.lvl = el("div", "lvl", champ);
       row.ult = slot(p.ult, "ult");
+      row.ultCd = cdBox(p.ult, "ult");
       row.items = p.items.map(r => slot(r));
       row.trinket = slot(p.ward);
       row.spells = p.spells.map(r => slot(r));
+      row.spellCds = p.spells.map(r => cdBox(r));
       row.keystone = slot(p.keystone);
       row.role = slot(p.role);
       row.role.style.objectFit = "contain";
@@ -161,6 +185,9 @@
       if (!p.items) row.items.forEach(img => setSrc(img, ""));
       setSrc(row.trinket, p.trinket);
       (p.spells || ["", ""]).forEach((src, k) => setSrc(row.spells[k], src));
+      const cds = p.cooldowns || {};
+      row.spellCds.forEach((n, k) => setCd(n, (cds.spells || [])[k], here && (p.spells || [])[k]));
+      setCd(row.ultCd, cds.ult, here && p.ult && (p.level || 0) >= 6);
       setSrc(row.keystone, p.keystone);
       setSrc(row.role, here ? `draft/scc27/role_${p.role}.png` : "");
       bar(row.bars.xp, here ? (p.level || 0) / 18 : 0);

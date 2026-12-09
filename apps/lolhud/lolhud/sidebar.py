@@ -10,6 +10,7 @@ needs no text recognition: a filled part is coloured, an empty part dark.
     python -m lolhud.sidebar screenshot.png    print the bars of a saved screenshot
 """
 
+import math
 import sys
 
 # Where the bars are on a 1920x1080 spectator screen. x is the distance from
@@ -20,6 +21,17 @@ REF_HEIGHT = 1080
 BARS = {"x": [31, 73], "hp_y": 209, "mana_y": 218, "step": 102.75}
 ROWS = 650          # rows of the screen the bars need (1080p)
 PLAYERS = 5
+
+# The pictures beside each player's portrait (1080p, first player; x from
+# that side's edge): the two summoner spells stacked on the outside (the
+# keystone rune under them), the ultimate in the circle on the portrait's
+# top corner, and the portrait itself. On cooldown the game darkens a
+# picture and uncovers it clockwise from 12 o'clock as it comes back
+# (cooldowns.py reads that).
+ICONS = {"spells": [(15, 166.5), (15, 190.5)], "spell_r": 8.0,
+         "ult": (71.5, 162.5), "ult_r": 7.5,
+         "face": (34, 163, 68, 184)}   # the portrait's upper part (the level number sits below)
+SECTORS = 24
 
 
 def _lit(p):
@@ -79,9 +91,66 @@ def read_bars(image, height=None, bars=None):
             for kind in ("hp", "mana"):
                 y = round((b[kind + "_y"] + i * b["step"]) * s)
                 row[kind] = fill(rgb, x0, x1, y, s) if y < rgb.height else None
+            try:
+                row["icons"] = read_icons(rgb, s, team, i)
+            except Exception:   # a bonus; never lose the bars over it
+                row["icons"] = None
             players.append(row)
         out[team] = players
     return out
+
+
+def sectors(px, cx, cy, r, n=SECTORS, round_=False):
+    """Mean brightness of n equal slices of the picture centred on cx, cy
+    (a square of half-side r, or a circle of radius r), clockwise from 12
+    o'clock."""
+    acc, cnt = [0.0] * n, [0] * n
+    for y in range(int(cy - r), int(cy + r) + 1):
+        for x in range(int(cx - r), int(cx + r) + 1):
+            dx, dy = x + .5 - cx, y + .5 - cy
+            if abs(dx) > r or abs(dy) > r or (round_ and dx * dx + dy * dy > r * r) or dx * dx + dy * dy < 1:
+                continue
+            k = int((math.degrees(math.atan2(dx, -dy)) % 360) / 360 * n) % n
+            p = px[x, y]
+            acc[k] += (p[0] + p[1] + p[2]) / 3
+            cnt[k] += 1
+    return [round(a / c, 1) if c else 0.0 for a, c in zip(acc, cnt)]
+
+
+def face(px, box, team, width, s, grid=(4, 2)):
+    """Mean colour of each cell of a coarse grid over the portrait."""
+    x0, y0, x1, y1 = box
+    if team != "blue":
+        x0, x1 = width / s - x1, width / s - x0
+    out = []
+    gw, gh = grid
+    for gy in range(gh):
+        for gx in range(gw):
+            a, b = x0 + (x1 - x0) * gx / gw, x0 + (x1 - x0) * (gx + 1) / gw
+            c, d = y0 + (y1 - y0) * gy / gh, y0 + (y1 - y0) * (gy + 1) / gh
+            tot, n = [0, 0, 0], 0
+            for y in range(round(c * s), round(d * s)):
+                for x in range(round(a * s), round(b * s)):
+                    p = px[x, y]
+                    tot[0] += p[0]; tot[1] += p[1]; tot[2] += p[2]
+                    n += 1
+            out += [round(t / n) if n else 0 for t in tot]
+    return out
+
+
+def read_icons(rgb, s, team, i, icons=None):
+    """The raw readings cooldowns.py works from, for one player."""
+    ic = icons or ICONS
+    px, w = rgb.load(), rgb.width
+    dy = i * BARS["step"]
+    X = (lambda x: x * s) if team == "blue" else (lambda x: w - x * s)
+    if (ic["face"][3] + dy) * s >= rgb.height:
+        return None
+    return {
+        "spells": [sectors(px, X(x), (y + dy) * s, ic["spell_r"] * s) for x, y in ic["spells"]],
+        "ult": sectors(px, X(ic["ult"][0]), (ic["ult"][1] + dy) * s, ic["ult_r"] * s, round_=True),
+        "face": face(px, (ic["face"][0], ic["face"][1] + dy, ic["face"][2], ic["face"][3] + dy), team, w, s),
+    }
 
 
 def plausible(bars):

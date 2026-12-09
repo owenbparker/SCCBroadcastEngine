@@ -545,7 +545,12 @@ class ScreenGold:
             try:
                 found = read_bars(image, height, cfg.get("sidebar_bars"))
                 if plausible(found):
-                    self.bars, self.bars_at = found, time.time()
+                    now = time.time()
+                    for team in found.values():
+                        for row in team:
+                            if row.get("icons"):
+                                row["icons"]["at"] = now
+                    self.bars, self.bars_at = found, now
             except Exception as e:   # a bonus; never lose the gold over it
                 log(f"Couldn't read the side bars: {e!r}", "warn")
         if not gold:
