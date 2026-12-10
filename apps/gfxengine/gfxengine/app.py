@@ -45,7 +45,7 @@ from .gameflow import GameFlow
 from .stats import GAMES, Stats, read as read_stats, rows as stats_rows
 from .teams import Teams, flag, ign_key, player_named, roster_rows
 from .teams import mains as team_mains
-from . import data as data_mod, matchup, results, schedule, standings, tournament, tournaments
+from . import data as data_mod, matchstats, matchup, results, schedule, standings, tournament, tournaments
 from .updater import Updater, clean_up_old_update
 from .workspaces import Workspaces
 
@@ -159,6 +159,8 @@ class Engine:
         self.system_fonts = sysfonts.shared(self.library_dir)
         threading.Thread(target=self.system_fonts.fonts, daemon=True).start()   # (read once, in the background)
         self.jobs = Jobs()
+        # (saved match stats: this PC's, every workspace's - see matchstats.py)
+        self.matches = matchstats.MatchStore(os.path.join(DATA_DIR, "match-stats"))
         self.updater = Updater()
         self.server = None
         self.assets_rev = 0
@@ -342,22 +344,25 @@ class Engine:
         snap["tables"]["Opponent"] = roster_rows(self.teams.find(g[opp]["name"], g[opp]["game"]), opp, names(opp))
         # The Recent Results graphic: the past results of the team the player graphics show.
         title = " ".join(x for x in (g["event"], "RESULTS") if x)
-        snap["tables"]["Results"] = results.rows(g["results"], name, lambda n: self.teams.find(n, game), title)
+        saved = self.matches.all()
+        past = matchstats.results_list(saved) if g["results_src"] == "recent" else g["results"]
+        snap["tables"]["Results"] = results.rows(past, name, lambda n: self.teams.find(n, game), title, g["results_src"])
         team_of = lambda s_: self.teams.find(g[s_]["name"], g[s_]["game"])   # noqa: E731
         snap["tables"]["Spotlight"] = matchup.spotlight_rows(g, team_of, flag)
         try:
-            snap["tables"]["Head to head"] = matchup.h2h_rows(g, self.stats.data, team_of, player_named)
+            snap["tables"]["Head to head"] = matchup.h2h_rows(g, self.stats.data, team_of, player_named, saved)
         except Exception as e:   # (like the stats: never the whole engine)
             log(f"Couldn't work out the head to head: {e!r}")
-            snap["tables"]["Head to head"] = matchup.h2h_rows(g, None, team_of, player_named)
+            snap["tables"]["Head to head"] = matchup.h2h_rows(g, None, team_of, player_named, [])
         # Tonight's run of show (SCC Broadcast Engine's, on the left of Control).
         snap["tables"]["Run of show"] = self.run_of_show[1]
         snap["tables"]["Game flow"] = self.gameflow.rows()
         for name, feed in self.feeds.items():
             snap["tables"][name] = feed["rows"]
         snap["tables"]["HUDs"] = self.hud_rows()
-        snap["rev"] = f"{snap['rev']}.{self.ws.rev}.{self.feeds_rev}.{int(self.stats.live())}.{self.teams.rev}"
+        snap["rev"] = f"{snap['rev']}.{self.ws.rev}.{self.feeds_rev}.{int(self.stats.live())}.{self.teams.rev}.{self.matches.rev}"
         snap["now"] = time.time()   # (the outputs line their clocks up with it: the sponsors change together)
+        snap["matches"] = {"count": len(saved), "rev": self.matches.rev}
         snap["stats"] = {"live": self.stats.live(), "kept": bool(self.stats.data),
                          "from": (self.stats.data or {}).get("source", ""), "at": (self.stats.data or {}).get("at", 0)}
         snap["feeds"] = {name: {"from": f["from"], "game": f["game"], "age": round(time.time() - f["at"], 1),
@@ -1110,6 +1115,24 @@ class Engine:
 
     # --- changes that touch several parts ----------------------------------
 
+    def save_match(self):
+        """ "Save stats and export data": the match as it is now, kept on this PC."""
+        g = self.global_config()
+        feeds = {name: {"game": f.get("game", ""), "rows": f.get("rows") or []} for name, f in list(self.feeds.items())}
+        if not self.stats.data and not feeds and not (g["left"]["name"] or g["right"]["name"]):
+            raise ValueError("Nothing to save yet: set the teams on Global, or connect a game HUD for its stats")
+        rec = self.matches.save(g, copy.deepcopy(self.stats.data), feeds, self.ws.get().get("name", ""),
+                                tournaments.active_name(self.ws.snapshot().get("tournaments")))
+        log(f"Saved the match stats: {rec['left']['name']} vs {rec['right']['name']} (map {rec['map']})")
+        self.feeds_rev += 1
+        self.changed()
+        return matchstats.summary(rec)
+
+    def delete_match(self, rid):
+        self.matches.delete(rid)
+        self.feeds_rev += 1
+        self.changed()
+
     def clear_stats(self):
         self.stats.clear()
         self.feeds_rev += 1
@@ -1481,6 +1504,19 @@ def make_handler(engine):
                     except KeyError as e:
                         return self._json({"error": e.args[0]}, 404)
                 return self._json({"look": engine.hud_look(game), "id": engine.id})
+            if path == "/api/matches":
+                return self._json({"matches": [matchstats.summary(r) for r in reversed(engine.matches.all())],
+                                   "folder": engine.matches.folder})
+            if path == "/api/matches/export":
+                # One saved match (id=...) or many (ids=a,b / all): matches.csv, players.csv, matches.json in a zip.
+                ids = [i for i in ",".join(q.get("ids") or q.get("id") or []).split(",") if i]
+                recs = [r for r in engine.matches.all() if not ids or r["id"] in ids]
+                if not recs:
+                    return self._json({"error": "No saved match stats yet"}, 404)
+                name = matchstats.export_name(recs)
+                plain = name.encode("ascii", "ignore").decode().strip() or "match stats"
+                return self._send(matchstats.export_zip(recs), "application/zip", headers={
+                    "Content-Disposition": f"attachment; filename=\"{plain}.zip\"; filename*=UTF-8''{quote(name)}.zip"})
             if path == "/api/hud-looks":
                 return self._json({"huds": engine.hud_looks()})
             if path == "/api/export":
@@ -1721,6 +1757,14 @@ def make_handler(engine):
                     result = engine.roster_links(body.get("game"), body.get("fields"))
                 elif path == "/api/stats/clear":
                     engine.clear_stats()
+                elif path == "/api/matches/save":
+                    result = {"saved": engine.save_match()}
+                elif path == "/api/matches/delete":
+                    engine.delete_match(str(body.get("id") or ""))
+                elif path == "/api/matches/restore":
+                    result = {"restored": engine.matches.restore_all()}
+                    engine.feeds_rev += 1
+                    engine.changed()
                 elif path == "/api/gameflow/clear":
                     engine.gameflow.clear()
                     engine.feeds_rev += 1

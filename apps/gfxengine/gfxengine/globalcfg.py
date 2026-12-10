@@ -44,6 +44,10 @@ DEFAULT = {
     "schedule": schedule.default(),
     "standings": standings.default(),   # the Standings graphics' teams (see standings.py)
     "results": results.default(),       # past match results, for Recent Results (see results.py)
+    # Where Recent Results takes its matches: "manual" (the Past results typed in
+    # or imported on the Tournament page) or "recent" (the matches saved with
+    # "Save stats and export data", see matchstats.py).
+    "results_src": "manual",
     # The clock graphics show ({{clock}} and {{Global!Clock label}}): the time of
     # day, or a countdown to "until" for Starting Soon or Be Right Back.
     "clock": {"mode": "time", "until": "", "zone": "EST"},
@@ -70,7 +74,9 @@ DEFAULT = {
     "bug_loop": True,
     # ...and how far it's zoomed in (100 = as it is, 300 = three times as big).
     "bug_loop_zoom": 100,
-    "h2h": {"left": "auto", "right": "auto"},
+    # (and where its numbers come from: see matchup.clean_h2h)
+    "h2h": {"left": "auto", "right": "auto", "mode": "recent", "count": 0,
+            "manual": {"titles": ["", "", "", ""], "left": ["", "", "", ""], "right": ["", "", "", ""]}},
     # The caster lower third: how many boxes, the box's colour (primary), its
     # edge and shadow's (secondary) and the text's (none set: the secondary).
     "caster": {"count": 1, "primary": "#c2bdff", "secondary": "#001a1a"},
@@ -282,6 +288,7 @@ def clean(g):
     out["schedule"] = schedule.clean(g.get("schedule"))
     out["standings"] = standings.clean(g.get("standings"))
     out["results"] = results.clean(g.get("results"))
+    out["results_src"] = "recent" if g.get("results_src") == "recent" else "manual"
     out["spotlight"] = matchup.clean_spotlight(g.get("spotlight"))
     out["cam_side"] = "right" if g.get("cam_side") == "right" else "left"
     out["cam_player"] = str(g.get("cam_player") or "").strip()[:120]

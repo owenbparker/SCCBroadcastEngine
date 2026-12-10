@@ -707,3 +707,13 @@ label > .combo { margin-top: 3px; }
 .src-group { margin: 12px 8px 4px; font-size: 11px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
 .src-none { padding: 2px 8px 6px; }
 .src.live .nm::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--pvw); margin-right: 7px; vertical-align: 1px; }
+
+/* Saved match stats (Global) and the Head to Head data choices (Control) */
+.global .g-matches { grid-column: 1 / -1; }
+.ms-rows { display: flex; flex-direction: column; gap: 4px; max-height: 340px; overflow-y: auto; }
+.ms-row { display: flex; align-items: center; gap: 10px; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+.ms-row .ms-game { color: var(--muted); min-width: 70px; }
+.g-matches .panel-head { display: flex; align-items: center; gap: 8px; }
+.h2h-manual { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px 6px; margin-top: 4px; }
+.h2h-manual input { min-width: 0; width: 100%; }
+.h2h-field .seg, .roster-field .seg { margin: 2px 0; }

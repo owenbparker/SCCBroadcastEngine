@@ -97,8 +97,9 @@ def for_team(results, team):
     return out
 
 
-def rows(results, team, find=None, title=""):
-    """The "Results" data table. find(name) -> a team from the team list."""
+def rows(results, team, find=None, title="", source="manual"):
+    """The "Results" data table. find(name) -> a team from the team list.
+    source: "manual" (typed in / imported) or "recent" (saved match stats)."""
     find = find or (lambda name: None)
     info = find(team) if team else None
     info = info or {}
@@ -107,7 +108,8 @@ def rows(results, team, find=None, title=""):
     losses = sum(1 for m in matches if m["result"] == "L")
     out = [["Field", "Value"], ["Team", team or ""], ["Team short", info.get("short", "") or team or ""],
            ["Team logo", info.get("logo", "")], ["Title", title], ["Count", str(len(matches))],
-           ["Record", f"{wins}-{losses}" if matches else ""], ["Wins", str(wins)], ["Losses", str(losses)]]
+           ["Record", f"{wins}-{losses}" if matches else ""], ["Wins", str(wins)], ["Losses", str(losses)],
+           ["Source", source]]
     for n in range(1, SLOTS + 1):
         m = matches[n - 1] if n <= len(matches) else None
         k = f"Match {n}"
