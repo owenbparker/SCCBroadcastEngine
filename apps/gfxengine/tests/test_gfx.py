@@ -524,6 +524,17 @@ class GlobalTests(unittest.TestCase):
         self.assertEqual(rows["BG loop"], globalcfg.DEFAULT_LOOP)
         self.assertEqual(dict(globalcfg.rows(dict(new, bgloop={"on": False}))[1:])["BG loop"], "")
 
+    def test_footer_logos_white_switch(self):
+        from gfxengine import globalcfg
+        sp = [{"logo": "a.png", "secs": 5}, {"logo": "b.png", "secs": 5, "white": False}]
+        g = globalcfg.clean({"sponsors": sp})
+        self.assertTrue(g["footer_white"])                                 # white by default, as before
+        self.assertEqual([r[3] for r in globalcfg.sponsor_rows(g)[1:]], ["1", ""])
+        off = globalcfg.clean(dict(g, footer_white=False))
+        self.assertFalse(off["footer_white"])
+        self.assertEqual([r[3] for r in globalcfg.sponsor_rows(off)[1:]], ["", ""])   # every logo in its colours
+        self.assertEqual([s["white"] for s in off["sponsors"]], [True, False])         # each sponsor's own tick kept
+
 
 class TimerTests(unittest.TestCase):
     def test_start_pause_reset_and_count_down(self):
