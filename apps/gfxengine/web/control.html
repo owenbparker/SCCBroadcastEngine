@@ -172,6 +172,14 @@
       <div class="pad stats-line"><span id="g-stats"></span><button class="ghost small" id="g-stats-clear" title="Forget the last game's stats">Clear stats</button></div>
       <div id="g-feeds" class="pad"></div>
     </section>
+    <section class="panel g-matches">
+      <div class="panel-head"><h3>Saved match stats</h3><span class="muted small" id="ms-count"></span>
+        <div class="spacer"></div>
+        <button class="small ghost" id="ms-export-all" title="Every saved match as matches.csv, players.csv and matches.json">Export all</button>
+        <button class="small" id="ms-save" title="Keeps this match (teams, series score, every player's stats, the HUDs' map picks and bans) on this PC and downloads it as CSV + JSON">Save stats and export data</button></div>
+      <div id="ms-rows" class="pad ms-rows"></div>
+      <p class="pad muted small">Saved on this PC (every workspace can use them). Head to Head and Recent Results show them when Control is set to "Recent match data". Save after each map or once the series is over: saves the same day with the same two teams and stage are one match. Delete keeps a copy (Put back deleted).</p>
+    </section>
   </div>
 </main>
 
@@ -241,7 +249,7 @@
             <button class="small ghost" id="rs-import" title="A spreadsheet (CSV or Excel) with a row for each match">Import…</button>
             <button class="small" id="rs-add">+ Add result</button></div>
           <div id="rs-rows" class="rs-rows"></div>
-          <p class="muted small">The Recent results graphic shows the latest 4 for the team picked in Control (newest first, by date). Each tournament keeps its own. Import takes a CSV or Excel file with a row for each match: Date, Label (e.g. Week 1 - Game 1), Team 1, Score 1, Score 2, Team 2 (column titles in the first row, or in that order), or the score as one "3-1" between the teams.</p>
+          <p class="muted small">The Recent results graphic shows the latest 4 for the team picked in Control (newest first, by date), when Control has it on "Fill in data manually" (on "Recent match data" it shows the matches saved with Save stats and export data on Global instead). Each tournament keeps its own. Import takes a CSV or Excel file with a row for each match: Date, Label (e.g. Week 1 - Game 1), Team 1, Score 1, Score 2, Team 2 (column titles in the first row, or in that order), or the score as one "3-1" between the teams.</p>
         </div>
         <div class="tn-part panel pad">
           <div class="tn-head"><h4>Knockout bracket</h4>
@@ -542,6 +550,7 @@
 <script src="home.js"></script>
 <script src="tournament.js"></script>
 <script src="results.js"></script>
+<script src="matches.js"></script>
 <script src="schedule.js"></script>
 <script src="cameras.js"></script>
 </body>

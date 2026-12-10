@@ -17,7 +17,8 @@ kills, KP%, ACS):
 
 import re
 
-from .stats import _kd, _show, _values
+from . import matchstats
+from .stats import GAMES, _kd, _show, _values
 from .teams import player_picture
 
 SIDES = ("left", "right")
@@ -36,12 +37,24 @@ def clean_spotlight(v):
     return v if PICK.match(v) else "left 1"
 
 
+def _four(xs):
+    xs = [str(x if x is not None else "").strip()[:40] for x in (xs if isinstance(xs, list) else [])[:4]]
+    return xs + [""] * (4 - len(xs))
+
+
 def clean_h2h(v):
+    """{"left"/"right": "auto" or a roster number, "mode": "recent" (the game's
+    stats: this game, or the last "count" saved matches) or "manual" (typed in
+    Control: "manual" {"titles", "left", "right"}: four each)}."""
     v = v if isinstance(v, dict) else {}
     out = {}
     for side in SIDES:
         x = str(v.get(side) or "auto")
         out[side] = x if re.match(r"^([1-9]|10)$", x) else "auto"
+    out["mode"] = "manual" if v.get("mode") == "manual" else "recent"
+    out["count"] = matchstats.clean_count(v.get("count", 0))
+    m = v.get("manual") if isinstance(v.get("manual"), dict) else {}
+    out["manual"] = {k: _four(m.get(k)) for k in ("titles", "left", "right")}
     return out
 
 
@@ -115,47 +128,140 @@ def _value(key, game, p, team_kills):
     return _show(key, v.get(key, ""))
 
 
-def h2h_rows(g, stats, find, ign_match):
-    """stats: the game's stats (stats.read's dict, or None). find(side) -> the
-    side's team; ign_match(team, name) -> the roster player the game calls name."""
-    picks = clean_h2h(g.get("h2h"))
-    game = (stats or {}).get("game") or "valorant"
+GAME_KEYS = {name.lower(): key for key, name in GAMES.items()}
+GAME_KEYS.update({"league": "lol", "val": "valorant", "rocket league": "rl", "call of duty": "cod", "siege": "r6"})
+
+
+def _row_keys(game, has):
+    """The game's four rows; "adr|fk": ADR when has("adr"), else first kills."""
     keys = []
     for k in ROWS.get(game, ROWS["valorant"]):
         if "|" in k:
             a, b = k.split("|")
-            players = [p for side in SIDES for p in ((stats or {}).get(side) or {}).get("players", []) if p["name"]]
-            k = a if any((p.get("values") or {}).get(a) not in (None, "") for p in players) else b
+            k = a if has(a) else b
         keys.append(k)
-    out = [["Field", "Value"], ["Game", game], ["Status", "LIVE" if stats else ""]]
-    out += [[f"Row {i + 1} title", TITLES.get(k, k.upper())] for i, k in enumerate(keys)]
+    return keys
+
+
+def _game_of(g, stats, saved):
+    if stats and stats.get("game"):
+        return stats["game"]
+    for side in SIDES:
+        k = GAME_KEYS.get(str(g[side].get("game") or "").strip().lower())
+        if k:
+            return k
+    teams = {str(g[s].get("name") or "").strip().lower() for s in SIDES} - {""}
+    for r in reversed(saved or []):
+        if r.get("game") and teams & {str(r[s]["name"]).strip().lower() for s in SIDES}:
+            return r["game"]
+    return "valorant"
+
+
+def h2h_rows(g, stats, find, ign_match, saved=None):
+    """stats: the game's stats (stats.read's dict, or None). find(side) -> the
+    side's team; ign_match(team, name) -> the roster player the game calls name.
+    saved: the saved matches (matchstats), for "Recent match data" over the
+    last N matches. Control's "Fill in data manually" uses the numbers typed there."""
+    h = clean_h2h(g.get("h2h"))
+    picks, mode, count = h, h["mode"], h["count"]
+    recent = mode == "recent" and count != 0
+    game = _game_of(g, stats, saved) if (recent or mode == "manual") else ((stats or {}).get("game") or "valorant")
+    if recent:
+        has = lambda a: any((p.get("values") or {}).get(a) not in (None, "") for r in saved or [] if r.get("game") == game   # noqa: E731
+                            for _, p in matchstats._players(r))
+    else:
+        players = [p for side in SIDES for p in ((stats or {}).get(side) or {}).get("players", []) if p["name"]]
+        has = lambda a: any((p.get("values") or {}).get(a) not in (None, "") for p in players)   # noqa: E731
+    keys = _row_keys(game, has)
+    titles = [TITLES.get(k, k.upper()) for k in keys]
+    if mode == "manual":
+        titles = [t or titles[i] for i, t in enumerate(h["manual"]["titles"])]
+        status, source = "MANUAL", ""
+    elif recent:
+        status, source = "RECENT", matchstats.count_label(count)
+    else:
+        status, source = ("LIVE" if stats else ""), (matchstats.count_label(0) if stats else "")
+    out = [["Field", "Value"], ["Game", game], ["Status", status], ["Mode", mode], ["Source", source],
+           ["Matches", "" if mode == "manual" else str(count)]]
+    out += [[f"Row {i + 1} title", t] for i, t in enumerate(titles)]
     for side in SIDES:
         S = side.title()
         team = find(side) or {}
         gt = g[side]
-        sp = [p for p in ((stats or {}).get(side) or {}).get("players", []) if p["name"]]
-        team_kills = sum(p["stats"][0] for p in sp)
+        team_name = gt.get("name") or team.get("name", "")
         pick = picks[side]
-        roster_p, stat_p = None, None
-        if pick == "auto":
-            if sp:
-                stat_p = max(sp, key=lambda p: _rank(game, p))
-                roster_p = ign_match(team, stat_p["name"])
-            else:
-                roster_p = _player(team, 1)
+        role, games = "", ""
+        if mode == "manual":
+            roster_p = _player(team, 1 if pick == "auto" else int(pick)) or {}
+            name = roster_p.get("name") or roster_p.get("ign") or ""
+            ign = roster_p.get("ign") or ""
+            values = [v or EMPTY.get(keys[i], "0") for i, v in enumerate(h["manual"][side])]
+        elif recent:
+            roster_p, agg, n = _recent_player(saved or [], game, team, team_name, pick, count, keys, ign_match)
+            roster_p = roster_p or {}
+            name = roster_p.get("name") or roster_p.get("ign") or agg.get("_name", "")
+            ign = roster_p.get("ign") or agg.get("_name", "")
+            role = agg.get("_character", "")
+            values = [agg.get(k, EMPTY.get(k, "0")) if n else EMPTY.get(k, "0") for k in keys]
+            games = str(n)
         else:
-            roster_p = _player(team, int(pick))
-            if roster_p:
-                ids = {x.lower() for x in (roster_p.get("ign"), roster_p.get("name")) if x}
-                stat_p = next((p for p in sp if p["name"].lower() in ids), None)
-            elif int(pick) <= len(sp):
-                stat_p = sp[int(pick) - 1]
-        roster_p = roster_p or {}
-        name = roster_p.get("name") or roster_p.get("ign") or (stat_p or {}).get("name", "")
-        out += [[f"{S} name", name], [f"{S} ID", roster_p.get("ign") or (stat_p or {}).get("name", "")],
-                [f"{S} headshot", player_picture(roster_p, team.get("game") or game)], [f"{S} role", (stat_p or {}).get("character", "")],
-                [f"{S} team", gt.get("name") or team.get("name", "")],
+            sp = [p for p in ((stats or {}).get(side) or {}).get("players", []) if p["name"]]
+            team_kills = sum(p["stats"][0] for p in sp)
+            roster_p, stat_p = None, None
+            if pick == "auto":
+                if sp:
+                    stat_p = max(sp, key=lambda p: _rank(game, p))
+                    roster_p = ign_match(team, stat_p["name"])
+                else:
+                    roster_p = _player(team, 1)
+            else:
+                roster_p = _player(team, int(pick))
+                if roster_p:
+                    ids = {x.lower() for x in (roster_p.get("ign"), roster_p.get("name")) if x}
+                    stat_p = next((p for p in sp if p["name"].lower() in ids), None)
+                elif int(pick) <= len(sp):
+                    stat_p = sp[int(pick) - 1]
+            roster_p = roster_p or {}
+            name = roster_p.get("name") or roster_p.get("ign") or (stat_p or {}).get("name", "")
+            ign = roster_p.get("ign") or (stat_p or {}).get("name", "")
+            role = (stat_p or {}).get("character", "")
+            values = [_value(k, game, stat_p, team_kills) for k in keys]
+            games = "1" if stat_p else ""
+        out += [[f"{S} name", name], [f"{S} ID", ign],
+                [f"{S} headshot", player_picture(roster_p, team.get("game") or game)], [f"{S} role", role],
+                [f"{S} team", team_name],
                 [f"{S} team short", gt.get("short") or team.get("short", "") or gt.get("name", "")],
-                [f"{S} team logo", gt.get("logo") or team.get("logo", "")], [f"{S} pick", pick]]
-        out += [[f"{S} row {i + 1}", _value(k, game, stat_p, team_kills)] for i, k in enumerate(keys)]
+                [f"{S} team logo", gt.get("logo") or team.get("logo", "")], [f"{S} pick", pick], [f"{S} games", games]]
+        out += [[f"{S} row {i + 1}", v] for i, v in enumerate(values)]
+    # The two teams against each other in the saved matches (the same last N; "This game": all of them).
+    w1, w2, played = matchstats.meetings(saved or [], g["left"].get("name"), g["right"].get("name"), count if recent else -1)
+    out += [["Left series wins", str(w1)], ["Right series wins", str(w2)], ["Meetings", str(played)],
+            ["Record", f"{w1}-{w2}" if played else ""]]
     return out
+
+
+def _recent_player(saved, game, team, team_name, pick, count, keys, ign_match):
+    """(roster player or None, their numbers over their last `count` matches, games)."""
+    if pick != "auto":
+        roster_p = _player(team, int(pick))
+        if not roster_p:
+            return None, {}, 0
+        games = matchstats.player_games(saved, game, (roster_p.get("ign"), roster_p.get("name")), count)
+        agg, n = matchstats.aggregate(game, games)
+        if games:
+            agg["_character"] = games[0][2].get("character", "")
+        return roster_p, agg, n
+    best = None
+    for ign in matchstats.team_players(saved, game, team_name, count):
+        games = matchstats.player_games(saved, game, (ign,), count)
+        agg, n = matchstats.aggregate(game, games)
+        if not n:
+            continue
+        agg["_name"], agg["_character"] = ign, games[0][2].get("character", "")
+        rank = matchstats.rank_key(game, agg, keys)
+        if best is None or rank > best[0]:
+            best = (rank, ign, agg, n)
+    if not best:
+        return _player(team, 1), {}, 0
+    _, ign, agg, n = best
+    return ign_match(team, ign), agg, n

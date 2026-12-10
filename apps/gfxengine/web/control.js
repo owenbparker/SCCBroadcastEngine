@@ -540,6 +540,12 @@ $("#update-back").addEventListener("click", e => {
         const v = e.target.value, t = teamPicked(v);
         api("/api/global", { global: t ? { roster: "team", roster_team: t } : { roster: v } });
       } }),
+      ...(past ? [h("label", {}, "Results", h("span", { class: "kind" }, "global")),
+        h("div", { class: "row-gap" },
+          h("div", { class: "seg", "data-k": "results-src" },
+            h("button", { "data-v": "manual", onclick: () => api("/api/global", { global: { results_src: "manual" } }) }, "Fill in data manually"),
+            h("button", { "data-v": "recent", onclick: () => api("/api/global", { global: { results_src: "recent" } }) }, "Recent match data")),
+          h("button", { class: "small", title: "Keeps this match's stats on this PC (for Head to Head and Recent Results) and downloads them as CSV + JSON", onclick: () => window.saveMatchStats() }, "Save stats and export data"))] : []),
       h("div", { class: "resolved", "data-k": "roster-note" }));
     markSize(el, s);
     return el;
@@ -695,14 +701,32 @@ $("#update-back").addEventListener("click", e => {
     return el;
   }
   // The Head to Head board's two players: each team's top player by the game's stats, or one picked.
+  // Their numbers: "Recent match data" (this game, or the last N saved matches) or "Fill in data manually".
   function h2hField(s) {
     const set = (side, v) => api("/api/global", { global: { h2h: { [side]: v } } });
+    const manual = () => JSON.parse(JSON.stringify((App.state.global.h2h || {}).manual || { titles: ["", "", "", ""], left: ["", "", "", ""], right: ["", "", "", ""] }));
+    const saveManual = debounce(m => set("manual", m), 350);
+    const cell = (k, i, ph) => h("input", { "data-k": `h2h-m-${k}-${i}`, placeholder: ph, oninput: e => {
+      const m = manual(); m[k][i] = e.target.value; App.state.global.h2h.manual = m; saveManual(m); } });
     const el = h("div", { class: "field h2h-field" },
       h("label", {}, "Players", h("span", { class: "kind" }, "teams")),
       h("div", { class: "row-gap" },
         h("select", { "data-k": "h2h-left", onchange: e => set("left", e.target.value) }),
         h("span", { class: "muted small" }, "vs"),
         h("select", { "data-k": "h2h-right", onchange: e => set("right", e.target.value) })),
+      h("label", {}, "Data", h("span", { class: "kind" }, "global")),
+      h("div", { class: "seg", "data-k": "h2h-mode" },
+        h("button", { "data-v": "manual", onclick: () => set("mode", "manual") }, "Fill in data manually"),
+        h("button", { "data-v": "recent", onclick: () => set("mode", "recent") }, "Recent match data")),
+      h("div", { class: "row-gap", "data-k": "h2h-recent" },
+        h("span", { class: "muted small" }, "From"),
+        h("select", { "data-k": "h2h-count", onchange: e => {
+          if (e.target.value === "custom") { const n = parseInt(prompt("How many of the latest matches?", "8"), 10); if (n > 0) set("count", n); else e.target.value = String(+((App.state.global.h2h || {}).count) || 0); return; }
+          set("count", +e.target.value); } }),
+        h("button", { class: "small", title: "Keeps this match's stats on this PC (for Head to Head and Recent Results) and downloads them as CSV + JSON", onclick: () => window.saveMatchStats() }, "Save stats and export data")),
+      h("div", { class: "h2h-manual", "data-k": "h2h-manual" },
+        h("span", { class: "muted small" }, "Title"), h("span", { class: "muted small", "data-k": "h2h-m-lname" }, "Left"), h("span", { class: "muted small", "data-k": "h2h-m-rname" }, "Right"),
+        ...[0, 1, 2, 3].flatMap(i => [cell("titles", i, ""), cell("left", i, "0"), cell("right", i, "0")])),
       h("div", { class: "resolved", "data-k": "h2h-note" }));
     markSize(el, s);
     return el;
@@ -785,7 +809,11 @@ $("#update-back").addEventListener("click", e => {
     }
     if (ro && ro.closest(".roster-field").dataset.results) {
       const res = Object.fromEntries((s.data.tables.Results || []).slice(1));
-      el.querySelector("[data-k=roster-note]").textContent += ` ${res.Count || 0} past result${res.Count === "1" ? "" : "s"} for ${res.Team || "this team"} on the Tournament page (the latest 4 show).`;
+      const recent = s.global.results_src === "recent";
+      for (const b of el.querySelectorAll("[data-k=results-src] button")) b.classList.toggle("on", b.dataset.v === (recent ? "recent" : "manual"));
+      el.querySelector("[data-k=roster-note]").textContent += recent
+        ? ` ${res.Count || 0} saved match${res.Count === "1" ? "" : "es"} for ${res.Team || "this team"} on this PC (the latest 4 show, newest first). Press Save stats and export data after each match.`
+        : ` ${res.Count || 0} past result${res.Count === "1" ? "" : "s"} for ${res.Team || "this team"} typed in on the Tournament page (the latest 4 show).`;
     }
     const camSel = el.querySelector("[data-k=cam-side]");
     if (camSel) {
@@ -841,10 +869,34 @@ $("#update-back").addEventListener("click", e => {
       fill(sel, opts, pick);
     }
     if (el.querySelector("[data-k=h2h-note]")) {
+      const hg = s.global.h2h || {}, mode = hg.mode === "manual" ? "manual" : "recent", count = +hg.count || 0;
+      const saved = (s.data.matches || {}).count || 0;
+      for (const b of el.querySelectorAll("[data-k=h2h-mode] button")) b.classList.toggle("on", b.dataset.v === mode);
+      el.querySelector("[data-k=h2h-recent]").hidden = mode !== "recent";
+      el.querySelector("[data-k=h2h-manual]").hidden = mode !== "manual";
+      const cs = el.querySelector("[data-k=h2h-count]");
+      const opts = [[0, "This game (live)"], [3, "Last 3 matches"], [5, "Last 5 matches"], [10, "Last 10 matches"], [15, "Last 15 matches"],
+                    [20, "Last 20 matches"], [30, "Last 30 matches"], [-1, `Every saved match`]];
+      if (!opts.some(o => o[0] === count)) opts.splice(opts.length - 1, 0, [count, `Last ${count} matches`]);
+      fill(cs, [...opts.map(([v, t]) => [String(v), t]), ["custom", "Other number…"]], String(count));
+      const m = hg.manual || {};
+      for (const k of ["titles", "left", "right"]) for (let i = 0; i < 4; i++) {
+        const inp = el.querySelector(`[data-k=h2h-m-${k}-${i}]`);
+        if (inp && document.activeElement !== inp) inp.value = ((m[k] || [])[i]) || "";
+        if (k === "titles" && inp) inp.placeholder = hh[`Row ${i + 1} title`] || "";
+      }
+      el.querySelector("[data-k=h2h-m-lname]").textContent = hh["Left name"] || teamName("left");
+      el.querySelector("[data-k=h2h-m-rname]").textContent = hh["Right name"] || teamName("right");
       const titles = [1, 2, 3, 4].map(i => hh[`Row ${i} title`]).filter(Boolean).join(", ");
-      el.querySelector("[data-k=h2h-note]").textContent = hh.Status
-        ? `Their ${titles} from the game's stats. The top player is the one with the most ${hh["Row 4 title"] || "ACS"}.`
-        : `No game's stats yet: connect a game HUD (${titles} show as 0 until then).`;
+      const rec = hh.Meetings && hh.Meetings !== "0" ? ` Saved meetings: ${hh["Left series wins"]}-${hh["Right series wins"]}.` : "";
+      el.querySelector("[data-k=h2h-note]").textContent = mode === "manual"
+        ? "Type each player's four numbers (and a title to change a row's). Empty boxes show 0."
+        : count !== 0
+          ? (saved ? `Each player's ${titles}, averaged over their ${count < 0 ? "saved matches" : `last ${count} saved matches`} on this PC (${hh["Left name"] || "left"}: ${hh["Left games"] || 0} game${hh["Left games"] === "1" ? "" : "s"}, ${hh["Right name"] || "right"}: ${hh["Right games"] || 0}).${rec}`
+                   : "No saved matches on this PC yet: press Save stats and export data after a match.")
+          : hh.Status
+            ? `Their ${titles} from the game's stats. The top player is the one with the most ${hh["Row 4 title"] || "ACS"}.${rec}`
+            : `No game's stats yet: connect a game HUD (${titles} show as 0 until then).`;
     }
     const cs = s.global.caster || { count: 1, primary: "#c2bdff", secondary: "#001a1a" };
     for (const [k, v] of [["caster-count", String(cs.count)], ["caster-primary", cs.primary], ["caster-secondary", cs.secondary],
