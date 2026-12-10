@@ -129,6 +129,8 @@ DEFAULTS = {
     # Sponsor logos rotating in the top right of the HUD, in order (paths
     # like "sponsors/x.png"); empty: none shown. Seconds each.
     "sponsors": [],
+    # Those of them the GFX Engine says keep their colours where the design draws them white.
+    "sponsor_colour": [],
     "sponsor_seconds": 4,
     # Observer client: the GFX PC whose HUD to show.
     "observer_url": "",

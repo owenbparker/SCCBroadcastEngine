@@ -389,10 +389,133 @@
     .forEach(function (e) { e.classList.add("hidden"); });
 
   // ---------------------------------------------------------- sponsors
-  var sponsor = { key: "", i: 0, timer: null, swap: null, looks: {} };
+  var sponsor = { key: "", i: 0, timer: null, swap: null, looks: {}, colour: {} };
+  // --- white logo --- (the same in gfxengine runtime.js, hudbuilder runtime.js,
+  // VAL scc2027.js and LoL overlay_sponsor.js: tests/test_whitelogo.py)
+  // A sponsor logo drawn all white. Most logos are a shape on nothing, so
+  // CSS's brightness(0) invert(1) is enough; but a badge (a logo on its own
+  // solid circle or box, or a picture with a plain background) would turn into
+  // a white blob. For those the background colour is keyed out and only what's
+  // drawn on it turns white. paintWhite(img, src) does either.
+  const whiteCache = new Map();   // src -> blob: url of the keyed-out logo, or "" for plain
+  const WHITE_FILTER = "brightness(0) invert(1)";
+  function whiteBadge(src) {
+    if (whiteCache.has(src)) return whiteCache.get(src);
+    const job = new Promise(done => {
+      const im = new Image();
+      im.crossOrigin = "anonymous";
+      im.onload = () => { try { done(keyBadge(im)); } catch (e) { done(""); } };
+      im.onerror = () => done("");
+      im.src = src;
+    }).then(u => { whiteCache.set(src, u); return u; });
+    whiteCache.set(src, job);
+    return job;
+  }
+  // The white, keyed-out picture of a badge logo (a blob: url), or "" if it isn't one.
+  function keyBadge(im) {
+    const W0 = im.naturalWidth || im.width, H0 = im.naturalHeight || im.height;
+    if (!W0 || !H0) return "";
+    // (looked at small: quick, and enough to tell)
+    const k = Math.min(1, 200 / Math.max(W0, H0)), w = Math.max(1, Math.round(W0 * k)), hh = Math.max(1, Math.round(H0 * k));
+    const c = document.createElement("canvas");
+    c.width = w; c.height = hh;
+    const cx = c.getContext("2d", { willReadFrequently: true });
+    cx.drawImage(im, 0, 0, w, hh);
+    const d = cx.getImageData(0, 0, w, hh).data;
+    const on = i => d[i * 4 + 3] >= 128;
+    let n = 0, x0 = w, y0 = hh, x1 = -1, y1 = -1;
+    for (let y = 0; y < hh; y++) for (let x = 0; x < w; x++) if (on(y * w + x)) {
+      n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    if (n < 16) return "";
+    // A badge fills most of its outline (a circle is 79% of its box; words are far less).
+    if (n / ((x1 - x0 + 1) * (y1 - y0 + 1)) < 0.6) return "";
+    // The colour all round its edge is its background.
+    const bins = new Map(), edge = [];
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const i = y * w + x;
+      if (!on(i)) continue;
+      if (x === 0 || y === 0 || x === w - 1 || y === hh - 1 || !on(i - 1) || !on(i + 1) || !on(i - w) || !on(i + w)) {
+        const key = (d[i * 4] >> 4) << 8 | (d[i * 4 + 1] >> 4) << 4 | d[i * 4 + 2] >> 4;
+        bins.set(key, (bins.get(key) || 0) + 1);
+        edge.push(i);
+      }
+    }
+    let best = -1, top = 0;
+    for (const [key, v] of bins) if (v > top) { top = v; best = key; }
+    if (!edge.length || top / edge.length < 0.5) return "";
+    let r = 0, g = 0, b = 0, m = 0;
+    for (const i of edge) {
+      if (((d[i * 4] >> 4) << 8 | (d[i * 4 + 1] >> 4) << 4 | d[i * 4 + 2] >> 4) !== best) continue;
+      r += d[i * 4]; g += d[i * 4 + 1]; b += d[i * 4 + 2]; m++;
+    }
+    r /= m; g /= m; b /= m;
+    const dist = (j, q = d) => Math.sqrt((q[j] - r) ** 2 + (q[j + 1] - g) ** 2 + (q[j + 2] - b) ** 2);
+    // Something has to be drawn on it (a plain shape stays a plain white shape).
+    let inside = 0;
+    for (let i = 0; i < w * hh; i++) if (on(i) && dist(i * 4) > 70) inside++;
+    if (inside / n < 0.03) return "";
+    // What's drawn on it: if its main colour is itself a big solid fill (a disc
+    // with a crest on it), what's on that fill is cut out of the white, the way
+    // a one-colour badge is drawn; otherwise everything on the background is white.
+    const fb = new Map();
+    for (let i = 0; i < w * hh; i++) if (on(i) && dist(i * 4) > 70) {
+      const key = (d[i * 4] >> 4) << 8 | (d[i * 4 + 1] >> 4) << 4 | d[i * 4 + 2] >> 4;
+      fb.set(key, (fb.get(key) || 0) + 1);
+    }
+    let fkey = -1, ftop = 0;
+    for (const [key, v] of fb) if (v > ftop) { ftop = v; fkey = key; }
+    let fr = 0, fg = 0, fbl = 0, fm = 0, solid = 0;
+    const isF = i => on(i) && ((d[i * 4] >> 4) << 8 | (d[i * 4 + 1] >> 4) << 4 | d[i * 4 + 2] >> 4) === fkey;
+    for (let y = 1; y < hh - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      if (!isF(i)) continue;
+      fr += d[i * 4]; fg += d[i * 4 + 1]; fbl += d[i * 4 + 2]; fm++;
+      if (isF(i - 1) && isF(i + 1) && isF(i - w) && isF(i + w) && isF(i - 2 * w) && isF(i + 2 * w) && isF(i - 2) && isF(i + 2)) solid++;
+    }
+    const cutOut = fm > 0 && solid / fm > 0.4 && (inside - ftop) / n > 0.02;
+    if (fm) { fr /= fm; fg /= fm; fbl /= fm; }
+    const distF = (j, q) => Math.sqrt((q[j] - fr) ** 2 + (q[j + 1] - fg) ** 2 + (q[j + 2] - fbl) ** 2);
+    // The whole picture (up to 1024 px), white where it differs from the background.
+    const k2 = Math.min(1, 1024 / Math.max(W0, H0));
+    c.width = Math.max(1, Math.round(W0 * k2)); c.height = Math.max(1, Math.round(H0 * k2));
+    cx.clearRect(0, 0, c.width, c.height);
+    cx.drawImage(im, 0, 0, c.width, c.height);
+    const full = cx.getImageData(0, 0, c.width, c.height), p = full.data;
+    for (let j = 0; j < p.length; j += 4) {
+      let a = p[j + 3] * Math.min(1, Math.max(0, (dist(j, p) - 35) / 70));
+      if (cutOut) a *= 1 - Math.min(1, Math.max(0, (distF(j, p) - 45) / 60));
+      p[j] = p[j + 1] = p[j + 2] = 255;
+      p[j + 3] = a;
+    }
+    cx.putImageData(full, 0, 0);
+    return URL.createObjectURL(dataBlob(c.toDataURL("image/png")));
+  }
+  function dataBlob(u) {
+    const bin = atob(u.split(",")[1]), a = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+    return new Blob([a], { type: "image/png" });
+  }
+  // Show src on img, all white if white is set (a badge keyed out, else the filter).
+  // (extra: a filter it has anyway, a drop shadow say)
+  function paintWhite(img, src, white, extra) {
+    const put = u => { img.src = u || src; img.style.filter = ((white && !u ? WHITE_FILTER + " " : "") + (extra || "")).trim(); };
+    if (!white || !src) return put("");
+    const known = whiteCache.get(src);
+    if (typeof known === "string") return put(known);
+    // (hidden until it's known which, so a badge never flashes up as a blob)
+    img.style.visibility = "hidden";
+    whiteBadge(src).then(u => { put(u); img.style.visibility = ""; });
+  }
+  // --- end white logo ---
   // A logo with see-through parts is drawn white (as designed); a solid
-  // picture (a JPG, say) keeps its colours rather than turning into a box.
+  // picture (a JPG, say) keeps its colours rather than turning into a box,
+  // and so does one the GFX Engine says keeps its colours (its sponsor's
+  // "White in footer rows" tick, or Global's "White logos in footers" off).
+  // A badge (a logo on its own solid circle) has its background keyed out
+  // first, so it isn't a plain white disc.
   function sponsorLook(src, done) {
+    if (sponsor.colour[src]) return done({ look: "colour", src: src });
     if (sponsor.looks[src]) return done(sponsor.looks[src]);
     var im = new Image();
     im.onload = function () {
@@ -405,22 +528,27 @@
         for (var i = 3; i < d.length; i += 4) if (d[i] < 200) clear++;
         if (clear < (w * h) * 0.03) look = "colour";
       } catch (e) { look = "colour"; }
-      sponsor.looks[src] = look;
-      done(look);
+      if (look === "colour") { sponsor.looks[src] = { look: look, src: src }; return done(sponsor.looks[src]); }
+      whiteBadge(src).then(function (keyed) {
+        sponsor.looks[src] = { look: "white", src: keyed || src };
+        done(sponsor.looks[src]);
+      });
     };
-    im.onerror = function () { done("colour"); };
+    im.onerror = function () { done({ look: "colour", src: src }); };
     im.src = src;
   }
   function showSponsor(src) {
     var logo = ui.sponsorLogo;
     sponsorLook(src, function (look) {
-      logo.className = "logo " + look;
-      logo.style.setProperty("--img", 'url("' + src + '")');
+      logo.className = "logo " + look.look;
+      logo.style.setProperty("--img", 'url("' + look.src + '")');
     });
   }
-  function setSponsors(list, seconds) {
+  function setSponsors(list, seconds, colour) {
     var paths = (list || []).filter(Boolean).map(url);
-    var key = JSON.stringify([paths, seconds]);
+    sponsor.colour = {};
+    (colour || []).forEach(function (p) { sponsor.colour[url(p)] = true; });
+    var key = JSON.stringify([paths, seconds, colour || []]);
     if (key === sponsor.key) return;
     sponsor.key = key;
     sponsor.i = 0;
@@ -1100,7 +1228,7 @@
     var ev = cfg.event_text || [cfg.event, cfg.stage].filter(Boolean).join(" | ");
     setText(ui.eventText, upper(ev));
     toggle(ui.event, "hidden", !ev || BOARD_ONLY);
-    setSponsors(cfg.sponsors, cfg.sponsor_seconds);
+    setSponsors(cfg.sponsors, cfg.sponsor_seconds, cfg.sponsor_colour);
     toggle(ui.event, "solo", ui.sponsor.classList.contains("hidden"));   // (no sponsor box to run under)
     setStrips(st ? SET("strips.mode", "hidden") !== "hidden" && (st === "everything" || st === "round" || st === "buy") : wantStrips(m, cfg));
     setText(ui.infoText, upper(ev));

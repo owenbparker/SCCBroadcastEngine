@@ -255,6 +255,8 @@
     document.addEventListener("visibilitychange", () => { if (!document.hidden) fn(); run(); });
     run();
   }
+  // --- white logo --- (the same in gfxengine runtime.js, hudbuilder runtime.js,
+  // VAL scc2027.js and LoL overlay_sponsor.js: tests/test_whitelogo.py)
   // A sponsor logo drawn all white. Most logos are a shape on nothing, so
   // CSS's brightness(0) invert(1) is enough; but a badge (a logo on its own
   // solid circle or box, or a picture with a plain background) would turn into
@@ -274,7 +276,6 @@
     whiteCache.set(src, job);
     return job;
   }
-  GFX.keyBadge = keyBadge;
   // The white, keyed-out picture of a badge logo (a blob: url), or "" if it isn't one.
   function keyBadge(im) {
     const W0 = im.naturalWidth || im.width, H0 = im.naturalHeight || im.height;
@@ -361,23 +362,18 @@
     return new Blob([a], { type: "image/png" });
   }
   // Show src on img, all white if white is set (a badge keyed out, else the filter).
-  function paintWhite(img, src, white) {
-    img.style.filter = "";
-    if (!white || !src) { img.src = src; return; }
+  // (extra: a filter it has anyway, a drop shadow say)
+  function paintWhite(img, src, white, extra) {
+    const put = u => { img.src = u || src; img.style.filter = ((white && !u ? WHITE_FILTER + " " : "") + (extra || "")).trim(); };
+    if (!white || !src) return put("");
     const known = whiteCache.get(src);
-    if (typeof known === "string") {
-      if (known) img.src = known;
-      else { img.src = src; img.style.filter = WHITE_FILTER; }
-      return;
-    }
+    if (typeof known === "string") return put(known);
     // (hidden until it's known which, so a badge never flashes up as a blob)
     img.style.visibility = "hidden";
-    whiteBadge(src).then(u => {
-      if (u) img.src = u;
-      else { img.src = src; img.style.filter = WHITE_FILTER; }
-      img.style.visibility = "";
-    });
+    whiteBadge(src).then(u => { put(u); img.style.visibility = ""; });
   }
+  // --- end white logo ---
+  GFX.keyBadge = keyBadge;
   // A picture layer whose file is {{Sponsors all}}: every sponsor side by side,
   // centred, as tall as the box; each white like the design's unless the sponsor
   // is set to keep its colours (or the layer's "mono" is off).

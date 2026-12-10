@@ -872,9 +872,11 @@ class HudApp:
             if isinstance(g.get(key), str) and g.get(key) != self.config.get().get(key):
                 changes[key] = g[key]
         # Its sponsors, in the HUD's sponsor rotation.
-        sponsors, secs = save_sponsors(g, fetch, SPONSOR_DIR, "sponsors/", log)
+        colour = []
+        sponsors, secs = save_sponsors(g, fetch, SPONSOR_DIR, "sponsors/", log, colour)
         if sponsors:
             changes["sponsors"] = sponsors
+            changes["sponsor_colour"] = colour   # (kept in their colours, not white)
             if secs:
                 changes["sponsor_seconds"] = secs
             done.append(f"{len(sponsors)} sponsor{'s' if len(sponsors) != 1 else ''}")

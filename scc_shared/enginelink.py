@@ -601,10 +601,13 @@ def _swapped(old, new):
     return old[0] != old[1] and new[0] == old[1] and new[1] == old[0] and any(old[0][:2]) and any(old[1][:2])
 
 
-def save_sponsors(g, fetch, folder, prefix, log=None):
+def save_sponsors(g, fetch, folder, prefix, log=None, colour=None):
     """The engine's sponsors (g["sponsors"]: {"logo_url", "secs"...}) downloaded
     into folder. Returns their paths (prefix + file name), in order, and the
-    seconds each shows (the first one's), or ([], None) when it has none."""
+    seconds each shows (the first one's), or ([], None) when it has none.
+    colour (a list): gets the paths of those the engine says keep their own
+    colours (its "white": False: the sponsor's own tick, or Global's "White
+    logos in footers" off) where a HUD would draw them white."""
     import os
     import urllib.parse
     paths = []
@@ -613,6 +616,8 @@ def save_sponsors(g, fetch, folder, prefix, log=None):
         base = os.path.splitext(os.path.basename(urllib.parse.unquote(sp["logo_url"].split("?")[0])))[0]
         try:
             paths.append(prefix + save_logo_bytes(folder, f"engine-{i}-{base}", fetch(sp["logo_url"])))
+            if colour is not None and sp.get("white", True) is False:
+                colour.append(paths[-1])
         except Exception as e:
             if log:
                 log(f"Couldn't fetch the sponsor {base} from the GFX Engine: {e}", "warn")
