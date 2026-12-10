@@ -25,6 +25,7 @@
   <div class="right">
     <button class="chip ws tnchip" id="chip-tn" data-menu="tn" title="Tournaments: each one keeps its own brackets, standings, schedule and logo" hidden><span class="tnpic"></span><b></b><span class="dd">▾</span></button>
     <button class="chip ws" id="chip-ws" data-menu="ws" title="Workspaces" hidden><span class="wspic"></span><b></b><span class="dd">▾</span></button>
+    <a class="chip health" id="chip-health" href="#health" title="Show health: everything to check before going live"><span class="dot"></span><span>Show health</span><b></b></a>
     <span class="chip" id="chip-engine" title="The GFX Engine this PC uses"><span class="dot"></span><span>Engine</span><b>…</b></span>
     <span class="chip" id="chip-match" hidden><i data-i="global" class="sm"></i><b></b></span>
     <a class="chip update" id="chip-update" href="#settings/updates" hidden></a>
@@ -58,6 +59,7 @@
 </div>
 <div class="menu glass" id="menu-system" hidden>
   <div class="hd">System</div>
+  <a class="mi" href="#health"><i data-i="health"></i>Show health<span class="st">pre-show checklist</span></a>
   <a class="mi" href="#engine/outputs"><i data-i="outputs"></i>Outputs &amp; Network<span class="st">OBS links</span></a>
   <a class="mi" href="#engine/data"><i data-i="data"></i>Data sources</a>
   <a class="mi" href="#engine/appearance"><i data-i="appearance"></i>Engine appearance</a>
@@ -124,6 +126,20 @@
       <h2 id="off-title"></h2>
       <p id="off-text"></p>
       <div class="row" id="off-actions"></div>
+    </div>
+  </section>
+
+  <!-- Show health: the pre-show checklist -->
+  <section class="view" id="v-health" hidden>
+    <div class="settings health">
+      <div class="hh">
+        <div><h1>Show health</h1><p class="mut" id="hl-sub">Everything to check before going live.</p></div>
+        <div class="hl-sum glass2" id="hl-sum"><span class="big-dot"></span><div><b id="hl-word">Checking…</b><span id="hl-counts"></span></div></div>
+        <button id="hl-again">Check again</button>
+      </div>
+      <div class="hl-tofix" id="hl-tofix" hidden></div>
+      <div class="hl-groups" id="hl-groups"></div>
+      <p class="mut small" id="hl-at"></p>
     </div>
   </section>
 

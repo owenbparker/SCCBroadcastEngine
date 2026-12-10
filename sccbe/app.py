@@ -23,7 +23,7 @@ from .config import APP_DIR, DATA_DIR, FROZEN, ROLES, Settings, control_pc_url, 
 from .log import log, lines
 from scc_shared import remoteaccess
 
-from . import network, perfmon, rosnet
+from . import health, network, perfmon, rosnet
 from .ros import EXT, RunOfShow, clean_template, export_doc, graphic_rows, read_doc
 from .companion import Companion
 from .updater import Updater, clean_up_old_update
@@ -546,6 +546,9 @@ def make_handler(shell):
             if path == "/api/perf":
                 # Settings > Performance (asked for only while it's open)
                 return self._json(shell.perf.sample())
+            if path == "/api/health":
+                # The Show health page (asked for only while it's open)
+                return self._json(health.report(shell))
             if path == "/api/network":
                 return self._json(network.status(shell))
             if path == "/api/network/firewall":

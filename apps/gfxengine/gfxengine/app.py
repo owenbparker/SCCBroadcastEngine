@@ -31,7 +31,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from . import adobefonts, appearance, sysfonts, companion, discover, export, globalcfg, media, pack, share, wsshare
+from . import adobefonts, appearance, sysfonts, companion, discover, export, globalcfg, health, media, pack, share, wsshare
 from scc_shared import perf
 from scc_shared.enginelink import PROTOCOL as LINK_PROTOCOL
 from .assets import Assets
@@ -1294,6 +1294,7 @@ def make_handler(engine):
             self.end_headers()
             self.close_connection = True
             last, sent, had = None, 0.0, {}
+            watcher = health.watch_open(self)   # (Show health: which OBS sources are showing the outputs)
             try:
                 self.wfile.write(b"retry: 1000\n\n")
                 while True:
@@ -1318,6 +1319,8 @@ def make_handler(engine):
                     self.wfile.flush()
             except (ConnectionError, OSError):
                 pass
+            finally:
+                health.watch_close(watcher)
 
         def do_OPTIONS(self):
             self.send_response(204)
@@ -1403,6 +1406,13 @@ def make_handler(engine):
                 return self._send(engine.state_json())
             if path == "/api/stream":
                 return self._stream()
+            if path == "/api/health":
+                # (SCC Broadcast Engine's Show health page: teams, fonts, sponsors, OBS sources, HUD feeds)
+                try:
+                    return self._json({"checks": health.report(engine, WEB_DIR, LINK_PROTOCOL), "at": time.time()})
+                except Exception as e:
+                    log(f"Show health check failed: {e!r}", "warn")
+                    return self._json({"error": f"The engine couldn't check: {e}"}, 500)
             if path == "/api/perf":
                 # SCC Broadcast Engine's Settings > Performance (this process's timings, the output pages')
                 if not _is_local(self.client_address[0]):
