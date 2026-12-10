@@ -390,9 +390,17 @@ App.on(s => {
     api("/api/global", { global: { sponsors: g.sponsors } });
     renderSponsors(true);
   }
+  // One switch for every footer row of logos: white (as designed) or own colours.
+  $("#g-footer-white").addEventListener("change", async e => {
+    g.footer_white = e.target.checked;
+    renderSponsors(true);
+    g = (await api("/api/global", { global: { footer_white: g.footer_white } })).global || g;
+    toast(g.footer_white ? "Footer logos white" : "Footer logos in their own colours");
+  });
   function renderSponsors(force) {
     const list = $("#g-sponsor-list");
-    const sig = JSON.stringify(g.sponsors.map(x => x.logo));
+    $("#g-footer-white").checked = g.footer_white !== false;
+    const sig = JSON.stringify([g.footer_white !== false, g.sponsors.map(x => x.logo)]);
     if (force || list.dataset.sig !== sig) {
       list.dataset.sig = sig;
       list.replaceChildren(...(g.sponsors.length ? g.sponsors.map((sp, i) => h("div", { class: "sponsor", "data-i": i },
@@ -400,8 +408,9 @@ App.on(s => {
         h("div", {},
           h("div", { class: "secs" }, "On for", h("input", { type: "number", min: 1, max: 600, value: sp.secs,
             onchange: e => { sp.secs = Math.max(1, +e.target.value || 10); saveSponsors(); } }), "seconds"),
-          h("label", { class: "white", title: "In the rows of sponsor logos at the foot of a graphic: all white like the design's, or in its own colours" },
-            h("input", { type: "checkbox", checked: sp.white !== false, onchange: e => { sp.white = e.target.checked; saveSponsors(); } }), "White in footer rows"),
+          h("label", { class: "white", title: g.footer_white === false ? "Footer logos are all in their own colours (White logos in footers is off)"
+              : "In the rows of sponsor logos at the foot of a graphic: all white like the design's, or in its own colours" },
+            h("input", { type: "checkbox", checked: sp.white !== false, disabled: g.footer_white === false, onchange: e => { sp.white = e.target.checked; saveSponsors(); } }), "White in footer rows"),
           h("div", { class: "now" })),
         h("div", { class: "acts" },
           h("button", { class: "ghost small", title: "Earlier", onclick: () => moveSponsor(i, -1) }, "↑"),

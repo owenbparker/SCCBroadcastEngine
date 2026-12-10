@@ -34,6 +34,10 @@ DEFAULT = {
     # counted from sponsor_epoch (when the list last changed) so every output
     # shows the same one at the same time.
     "sponsors": [], "sponsor_epoch": 0,
+    # The rows of sponsor logos at the foot of the full-page graphics (and the
+    # sponsor spots set to white): all white like the design's, or every logo
+    # in its own colours. Each sponsor can also keep its colours on its own.
+    "footer_white": True,
     "bgloop": {"on": True, "src": "", "color": "#2fa85a", "brightness": 1.6, "speed": 1},
     "ticker": [],    # its lines, shown one after another
     "tournament": tournament.default(),
@@ -268,6 +272,7 @@ def clean(g):
     out["sponsors"] = [{"logo": str(sp.get("logo"))[:300], "secs": _num(sp.get("secs"), 1, 600, 10), "white": sp.get("white", True) is not False}
                        for sp in (g.get("sponsors") or []) if isinstance(sp, dict) and sp.get("logo")][:40]
     out["sponsor_epoch"] = _num(g.get("sponsor_epoch"), 0, 1e11, 0)
+    out["footer_white"] = g.get("footer_white", True) is not False
     loop = dict(DEFAULT["bgloop"], **(g.get("bgloop") or {}))
     out["bgloop"] = {"on": bool(loop.get("on")), "src": str(loop.get("src") or "")[:300],
                      "color": str(loop.get("color") or DEFAULT["bgloop"]["color"])[:30],
@@ -448,5 +453,5 @@ def rows(g, live_game=""):
 def sponsor_rows(g):
     """The "Sponsors" table the sponsor spots rotate through: logo | seconds | from (s) | white in rows."""
     g = clean(g)
-    return [["Logo", "Seconds", "Epoch", "White"]] + [[s["logo"], str(s["secs"]), str(g["sponsor_epoch"]), "1" if s["white"] else ""]
+    return [["Logo", "Seconds", "Epoch", "White"]] + [[s["logo"], str(s["secs"]), str(g["sponsor_epoch"]), "1" if s["white"] and g["footer_white"] else ""]
                                                       for s in g["sponsors"]]
