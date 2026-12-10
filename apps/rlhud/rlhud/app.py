@@ -394,9 +394,11 @@ class HudApp:
                 changes[side] = team
                 done.append(f"{side}: {team.get('name') or team.get('tricode') or 'logo'}")
         # Its sponsors, in the HUD's sponsor rotation.
-        sponsors, secs = save_sponsors(g, fetch, SPONSOR_DIR, "sponsors/", log)
+        colour = []
+        sponsors, secs = save_sponsors(g, fetch, SPONSOR_DIR, "sponsors/", log, colour)
         if sponsors:
             changes["sponsors"] = sponsors
+            changes["sponsor_colour"] = colour   # (kept in their colours, not white)
             if secs:
                 changes["sponsor_seconds"] = secs
             done.append(f"{len(sponsors)} sponsor{'s' if len(sponsors) != 1 else ''}")

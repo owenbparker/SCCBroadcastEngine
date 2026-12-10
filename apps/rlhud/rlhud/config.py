@@ -58,6 +58,8 @@ DEFAULTS = {
     # Sponsor logos under the blue team's boost list, in turn (paths like
     # "sponsors/x.png"), each for this many seconds.
     "sponsors": [],
+    # Those of them the GFX Engine says keep their colours where the design draws them white.
+    "sponsor_colour": [],
     "sponsor_seconds": 8,
     "show": {"players": True, "sponsors": True, "target": True, "boost": True, "events": True, "goal_cams": True, "replay_cams": True},
     # Player cams: SCC Player Cam (Rocket League, by in-game name), or a link

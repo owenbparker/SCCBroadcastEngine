@@ -1456,6 +1456,8 @@ def make_handler(engine):
                 g["tournament_logo_url"] = (f"http://{host}/{quote(logo)}" if logo and not re.match(r"https?://", logo)
                                             else logo)
                 for sp in g["sponsors"]:
+                    # (white in HUDs' sponsor boxes too: the sponsor's own tick and Global's "White logos in footers")
+                    sp["white"] = sp.get("white", True) is not False and g.get("footer_white", True) is not False
                     sp["logo_url"] = sp["logo"] if re.match(r"https?://", sp["logo"]) else f"http://{host}/{quote(sp['logo'])}"
                 return self._json({"global": g, "workspace": engine.ws.get()["name"], "engine": engine.name(), "id": engine.id})
             if path == "/api/pack":
