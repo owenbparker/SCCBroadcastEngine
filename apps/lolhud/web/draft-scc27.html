@@ -31,8 +31,15 @@
   .bansbox { top: 664px; width: 366px; height: 112px; background: #000; }
   .bansbox.blue { left: 0; }
   .bansbox.red { left: 1553px; width: 368px; top: 663px; }
-  .coach { position: absolute; left: 0; right: 0; top: 7px; text-align: center; font-size: 27px; line-height: 32px;
-           text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 10px; }
+  /* The coach's name, centred in the strip above the bans; with no coach
+     the strip goes and the bans' box is only as tall as the bans. */
+  .coach { position: absolute; left: 0; right: 0; top: 0; height: 37px; display: flex; align-items: center; justify-content: center;
+           font-size: 25px; line-height: 1; padding: 2px 12px 0; box-sizing: border-box;
+           text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bansbox.NoCoach { top: 700px; height: 76px; }
+  .bansbox.red.NoCoach { top: 699px; }
+  .bansbox.NoCoach .coach { display: none; }
+  .bansbox.NoCoach .ban { top: 0; }
   .ban { position: absolute; top: 37px; width: 76px; height: 76px; overflow: hidden; border: 1px solid rgba(255,255,255,.85); }
   .ban img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.1); display: block;
              filter: grayscale(.6) brightness(.8); }
@@ -62,7 +69,8 @@
   .role .slot.red { box-shadow: inset 3px 0 0 var(--red); }
 
   /* --- the timer bar: full at the start of a turn, runs down to the middle --- */
-  .timerline { left: 0; top: 773px; width: 1920px; height: 18px; background: rgba(0,0,0,.55); }
+  /* The part the bar has run down from stays a dark grey, not see-through. */
+  .timerline { left: 0; top: 773px; width: 1920px; height: 18px; background: #2b2d31; }
   #bar { position: absolute; left: 50%; top: 0; height: 100%; width: 0; transform: translateX(-50%); background: #2a90c0; }
   #bar.blue { background: linear-gradient(to right, var(--blue), var(--blue-hi) 50%, var(--blue)); }
   #bar.red { background: linear-gradient(to right, var(--red), var(--red-hi) 50%, var(--red)); }
@@ -219,7 +227,9 @@ function pips(side, bestOf, wins) {
 
 function renderSide(side, team, info, show) {
   const t = sides[side];
-  $(`coach-${side}`).textContent = show.coaches && info.coach ? `Coach: ${info.coach}` : "";
+  const coach = show.coaches && (info.coach || "").trim() ? `Coach: ${info.coach.trim()}` : "";
+  $(`coach-${side}`).textContent = coach;
+  $(`bans-${side}`).classList.toggle("NoCoach", !coach);
   $(`tri-${side}`).textContent = info.tricode || "";
   const logo = $(`logo-${side}`);
   logo.style.display = info.logo && show.team_logos !== false ? "" : "none";

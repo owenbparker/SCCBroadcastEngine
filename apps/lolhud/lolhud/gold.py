@@ -32,8 +32,12 @@ SPECIAL_SPELLS = {
     "summonersmiteavataroffensive": f"{NOX_SPELLS}/1101_smite.png",          # Primal Smite, Scorchclaw
     "summonersmiteavatarutility": f"{NOX_SPELLS}/1102_smite.png",            # Primal Smite, Gustwalker
     "summonersmiteavatardefensive": f"{NOX_SPELLS}/1103_smite.png",          # Primal Smite, Mosstomper
+    # Unleashed Smite (the first upgrade, once the jungle pet has grown).
+    "summonersmiteupgrade": f"{CD_SPELLS}/avatarsmite_firstupgrade.png",
 }
-SPECIAL_SPELL_NAMES = {"unleashed teleport": "summonerteleportupgrade"}
+SPECIAL_SPELL_NAMES = {"unleashed teleport": "summonerteleportupgrade", "unleashed smite": "summonersmiteupgrade"}
+# Any other upgraded Smite the game reports under a name not listed above.
+UPGRADED_SMITE = SPECIAL_SPELLS["summonersmiteupgrade"]
 # Champions whose picture changes with a form the screen shows (see cooldowns.py).
 FORM_ICONS = {("Gnar", "mega"): f"{CDRAGON}/game/assets/characters/gnarbig/hud/gnarbig_square.png"}
 
@@ -156,13 +160,23 @@ class DataDragon:
         ("GeneratedTip_SummonerSpell_SummonerFlash_DisplayName",
         "GeneratedTip_SummonerSpell_S12_SummonerTeleportUpgrade_DisplayName")."""
         m = re.search(r"(Summoner[A-Za-z0-9]+)_(?:DisplayName|Description)", raw or "")
-        name = m.group(1) if m else SPECIAL_SPELL_NAMES.get((display_name or "").strip().lower(), "")
+        shown = (display_name or "").strip().lower()
+        if shown in SPECIAL_SPELL_NAMES:
+            return SPECIAL_SPELLS[SPECIAL_SPELL_NAMES[shown]]
+        name = m.group(1) if m else ""
         if not name:
             return ""
         low = name.lower()
         if low in SPECIAL_SPELLS:
             return SPECIAL_SPELLS[low]
+        if "smite" in low and ("avatar" in low or "upgrade" in low or "unleashed" in shown or "primal" in shown):
+            return UPGRADED_SMITE
         known = {os.path.splitext(f)[0].lower(): f for f in self.spells.values()}
+        if not known:
+            # Data Dragon not loaded yet: the base spell's usual file name.
+            for base in ("Teleport", "Smite", "Flash", "Heal", "Barrier", "Exhaust", "Dot", "Haste", "Boost", "Mana"):
+                if base.lower() in low:
+                    return f"{DDRAGON}/cdn/{self.version}/img/spell/Summoner{base}.png"
         if known and low not in known:
             # An upgraded / renamed form: the base spell's picture.
             for base in ("Teleport", "Smite", "Flash", "Heal", "Barrier", "Exhaust", "Dot", "Haste", "Boost", "Mana"):

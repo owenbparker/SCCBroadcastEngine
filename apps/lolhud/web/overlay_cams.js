@@ -32,11 +32,24 @@
     #cams .nocam.on { opacity: 1; }
     #cams .nocam img { position: absolute; inset: 0; margin: auto; width: 70%; height: 70%; object-fit: contain;
                        filter: drop-shadow(0 2px 6px rgba(0,0,0,.6)); }
-    #cams .nocam img:not([src]), #cams .nocam img[src=""] { display: none; }`;
+    #cams .nocam img:not([src]), #cams .nocam img[src=""] { display: none; }
+    /* The player's name tag along the bottom of the cam: the same light green
+       for both teams (they're all our players), with their team's logo. */
+    #cams .tag { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; height: 30px; display: flex; align-items: center; gap: 6px;
+                 padding: 0 8px; box-sizing: border-box; opacity: 0; transform: translateY(6px);
+                 transition: opacity .35s ease, transform .35s ease;
+                 background: linear-gradient(to top, rgba(126, 230, 160, .92), rgba(126, 230, 160, .55) 70%, rgba(126, 230, 160, 0));
+                 font-family: "SCC Franklin Cond", "Saira Condensed", "Arial Narrow", sans-serif; font-weight: 700; font-size: 18px;
+                 color: #06140b; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; }
+    #cams .tag.on { opacity: 1; transform: none; }
+    #cams .tag img { height: 20px; width: 20px; object-fit: contain; flex: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); }
+    #cams .tag img:not([src]), #cams .tag img[src=""] { display: none; }
+    #cams .tag span { overflow: hidden; text-overflow: ellipsis; }`;
   document.head.appendChild(style);
 
   const slots = {};   // side -> element
   const logos = {};   // side -> the team logo shown when there's no cam
+  const tags = {};    // side -> the player's name tag
   const feeds = {};   // "left-1" -> { key, el }
   const peers = {};   // cam (publisher) id -> { pc, video, started, seat }
   const shown = { left: null, right: null };
@@ -230,8 +243,12 @@
         logos[side].className = "nocam";
         logos[side].appendChild(document.createElement("img"));
         slots[side].appendChild(logos[side]);
+        tags[side] = document.createElement("div");
+        tags[side].className = "tag";
+        tags[side].append(document.createElement("img"), document.createElement("span"));
+        slots[side].appendChild(tags[side]);
       }
-      const [x, y, w, h] = (cams.slots || {})[side] || (side === "left" ? [288, 821, 174, 259] : [1458, 821, 174, 259]);
+      const [x, y, w, h] = (cams.slots || {})[side] || (side === "left" ? [290, 821, 174, 259] : [1457, 821, 173, 259]);
       Object.assign(slots[side].style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
       for (let slot = 1; slot <= 5; slot++) {
         const seat = `${side}-${slot}`;
@@ -275,6 +292,13 @@
         const f = feeds[`${side}-${slot}`];
         if (f) f.el.classList.toggle("on", `${side}-${slot}` === pick);
       }
+      // Name tag: whoever's cam is showing.
+      const tag = tags[side], seat = pick ? Number(pick.split("-")[1]) : 0;
+      const who = seat ? ((((s.detail || {}).roster || {})[side] || []).find(r => r.slot === seat) || {}).name || "" : "";
+      const [tagLogo, tagName] = tag.children;
+      if ((tagLogo.getAttribute("src") || "") !== (team.logo || "")) tagLogo.setAttribute("src", team.logo || "");
+      if (tagName.textContent !== who) tagName.textContent = who;
+      tag.classList.toggle("on", !!(who && cams.nametags !== false));
     }
     for (const id of Object.keys(peers)) if (!wanted.has(id)) drop(id);
   };

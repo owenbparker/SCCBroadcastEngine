@@ -578,3 +578,31 @@ class PostGameTests(unittest.TestCase):
         self.assertEqual((fields["P1 DMG"], fields["P1 GOLD"], fields["P1 KDA"], fields["P1 CS"]), (23456, "13.9K", "9/1/7", 262))
         self.assertIsNone(postgame.parse({"teams": []}))
 
+
+
+class BaronBuffTests(unittest.TestCase):
+    def test_holders(self):
+        from lolhud.state import baron_holders
+        players = [{"riotIdGameName": n, "team": t, "isDead": d} for n, t, d in
+                   [("A", "ORDER", False), ("B", "ORDER", False), ("C", "ORDER", True), ("D", "ORDER", False),
+                    ("E", "ORDER", False), ("X", "CHAOS", False)]]
+        events = [{"EventName": "ChampionKill", "EventTime": 1190, "VictimName": "D"},   # dead when it fell
+                  {"EventName": "BaronKill", "EventTime": 1200, "KillerName": "A"},
+                  {"EventName": "ChampionKill", "EventTime": 1250, "VictimName": "B"}]   # lost it
+        got = baron_holders(players, events, 1200, "ORDER", 1260, 180)
+        self.assertIn("a", got)
+        self.assertIn("e", got)
+        for n in ("b", "c", "d", "x"):
+            self.assertNotIn(n, got)
+        self.assertEqual(baron_holders(players, events, 1200, "ORDER", 1400, 180), set())   # worn off
+
+
+class CamSlotMigrationTests(unittest.TestCase):
+    def test_old_default_cam_boxes_move_onto_the_frame(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "config.json")
+            with open(path, "w") as f:
+                json.dump({"cams": {"slots": {"left": [288, 821, 174, 259], "right": [1400, 800, 100, 100]}}}, f)
+            c = Config(path).get()
+            self.assertEqual(c["cams"]["slots"]["left"], DEFAULTS["cams"]["slots"]["left"])
+            self.assertEqual(c["cams"]["slots"]["right"], [1400, 800, 100, 100])   # moved by hand: kept
