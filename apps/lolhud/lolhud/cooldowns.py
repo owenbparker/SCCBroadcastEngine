@@ -69,9 +69,9 @@ class Refs:
             return None
         key = ("mean", url, round_)
         if key not in self.images:
-            from .sidebar import sectors
+            from .sidebar import ICONS, sectors
             small = img.resize((40, 40))
-            vals = sectors(small.load(), 20, 20, 20 * 0.85, round_=round_)
+            vals = sectors(small.load(), 20, 20, 20 * 0.85, round_=round_, inner=ICONS["inner"])
             self.images[key] = sum(vals) / len(vals)
         return self.images[key]
 

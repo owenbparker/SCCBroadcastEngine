@@ -30,6 +30,10 @@ PLAYERS = 5
 # (cooldowns.py reads that).
 ICONS = {"spells": [(15, 166.5), (15, 190.5)], "spell_r": 8.0,
          "ult": (71.5, 162.5), "ult_r": 7.5,
+         # Only the outer ring of each picture is measured: the game writes the
+         # seconds left in white across the middle while it's down, which
+         # would light up the covered slices.
+         "inner": 0.45,
          "face": (34, 163, 68, 184)}   # the portrait's upper part (the level number sits below)
 SECTORS = 24
 
@@ -100,21 +104,31 @@ def read_bars(image, height=None, bars=None):
     return out
 
 
-def sectors(px, cx, cy, r, n=SECTORS, round_=False):
-    """Mean brightness of n equal slices of the picture centred on cx, cy
-    (a square of half-side r, or a circle of radius r), clockwise from 12
-    o'clock."""
-    acc, cnt = [0.0] * n, [0] * n
+def sectors(px, cx, cy, r, n=SECTORS, round_=False, inner=0.0):
+    """Brightness of n equal slices of the picture centred on cx, cy (a
+    square of half-side r, or a circle of radius r), clockwise from 12
+    o'clock, leaving out the middle (within inner * r of the centre). Each
+    slice's value is its median, so a little white text over part of it
+    (the seconds left) doesn't light up a covered slice."""
+    vals = [[] for _ in range(n)]
+    hole = max(1.0, (inner * r) ** 2)
     for y in range(int(cy - r), int(cy + r) + 1):
         for x in range(int(cx - r), int(cx + r) + 1):
             dx, dy = x + .5 - cx, y + .5 - cy
-            if abs(dx) > r or abs(dy) > r or (round_ and dx * dx + dy * dy > r * r) or dx * dx + dy * dy < 1:
+            if abs(dx) > r or abs(dy) > r or (round_ and dx * dx + dy * dy > r * r) or dx * dx + dy * dy < hole:
                 continue
             k = int((math.degrees(math.atan2(dx, -dy)) % 360) / 360 * n) % n
             p = px[x, y]
-            acc[k] += (p[0] + p[1] + p[2]) / 3
-            cnt[k] += 1
-    return [round(a / c, 1) if c else 0.0 for a, c in zip(acc, cnt)]
+            vals[k].append((p[0] + p[1] + p[2]) / 3)
+    out = []
+    for v in vals:
+        if not v:
+            out.append(0.0)
+            continue
+        v.sort()
+        m = len(v) // 2
+        out.append(round(v[m] if len(v) % 2 else (v[m - 1] + v[m]) / 2, 1))
+    return out
 
 
 def face(px, box, team, width, s, grid=(4, 2)):
@@ -146,9 +160,10 @@ def read_icons(rgb, s, team, i, icons=None):
     X = (lambda x: x * s) if team == "blue" else (lambda x: w - x * s)
     if (ic["face"][3] + dy) * s >= rgb.height:
         return None
+    inner = ic.get("inner", ICONS["inner"])
     return {
-        "spells": [sectors(px, X(x), (y + dy) * s, ic["spell_r"] * s) for x, y in ic["spells"]],
-        "ult": sectors(px, X(ic["ult"][0]), (ic["ult"][1] + dy) * s, ic["ult_r"] * s, round_=True),
+        "spells": [sectors(px, X(x), (y + dy) * s, ic["spell_r"] * s, inner=inner) for x, y in ic["spells"]],
+        "ult": sectors(px, X(ic["ult"][0]), (ic["ult"][1] + dy) * s, ic["ult_r"] * s, round_=True, inner=inner),
         "face": face(px, (ic["face"][0], ic["face"][1] + dy, ic["face"][2], ic["face"][3] + dy), team, w, s),
     }
 

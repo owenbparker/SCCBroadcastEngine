@@ -152,6 +152,10 @@ def convert_session(session, names=None, now=None):
     out["timer_left"] = max(0.0, left)
     out["timer_infinite"] = bool(timer.get("isInfinite"))
     out["timer_total"] = round(float(timer.get("totalTimeInPhase") or 0) / 1000)
+    # When the client worked the time left out. The client hands back the same
+    # timer (same time left, same stamp) until something in champ select
+    # changes, so a reading with an old stamp must not restart the count.
+    out["timer_stamp"] = timer.get("internalNowInEpochMs") or 0
     return out
 
 
@@ -171,9 +175,16 @@ class DraftFeed:
         at = at or time.time()
         with self._lock:
             self.received_at, self.source = at, source or self.source
-            if draft is not None:
-                draft = dict(draft, timer_end=at + float(draft.get("timer_left") or 0))
             last = self.timeline[-1][1] if self.timeline else None
+            if draft is not None:
+                stamp = draft.get("timer_stamp")
+                if last and stamp and last.get("timer_stamp") == stamp and "timer_end" in last:
+                    # The client's same timer as last time: it hasn't moved on
+                    # (it only updates when something happens), so keep the end
+                    # worked out the first time instead of pushing it back.
+                    draft = dict(draft, timer_end=last["timer_end"])
+                else:
+                    draft = dict(draft, timer_end=at + float(draft.get("timer_left") or 0))
             if _same(last, draft):
                 return
             self.timeline.append((at, draft))
@@ -202,6 +213,7 @@ class DraftFeed:
         out["timer"] = 0 if out.get("timer_infinite") else max(0, math.ceil(out["timer_end"] - shown_at - 0.05))
         out.pop("timer_end", None)
         out.pop("timer_left", None)
+        out.pop("timer_stamp", None)
         return out
 
     def latest(self):
@@ -240,7 +252,7 @@ def _same(a, b):
         return False
     if a is None:
         return True
-    strip = lambda d: {k: v for k, v in d.items() if k not in ("timer_end", "timer_left")}
+    strip = lambda d: {k: v for k, v in d.items() if k not in ("timer_end", "timer_left", "timer_stamp")}
     return strip(a) == strip(b) and abs(a.get("timer_end", 0) - b.get("timer_end", 0)) < 1.5
 
 

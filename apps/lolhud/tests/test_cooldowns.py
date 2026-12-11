@@ -42,6 +42,17 @@ class SpellIcons(unittest.TestCase):
         self.assertTrue(self.dd.spell_icon_by_name("GeneratedTip_SummonerSpell_S5_SummonerSmiteDuel_DisplayName")
                         .endswith("/SummonerSmite.png"))
 
+    def test_unleashed_smite_and_unknown_upgrades(self):
+        self.assertIn("avatarsmite_firstupgrade", self.dd.spell_icon_by_name("", "Unleashed Smite"))
+        self.assertIn("avatarsmite_firstupgrade", self.dd.spell_icon_by_name(
+            "GeneratedTip_SummonerSpell_SummonerSmiteAvatarNewKind_DisplayName"))
+        # Data Dragon not loaded yet: still a real picture, never "SummonerX.png" guesses for upgrades.
+        self.dd.spells = {}
+        self.assertTrue(self.dd.spell_icon_by_name("GeneratedTip_SummonerSpell_S12_SummonerTeleportUpgrade_DisplayName")
+                        .endswith("unleashed_teleport_new.png"))
+        self.assertTrue(self.dd.spell_icon_by_name("GeneratedTip_SummonerSpell_SummonerFlashPerk_DisplayName")
+                        .endswith("/SummonerFlash.png"))
+
     def test_champion_key_case(self):
         p = {"rawChampionName": "game_character_displayname_FiddleSticks", "championName": "Fiddlesticks"}
         self.assertTrue(self.dd.champion_icon(p).endswith("/champion/Fiddlesticks.png"))
@@ -59,7 +70,7 @@ class Cooldowns(unittest.TestCase):
         from PIL import Image
         cls.base = Image.open(SIDEBARS).convert("RGB")
 
-    def read(self, team, i, slot, left):
+    def read(self, team, i, slot, left, digits=False):
         if slot < 2:
             (cx, cy), r = ICONS["spells"][slot], ICONS["spell_r"] + 1
         else:
@@ -67,6 +78,12 @@ class Cooldowns(unittest.TestCase):
         cy += i * BARS["step"]
         x = cx if team == "blue" else 1920 - cx
         img = cover(self.base, x, cy, r, left) if left else self.base
+        if digits and left:
+            # The game writes the seconds left in white across the middle.
+            from PIL import ImageDraw
+            img = img.copy()
+            d = ImageDraw.Draw(img)
+            d.text((x, cy), "45", fill=(245, 245, 245), anchor="mm")
         icons = read_bars(img, 1080)[team][i]["icons"]
         return icons["spells"][slot] if slot < 2 else icons["ult"]
 
@@ -81,6 +98,19 @@ class Cooldowns(unittest.TestCase):
             self.assertAlmostEqual(got[2]["left"], 0.8, delta=0.06)
             self.assertAlmostEqual(got[3]["left"], 0.4, delta=0.06)
             self.assertAlmostEqual(got[3]["secs"], 4, delta=1)
+            self.assertIsNone(got[4])
+
+    def test_sweep_with_seconds_written_on_it(self):
+        for team, i, slot in [("blue", 0, 0), ("red", 2, 1), ("blue", 3, 2)]:
+            t = CooldownTracker()
+            t.refs.get = lambda url: None
+            got = [t.cooldown((team, i), slot, "icon", self.read(team, i, slot, left, digits=True), at, slot == 2)
+                   for at, left in [(0, 0), (1, 1.0), (5, 0.6), (9, 0.2), (12, 0)]]
+            self.assertIsNone(got[0])
+            self.assertGreater(got[1]["left"], 0.9)
+            self.assertAlmostEqual(got[2]["left"], 0.6, delta=0.07)
+            self.assertAlmostEqual(got[3]["left"], 0.2, delta=0.07)
+            self.assertIsNotNone(got[3]["secs"])
             self.assertIsNone(got[4])
 
 

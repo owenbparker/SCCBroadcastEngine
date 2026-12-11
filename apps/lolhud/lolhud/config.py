@@ -122,7 +122,10 @@ DEFAULTS = {
         # clear of the HUD at the top and the scoreboard at the bottom).
         "director_area": [120, 110, 1680, 690],
         # Where the cams sit on the 1920x1080 overlay: x, y, w, h.
-        "slots": {"left": [288, 821, 174, 259], "right": [1458, 821, 174, 259]},
+        # (Inside the scoreboard frame's webcam windows.)
+        "slots": {"left": [290, 821, 174, 259], "right": [1457, 821, 173, 259]},
+        # The player's name along the bottom of the cam.
+        "nametags": True,
     },
     # Overlay animations that can be switched off in the control panel.
     "animations": {"first_blood": True},
@@ -204,6 +207,8 @@ def _merge(base, extra):
     return out
 
 
+OLD_CAM_SLOTS = {"left": [288, 821, 174, 259], "right": [1458, 821, 174, 259]}
+
 # The background loop that ships with the app.
 DEFAULT_BG_VIDEO = DEFAULTS["bg_video"]
 
@@ -219,6 +224,12 @@ class Config:
             # give them the default once (removing it afterwards sticks).
             if not saved.get("bg_default_given") and not saved.get("bg_video"):
                 saved["bg_video"] = DEFAULT_BG_VIDEO
+            # Cam boxes left at the old defaults sat a little off the
+            # scoreboard frame's windows: move them onto the windows.
+            slots = (saved.get("cams") or {}).get("slots") or {}
+            for side, old in OLD_CAM_SLOTS.items():
+                if slots.get(side) == old:
+                    slots[side] = list(DEFAULTS["cams"]["slots"][side])
             self.data = _merge(DEFAULTS, saved)
         self.data["bg_default_given"] = True
 

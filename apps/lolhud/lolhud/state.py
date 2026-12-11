@@ -176,7 +176,52 @@ SEAT_ROLES = ["top", "jg", "mid", "adc", "supp"]
 TRINKETS = {3340, 3363, 3364, 3330, 3348}   # Stealth Ward, Farsight, Oracle Lens, Scarecrow, Arcane Sweeper
 
 
-def scoreboard(team_players, game_time, ddragon, cfg, bars=None, side_team=None, tracker=None):
+def _keys(p):
+    """Every name a player can appear under in events (lower case)."""
+    out = set()
+    for key in ("riotIdGameName", "summonerName", "riotId"):
+        v = p.get(key)
+        if v:
+            out.add(v.lower())
+            out.add(v.split("#")[0].lower())
+    return out
+
+
+def baron_holders(players, events, last_baron, baron_team, game_time, length):
+    """Names (lower case) of the players who have the baron buff now: the
+    team that took it, alive when it fell and not dead since (the game's data
+    has no buffs; a death loses it). Empty when nobody has it."""
+    if last_baron is None or not baron_team or game_time - last_baron >= length:
+        return set()
+    died_after, died_before = set(), {}
+    for ev in events:
+        if ev.get("EventName") != "ChampionKill":
+            continue
+        t, victim = float(ev.get("EventTime") or 0), (ev.get("VictimName") or "").lower()
+        if not victim:
+            continue
+        if t >= last_baron:
+            died_after.add(victim)
+            died_after.add(victim.split("#")[0])
+        else:
+            died_before[victim.split("#")[0]] = t
+    out = set()
+    for p in players:
+        if p.get("team") != baron_team or p.get("isDead"):
+            continue
+        keys = _keys(p)
+        if keys & died_after:
+            continue
+        # Dead when it fell: died shortly before (baron is up from 20:00, when
+        # a death keeps a player out for 30 s or more).
+        before = max((died_before.get(k, -1e9) for k in keys), default=-1e9)
+        if last_baron - before < 30:
+            continue
+        out |= keys
+    return out
+
+
+def scoreboard(team_players, game_time, ddragon, cfg, bars=None, side_team=None, tracker=None, baron=None):
     """Each player's line on the scoreboard (1-5 left, 6-10 right) and the
     gold difference between the laners. Riot's live game data has no health,
     mana or other players' gold: gold is the HUD's estimate (see gold.py),
@@ -248,6 +293,8 @@ def scoreboard(team_players, game_time, ddragon, cfg, bars=None, side_team=None,
                 "hp": (seen[seat].get("hp") if p and seat < len(seen) else None),
                 "mana": (seen[seat].get("mana") if p and seat < len(seen) else None),
                 "present": bool(p),
+                # Has the baron buff (see baron_holders): a purple glow behind the row.
+                "baron": bool(p and baron and (_keys(p) & baron)),
             })
     return {"players": players, "gold_diff": [int(gold["left"][i] - gold["right"][i]) for i in range(5)]}
 
@@ -503,7 +550,9 @@ def build_state(raw, cfg, ddragon=None, screen_gold=None, screen_counts=None, se
     detail = {
         "connected": connected,
         "scoreboard": scoreboard(team_players, game_time, ddragon, cfg, screen_bars if connected else None, side_team,
-                                 cooldowns if connected else None),
+                                 cooldowns if connected else None,
+                                 baron_holders(players, events, last["baron"], last_team["baron"], game_time,
+                                               timers["baron_buff"])),
         "roster": roster,
         "fight": fight,
         "game_time": game_time,

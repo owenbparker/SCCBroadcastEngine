@@ -66,6 +66,19 @@ class DelayTests(unittest.TestCase):
         feed.push(None)
         self.assertIsNone(feed.starts_in(150))
 
+    def test_same_client_timer_keeps_counting_down(self):
+        # The client hands back the same timer (time left + stamp) until
+        # something changes; re-reading it mustn't restart the count.
+        feed = DraftFeed()
+        now = time.time()
+        d = {"phase": "BAN PHASE 1", "timer_left": 30, "timer_stamp": 1000, "blue": {}, "red": {}, "active": True}
+        for k in range(8):
+            feed.push(dict(d), at=now - 8 + k)
+        self.assertEqual(feed.view(0)["timer"], 22)
+        # A new stamp (a ban locked in, a new turn) does set it again.
+        feed.push(dict(d, timer_stamp=2000, blue={"bans": [1]}), at=now)
+        self.assertEqual(feed.view(0)["timer"], 30)
+
     def test_view_is_a_copy(self):
         feed = DraftFeed()
         feed.push({"phase": "X", "timer_left": 5, "blue": {"picks": [{"champion": 1}]}, "red": {}})

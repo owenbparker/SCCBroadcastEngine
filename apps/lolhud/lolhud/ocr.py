@@ -554,6 +554,12 @@ class ScreenGold:
             except Exception as e:   # a bonus; never lose the gold over it
                 log(f"Couldn't read the side bars: {e!r}", "warn")
         if not gold:
+            # The dragon banner is read either way: the dragon timer's generic
+            # dragon turns into the right one as soon as it's announced.
+            try:
+                self._check_dragon_banner(image, height)
+            except Exception as e:
+                log(f"Couldn't read the dragon banner: {e!r}", "warn")
             return {}, None
         result = read_image(image, self.ocr, height, cfg.get("gold_ocr_boxes"))
         try:

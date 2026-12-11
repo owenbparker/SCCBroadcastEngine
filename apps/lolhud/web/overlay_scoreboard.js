@@ -32,7 +32,7 @@
     #scoreboard .frame { position: absolute; left: 0; width: 1920px; }
     #scoreboard .abs { position: absolute; overflow: hidden; }
     #scoreboard img.slot { position: absolute; object-fit: cover; display: block; }
-    #scoreboard img.slot[src=""], #scoreboard img.slot:not([src]) { display: none; }
+    #scoreboard img.slot[src=""], #scoreboard img.slot:not([src]), #scoreboard img.slot.broken { display: none; }
     #scoreboard .champ.dead img { filter: grayscale(1) brightness(.45); }
     #scoreboard .champ .respawn { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
                                   font-size: 24px; font-weight: 700; text-shadow: 0 1px 3px #000; }
@@ -48,11 +48,30 @@
                       font-weight: 700; text-shadow: 0 1px 2px #000, 0 0 3px #000; line-height: 1; }
     #scoreboard .cd.on { display: flex; }
     #scoreboard .cd.ult { border-radius: 50%; }
-    #scoreboard .bar { position: absolute; background-repeat: no-repeat; background-size: 100% 100%; transition: width .6s ease; }
-    #scoreboard .bar.right { background-position: right; }
+    /* Health / mana / level bars: a dim track in the bar's colour shows the
+       part that's gone, the fill has a slight top-to-bottom shade. */
+    #scoreboard .track { position: absolute; border-radius: 1px; overflow: hidden; }
+    #scoreboard .track .fill { position: absolute; top: 0; bottom: 0; width: 0; transition: width .6s ease;
+                               background-image: linear-gradient(rgba(255,255,255,.28), rgba(255,255,255,0) 55%, rgba(0,0,0,.22)); }
+    #scoreboard .track.left .fill { left: 0; } #scoreboard .track.right .fill { right: 0; }
     #scoreboard .t { position: absolute; white-space: nowrap; line-height: 1; }
+    #scoreboard .t.name { font-weight: 600; }
+    #scoreboard .t.cs, #scoreboard .t.kda { font-weight: 700; }
     #scoreboard .row.dead .t.name { opacity: .55; }
-    #scoreboard .diff { font-weight: 600; }
+    /* The gold lead: the number centred in the middle, the arrow beside it. */
+    #scoreboard .diff { position: absolute; display: flex; align-items: center; justify-content: center; font-weight: 700; line-height: 1; }
+    #scoreboard .diff .arr { position: absolute; top: 50%; transform: translateY(-50%); font-size: .7em; }
+    #scoreboard .diff .arr.left { right: calc(50% + var(--half) + 3px); }
+    #scoreboard .diff .arr.right { left: calc(50% + var(--half) + 3px); }
+    /* Vision score, on the middle of the ward. */
+    #scoreboard .vision { position: absolute; display: flex; align-items: center; justify-content: center; font-weight: 700;
+                          line-height: 1; -webkit-text-stroke: 3px rgba(0,0,0,.85); paint-order: stroke fill;
+                          text-shadow: 0 0 3px #000; }
+    /* Baron buff: a purple glow behind that player's row. */
+    #scoreboard .baron { position: absolute; opacity: 0; transition: opacity .6s ease; mix-blend-mode: screen; }
+    #scoreboard .baron.on { opacity: 1; }
+    #scoreboard .baron.left { background: linear-gradient(to left, rgba(150,70,225,.4), rgba(150,70,225,.12) 60%, rgba(150,70,225,0)); }
+    #scoreboard .baron.right { background: linear-gradient(to right, rgba(150,70,225,.4), rgba(150,70,225,.12) 60%, rgba(150,70,225,0)); }
     #scoreboard .loop { position: absolute; }
     #scoreboard .loop img, #scoreboard .loop .wrap { position: absolute; inset: 0; width: 100%; height: 100%; }
     #scoreboard .loop .wrap { display: none; isolation: isolate; mask-size: 100% 100%; -webkit-mask-size: 100% 100%; }
@@ -70,7 +89,21 @@
     Object.assign(n.style, { left: r[0] + "px", top: top + r[1] + "px", width: r[2] + "px", height: r[3] + "px" });
     return n;
   }
-  function slot(r, cls) { return place(el("img", "slot " + (cls || ""), layer), r); }
+  // A picture that doesn't load is hidden (the empty slot shows) rather
+  // than drawn as a broken image.
+  function slot(r, cls) {
+    const img = place(el("img", "slot " + (cls || ""), layer), r);
+    img.addEventListener("error", () => img.classList.add("broken"));
+    img.addEventListener("load", () => img.classList.remove("broken"));
+    return img;
+  }
+  // The frame's dividers: each row runs from TOPS[i] to ENDS[i] (the next
+  // divider), so nothing in a row covers them.
+  const TOPS = [33, 86, 136, 188, 239], ENDS = [85, 135, 187, 238, 292];
+  function inRow(r, i, inset = 0) {
+    const t = Math.max(r[1] + inset, TOPS[i]), b = Math.min(r[1] + r[3] - inset, ENDS[i]);
+    return [r[0] + inset, t, r[2] - 2 * inset, b - t];
+  }
   function text(t, cls, parent) {
     // t: {x, y (baseline), size, anchor}
     const n = el("div", "t " + (cls || ""), parent || layer);
@@ -94,7 +127,11 @@
     if (n.dataset.bg !== bg) { n.dataset.bg = bg; n.style.background = bg; }
     setText(n, cd.secs ? cd.secs : "");
   }
-  const setSrc = (img, src) => { if ((img.getAttribute("src") || "") !== (src || "")) img.setAttribute("src", src || ""); };
+  const setSrc = (img, src) => {
+    if ((img.getAttribute("src") || "") === (src || "")) return;
+    img.classList.remove("broken");
+    img.setAttribute("src", src || "");
+  };
   const setText = (n, v) => { v = v == null ? "" : String(v); if (n.textContent !== v) n.textContent = v; };
 
   // The background loop areas, for overlay.html: [{video, tint, still, side}].
@@ -117,41 +154,54 @@
     frame.src = BASE + "frame.png";
     frame.style.top = layout.top + "px";
     layout.players.forEach((p, i) => {
-      const side = i < 5 ? "left" : "right";
+      const side = i < 5 ? "left" : "right", k = i % 5;
       const row = { side };
-      const champ = place(el("div", "abs champ " + side, layer), p.champ);
+      const T = TOPS[k], E = ENDS[k];
+      // Baron buff glow over the row's background (from the ward to the middle).
+      row.baron = place(el("div", "baron " + side, layer),
+                        side === "left" ? [466, T, 462, E - T] : [993, T, 462, E - T]);
+      const champ = place(el("div", "abs champ " + side, layer), inRow(p.champ, k));
       row.champBox = champ;
       row.champ = el("img", "slot", champ);
       Object.assign(row.champ.style, { left: 0, top: 0, width: "100%", height: "100%" });
       row.respawn = el("div", "respawn", champ);
       row.lvl = el("div", "lvl", champ);
-      row.ult = slot(p.ult, "ult");
-      row.ultCd = cdBox(p.ult, "ult");
-      row.items = p.items.map(r => slot(r));
+      // The ultimate inside its ring, clear of the dividers.
+      const ult = inRow(p.ult, k, 2);
+      row.ult = slot(ult, "ult");
+      row.ultCd = cdBox(ult, "ult");
+      // Items 1 px in from each side: a small gap between them like the empty slots'.
+      row.items = p.items.map(r => slot(inRow(r, k, 1)));
       row.trinket = slot(p.ward);
-      row.spells = p.spells.map(r => slot(r));
-      row.spellCds = p.spells.map(r => cdBox(r));
+      row.spells = p.spells.map(r => slot(inRow(r, k)));
+      row.spellCds = p.spells.map(r => cdBox(inRow(r, k)));
       row.keystone = slot(p.keystone);
       row.role = slot(p.role);
       row.role.style.objectFit = "contain";
+      // Level, health and mana bars, stacked with a 2 px gap.
       row.bars = {};
-      for (const kind of ["xp", "hp", "mana"]) {
-        const r = p.bars[kind];
-        if (!r) continue;
-        const b = place(el("div", "bar " + side, layer), r);
-        b.style.backgroundImage = `url("${BASE}bar_${kind}.png")`;
-        if (side === "right") { b.style.left = ""; b.style.right = 1920 - (r[0] + r[2]) + "px"; }
-        b.dataset.full = r[2];
-        b.style.backgroundSize = r[2] + "px 100%";   // a shorter bar cuts the art, doesn't squash it
-        row.bars[kind] = b;
+      const bx = (p.bars.hp || p.bars.xp)[0], bw = 71;
+      for (const [kind, dy, h] of [["xp", 29, 3], ["hp", 34, 6], ["mana", 42, 4]]) {
+        const tr = place(el("div", "track " + side, layer), [bx, T + dy, bw, h]);
+        tr.style.background = BAR_COLOURS[kind] + "38";
+        const fill = el("div", "fill", tr);
+        fill.style.backgroundColor = BAR_COLOURS[kind];
+        row.bars[kind] = fill;
       }
-      row.name = text(p.name, "name");
-      row.cs = text(p.cs);
-      row.kda = text(p.kda);
-      row.vision = text(p.vision);
+      // Name and CS on the row's first line, K/D/A on its second, clear of the divider.
+      row.name = text({ ...p.name, y: T + 21 }, "name");
+      row.cs = text({ ...p.cs, y: T + 21 }, "cs");
+      row.kda = text({ ...p.kda, y: E - 8 }, "kda");
+      row.vision = place(el("div", "vision", layer), inRow(p.ward, k));
+      row.vision.style.fontSize = "15px";
       rows.push(row);
     });
-    for (const g of layout.gold_diff) diffs.push(text(g, "diff"));
+    for (const [k, g] of layout.gold_diff.entries()) {
+      const box = place(el("div", "diff", layer), [g.x - 30, TOPS[k], 60, ENDS[k] - TOPS[k]]);
+      box.style.fontSize = g.size + "px";
+      const num = el("span", "num", box), arr = el("span", "arr", box);
+      diffs.push({ box, num, arr });
+    }
     built = true;
   }
 
@@ -160,7 +210,8 @@
     const ch = shift => Math.round(((n >> shift) & 255) + (255 - ((n >> shift) & 255)) * amount);
     return "#" + [16, 8, 0].map(sh => ch(sh).toString(16).padStart(2, "0")).join("");
   }
-  const bar = (b, share) => { if (b) b.style.width = Math.max(0, Math.min(1, share)) * Number(b.dataset.full) + "px"; };
+  const BAR_COLOURS = { xp: "#c933fa", hp: "#22a06f", mana: "#42ccff" };
+  const bar = (b, share) => { if (b) b.style.width = (Math.max(0, Math.min(1, share)) * 100).toFixed(1) + "%"; };
 
   window.BOTTOM_THIRD = null;
   window.renderScoreboard = function (s, on) {
@@ -198,6 +249,7 @@
       setText(row.cs, here ? p.cs : "");
       setText(row.kda, p.kda);
       setText(row.vision, here ? p.vision : "");
+      row.baron.classList.toggle("on", here && !!p.baron && !p.dead);
     });
     const cfg = s.config || {};
     for (const l of window.SCOREBOARD_LOOPS) {
@@ -207,8 +259,11 @@
     diffs.forEach((n, i) => {
       const d = sb.gold_diff[i] || 0;
       const lead = Math.abs(d) >= 100 ? (d > 0 ? "left" : "right") : "";
-      setText(n, (lead ? (lead === "left" ? "◂ " : "") : "") + (Math.abs(d) / 1000).toFixed(1) + "K" + (lead === "right" ? " ▸" : ""));
-      n.style.color = lead ? lighten((cfg[lead] || {}).color, .45) : "#fff";
+      setText(n.num, (Math.abs(d) / 1000).toFixed(1) + "K");
+      setText(n.arr, lead === "left" ? "◀" : lead === "right" ? "▶" : "");
+      n.arr.className = "arr " + lead;
+      n.box.style.setProperty("--half", n.num.offsetWidth / 2 + "px");
+      n.box.style.color = lead ? lighten((cfg[lead] || {}).color, .45) : "#fff";
     });
   };
 })();
