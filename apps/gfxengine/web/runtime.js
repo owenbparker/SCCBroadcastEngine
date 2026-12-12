@@ -1346,6 +1346,9 @@
         textShadow: layer.shadow ? "0 2px 8px rgba(0,0,0,.6)" : "none",
         fontVariant: layer.smallCaps ? "small-caps" : "normal",
       });
+      // Outlined letters (Figma's text outline): drawn under the fill.
+      const ol = layer.outline;
+      if (ol && +ol.width > 0) Object.assign(box.style, { webkitTextStroke: `${+ol.width}px ${ol.color || "#ffffff"}`, paintOrder: "stroke fill" });
       const span = el("span", "gfx-t");
       box.appendChild(span);
       textLayout(box, span, layer);
@@ -2086,11 +2089,17 @@
       case "scale": return [{ opacity: 0, transform: "scale(.85)" }, { opacity: 1, transform: "none" }];
       case "pop": return [{ opacity: 0, transform: "scale(.6)" }, { opacity: 1, transform: "scale(1.06)", offset: .7 }, { opacity: 1, transform: "none" }];
       case "blur": return [{ opacity: 0, filter: "blur(20px)" }, { opacity: 1, filter: "blur(0)" }];
+      // From off the screen (a whole screen away, so every layer of a group
+      // travels together and lands where it was put).
+      case "fly-up": return [{ transform: `translateY(${GFX.H}px)` }, { transform: "none" }];
+      case "fly-down": return [{ transform: `translateY(${-GFX.H}px)` }, { transform: "none" }];
+      case "fly-left": return [{ transform: `translateX(${GFX.W}px)` }, { transform: "none" }];
+      case "fly-right": return [{ transform: `translateX(${-GFX.W}px)` }, { transform: "none" }];
       default: return null;
     }
   }
   GFX.animTypes = ["none", "fade", "slide-left", "slide-right", "slide-up", "slide-down", "wipe-right", "wipe-left",
-    "wipe-down", "wipe-up", "grow-x", "grow-y", "scale", "pop", "blur"];
+    "wipe-down", "wipe-up", "grow-x", "grow-y", "scale", "pop", "blur", "fly-up", "fly-down", "fly-left", "fly-right"];
 
   // Plays a graphic's layers in (or out), `wait` ms from now. Resolves when done.
   GFX.play = function (root, dir, wait) {

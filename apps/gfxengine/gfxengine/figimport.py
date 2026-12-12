@@ -795,7 +795,8 @@ class _Import:
             if p.get("type") != "SOLID":
                 self.note("gradient on text (its first colour used)")
         else:
-            colour = "#ffffff"
+            # (outlined letters with no fill: only the outline shows)
+            colour = "transparent" if _visible(node.get("strokePaints")) else "#ffffff"
         ls = node.get("letterSpacing") or {}
         tracking = ls.get("value", 0) * 10 if ls.get("units") == "PERCENT" else (ls.get("value", 0) / size * 1000 if size else 0)
         if lines and lines[0].get("lineHeight"):
@@ -824,7 +825,14 @@ class _Import:
         if lines:
             # (where Figma put the first line's baseline, from the top of its box)
             layer["baseline"] = round(((lines[0].get("position") or {}).get("y", 0)) * sy, 2)
-        if (_visible(node.get("strokePaints")) and (node.get("strokeWeight") or 0) > 0):
+        strokes = [p for p in _visible(node.get("strokePaints")) if p.get("type") == "SOLID"]
+        if strokes and (node.get("strokeWeight") or 0) > 0:
+            # Outlined letters (the browser draws the outline across the letters'
+            # edge, under the fill: twice as wide for Figma's outside outline,
+            # unless there's no fill to hide its inner half).
+            sw = node["strokeWeight"] * sy * (2 if fills and node.get("strokeAlign") != "INSIDE" else 1)
+            layer["outline"] = {"width": round(sw, 2), "color": _hex(strokes[-1].get("color"), strokes[-1].get("opacity", 1.0))}
+        elif _visible(node.get("strokePaints")) and (node.get("strokeWeight") or 0) > 0:
             self.note("outline on text")
         if any(e.get("type") == "DROP_SHADOW" for e in _effects(node)):
             layer["shadow"] = True
