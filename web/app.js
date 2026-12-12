@@ -28,6 +28,7 @@ const ICONS = {
   appearance: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 010 18z" fill="currentColor"/>',
   log: '<path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  health: '<path d="M12 20s-7.5-4.6-9.3-9.2C1.4 7.4 3.6 4 7 4c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.4 0 5.6 3.4 4.3 6.8C19.5 15.4 12 20 12 20z"/><path d="M3.5 12h4l1.5-3 3 6 2-4.5 1.5 1.5h5"/>',
   hudpc: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4M6 13l3-4 3 3 2-2 3 3"/>',
 };
 const icon = (name, cls = "") => `<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ""}</svg>`;
@@ -150,6 +151,7 @@ function render() {
   Ros.show("builder", head === "ros");
   if (head === "ros") return showView("ros");
   if (head === "home") return showView("home");
+  if (head === "health" && !REMOTE) { showView("health"); Health.render(); return; }
   if (head === "settings") {
     showView("settings");
     if (Net) Net.load();
@@ -167,6 +169,7 @@ function render() {
 
 function showView(name) {
   if (name !== "settings" && typeof Perf !== "undefined") Perf.watch(false);
+  if (typeof Health !== "undefined") Health.page(name === "health");
   for (const v of document.querySelectorAll(".view")) v.hidden = v.id !== "v-" + name;
   for (const f of Object.values(frames)) f.hidden = true;
   if (name === "home") renderHome(); else stopMonitors();
@@ -244,7 +247,8 @@ function renderBar() {
   $('[data-menu="games"]').classList.toggle("on", games.some(g => g.key === head));
   $('[data-menu="build"]').classList.toggle("on", head === "builder" || (head === "engine" && ["composer", "assets", "transitions"].includes(sub)));
   $('[data-menu="event"]').classList.toggle("on", head === "ros" || (head === "engine" && ["global", "teams", "tournament", "schedule"].includes(sub)));
-  $('[data-menu="system"]').classList.toggle("on", head === "settings" || (head === "engine" && ["outputs", "data", "appearance", "home"].includes(sub)));
+  $("#chip-health").classList.toggle("on", head === "health");
+  $('[data-menu="system"]').classList.toggle("on", head === "settings" || head === "health" || (head === "engine" && ["outputs", "data", "appearance", "home"].includes(sub)));
   renderWorkspaceChip(head);
   renderTournamentChip(head);
   fitBar();
@@ -937,4 +941,76 @@ var Perf = (() => {   // (var: show() can run before this line)
   };
   $("#perf-folder").onclick = () => post("/api/open-folder", { which: "perf" });
   return { watch };
+})();
+
+// --- Show health: the pre-show checklist ------------------------------------------
+// One list of what to check before going live (sccbe/health.py and the GFX
+// Engine's /api/health): green, amber or red, each with a "Fix it" that opens
+// the right page. Asked every 4 s while the page is open; the top bar's chip
+// asks every 30 s otherwise (a handful of small requests on this PC).
+var Health = (() => {
+  let data = null, onPage = false, timer = null, busy = false;
+  const DOT = { ok: "g", warn: "y", bad: "r", off: "" };
+  const WORD = { ok: "OK", warn: "Look", bad: "Fix", off: "Off" };
+  async function load() {
+    if (busy || REMOTE) return;
+    busy = true;
+    try { data = await api("/api/health"); } catch (e) { data = { error: e.message, checks: [], counts: {} }; }
+    busy = false;
+    chip();
+    if (onPage) render();
+  }
+  function schedule() {
+    clearTimeout(timer);
+    timer = setTimeout(async () => { await load(); schedule(); }, onPage ? 4000 : 30000);
+  }
+  function page(on) {
+    if (on === onPage) return;
+    onPage = on;
+    if (on) load();
+    schedule();
+  }
+  function chip() {
+    const c = $("#chip-health");
+    if (!c || !data) return;
+    const n = data.counts || {};
+    c.querySelector(".dot").className = "dot " + (data.error ? "" : n.bad ? "r" : n.warn ? "y" : "g");
+    c.querySelector("b").textContent = data.error ? "" : n.bad ? `${n.bad} to fix` : n.warn ? `${n.warn} to look at` : "ready";
+  }
+  function row(c) {
+    // (a problem: "Fix it", which says where it goes; all good: just the page's name)
+    const fix = c.fix ? `<button class="${c.status === "bad" ? "k" : ""}" data-fix="${esc(c.fix.route)}" title="${esc(c.fix.label)}">${
+      esc(c.status === "ok" || c.status === "off" ? c.fix.label : "Fix it")}</button>` : "";
+    return `<div class="hl-row ${c.status}"><span class="pill ${DOT[c.status] || ""}">${WORD[c.status] || ""}</span>
+      <div class="tx"><b>${esc(c.title)}</b><span>${esc(c.detail || "")}</span></div>${fix}</div>`;
+  }
+  function render() {
+    if (!data) return;
+    const n = data.counts || {};
+    const sum = $("#hl-sum");
+    sum.className = "hl-sum glass2 " + (data.error ? "" : n.bad ? "bad" : n.warn ? "warn" : "ok");
+    $("#hl-word").textContent = data.error ? "Couldn't check" : n.bad ? "Not ready for air" : n.warn ? "Ready, with things to look at" : "Ready for air";
+    $("#hl-counts").textContent = data.error ? data.error : `${n.bad || 0} to fix · ${n.warn || 0} to look at · ${n.ok || 0} good`;
+    const checks = data.checks || [];
+    const groups = [];
+    for (const c of checks) {
+      let g = groups.find(x => x.name === c.group);
+      if (!g) groups.push(g = { name: c.group, list: [] });
+      g.list.push(c);
+    }
+    const worst = g => g.list.some(c => c.status === "bad") ? "r" : g.list.some(c => c.status === "warn") ? "y" : "g";
+    const fixList = checks.filter(c => c.status === "bad");
+    $("#hl-tofix").hidden = !fixList.length;
+    $("#hl-tofix").innerHTML = fixList.length ? `<h3>Fix before going live</h3>` + fixList.map(c => row({ ...c, title: `${c.group}: ${c.title}` })).join("") : "";
+    $("#hl-groups").innerHTML = groups.map(g => `<div class="card glass2"><h3><span class="dot ${worst(g)}"></span>${esc(g.name)}</h3>${g.list.map(row).join("")}</div>`).join("")
+      || `<p class="mut">Nothing to check: switch on the GFX Engine or a game HUD in Settings.</p>`;
+    $("#hl-at").textContent = data.at ? `Checked at ${new Date(data.at * 1000).toLocaleTimeString()} · checks again every few seconds while this page is open.` : "";
+  }
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-fix]");
+    if (b && b.closest("#v-health")) go(b.dataset.fix);
+  });
+  $("#hl-again").onclick = load;
+  if (!REMOTE) { setTimeout(load, 3000); schedule(); }
+  return { page, render, load };
 })();
