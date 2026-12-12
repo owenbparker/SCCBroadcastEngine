@@ -57,6 +57,33 @@ class FramingTests(unittest.TestCase):
                 self.assertEqual(f.read().splitlines()[0], "[TAGame.MatchStatsExporter_TA]")
 
 
+class IniTests(unittest.TestCase):
+    def test_utf16_file_keeps_encoding_and_one_section(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "TAStatsAPI.ini")
+            text = "[Core.System]\r\nX=1\r\n[TAGame.MatchStatsExporter_TA]\r\nPort=49123\r\nPacketSendRate=0\r\nPacketSendRate=0\r\n"
+            with open(path, "wb") as f:
+                f.write(b"\xff\xfe" + text.encode("utf-16-le"))
+            statsapi.set_ini(path)
+            with open(path, "rb") as f:
+                raw = f.read()
+            self.assertTrue(raw.startswith(b"\xff\xfe"))
+            out = raw.decode("utf-16")
+            self.assertEqual(out.count("[TAGame.MatchStatsExporter_TA]"), 1)
+            self.assertEqual(out.lower().count("packetsendrate"), 1)
+            self.assertIn("X=1", out)
+            self.assertEqual(statsapi.ini_values(out), {"PacketSendRate": 30.0, "Port": 49123, "WebPort": 49124})
+
+    def test_values_only_from_the_stats_section(self):
+        v = statsapi.ini_values("[Other]\nPort=1\n[TAGame.MatchStatsExporter_TA]\nPacketSendRate=0 ; off\n")
+        self.assertEqual(v["PacketSendRate"], 0.0)
+        self.assertIsNone(v["Port"])
+
+    def test_refused_message(self):
+        msg = statsapi.describe([("127.0.0.1", 49124, ConnectionRefusedError()), ("127.0.0.1", 49123, ConnectionRefusedError())], 49123, 49124)
+        self.assertIn("PacketSendRate", msg)
+
+
 def serve_once(handler):
     srv = socket.socket()
     srv.bind(("127.0.0.1", 0))
@@ -76,9 +103,9 @@ def serve_once(handler):
 
 
 class ClientTests(unittest.TestCase):
-    def _collect(self, port, n):
+    def _collect(self, port, n, web_port=0):
         got = []
-        client = statsapi.StatsClient(lambda e, d: got.append((e, d)), "127.0.0.1", port).start()
+        client = statsapi.StatsClient(lambda e, d: got.append((e, d)), "127.0.0.1", port, web_port).start()
         deadline = time.time() + 6
         while len(got) < n and time.time() < deadline:
             time.sleep(0.05)
@@ -106,6 +133,15 @@ class ClientTests(unittest.TestCase):
             conn.sendall(bytes([0x81, 126]) + len(body).to_bytes(2, "big") + body)
         port = serve_once(ws)
         got, mode = self._collect(port, 1)
+        self.assertEqual(mode, "websocket")
+        self.assertEqual(got[0][0], "UpdateState")
+        # TCP Port off (refused), WebSocket on WebPort: still read.
+        free = socket.socket()
+        free.bind(("127.0.0.1", 0))
+        dead = free.getsockname()[1]
+        free.close()
+        web = serve_once(ws)
+        got, mode = self._collect(dead, 1, web_port=web)
         self.assertEqual(mode, "websocket")
         self.assertEqual(got[0][0], "UpdateState")
 

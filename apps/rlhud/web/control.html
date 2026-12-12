@@ -247,14 +247,15 @@
     <div class="note" id="reader-status" style="margin:8px 0 10px"></div>
     <div class="row" style="margin-bottom:10px">
       <button id="enable-api" style="flex:0 0 auto">Turn on Rocket League's Stats API</button>
-      <span class="note" style="margin:0">Once per PC: sets the game's Stats API on (PacketSendRate=30, port 49123). Restart Rocket League afterwards.</span>
+      <span class="note" style="margin:0">Sets the game's Stats API on in every settings file it reads (PacketSendRate=30, Port 49123, WebPort 49124). Close Rocket League first, then start it again.</span>
     </div>
+    <div class="note" id="ini-status" style="margin:-4px 0 10px"></div>
     <div class="row" style="align-items:center"><div class="feed" id="feed" style="flex:1"></div>
       <button id="clear-stats" style="flex:0 0 auto" title="Players who leave the lobby keep their last stats until the next match starts. This clears them now.">Clear stats</button></div>
     <details class="note" style="margin-top:8px">
       <summary>Where the game is read</summary>
       <div class="row" style="margin-top:6px"><input id="api-host" spellcheck="false" placeholder="127.0.0.1"><input id="api-port" type="number" placeholder="49123" style="flex:0 0 110px"></div>
-      <p>Rocket League's Stats API on this PC is 127.0.0.1, port 49123. When Rocket League runs on an observer PC, use <b>Send Rocket League to the HUD</b> in its Observer Client instead.</p>
+      <p>Rocket League's Stats API on this PC is 127.0.0.1: TCP port 49123 and WebSocket port 49124; both are tried. When Rocket League runs on an observer PC, use <b>Send Rocket League to the HUD</b> in its Observer Client instead.</p>
     </details>
   </section>
   <section class="wide" data-page="teams">
@@ -356,6 +357,18 @@ function buildTeams() {
   }
 }
 
+function iniStatus(st) {
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const files = st.ini || [];
+  if (!files.length) return "Rocket League's settings folder wasn't found on this PC.";
+  const rows = files.map(f => !f.exists ? `<div>${esc(f.path)}: <i>not made yet</i></div>`
+    : `<div style="${f.off ? "color:var(--bad,#ff5a5a)" : ""}">${esc(f.path)}: PacketSendRate ${f.PacketSendRate ?? "not set"}, Port ${f.Port ?? "not set"}, WebPort ${f.WebPort ?? "not set"}${f.off ? " (off)" : ""}</div>`).join("");
+  const head = st.ini_off && st.ini_off.length && !st.connected
+    ? `<b style="color:var(--bad,#ff5a5a)">The Stats API is off in a file the game reads.</b> Press the button above, then restart Rocket League.`
+    : "Rocket League's Stats API settings files:";
+  return head + rows;
+}
+
 function apply(s) {
   const first = !state;
   state = s;
@@ -391,7 +404,8 @@ function apply(s) {
   $("reader").textContent = st.read ? "Reading Rocket League — click to stop" : "Read Rocket League on this PC";
   $("reader-status").textContent = !st.read ? "Off. Turn on when Rocket League (spectating) runs on this PC; an observer PC can send it here instead."
     : st.connected ? `Connected to Rocket League (${st.mode}): ${st.messages} messages, last ${st.age}s ago.`
-    : `Waiting for Rocket League's Stats API on ${st.host}:${st.port}${st.error ? ` (${st.error})` : ""}. Turn it on below (once), then restart Rocket League.`;
+    : `Waiting for Rocket League's Stats API on ${st.host} (ports ${st.port}${st.web_port ? ` / ${st.web_port}` : ""})${st.error ? `: ${st.error}` : ""}. Turn it on below, then restart Rocket League.`;
+  $("ini-status").innerHTML = iniStatus(st);
   const src = { game: "Rocket League on this PC", observer: "an observer PC", demo: "the demo match" }[app.source];
   $("feed").innerHTML = src ? `Showing the match from <b>${src}</b>: ${g.phase}, ${g.players.filter(p => !p.left).length} players${g.players.some(p => p.left) ? ` (+ ${g.players.filter(p => p.left).length} who left, last stats kept)` : ""}${g.target ? `, spectating ${g.target.name}` : ""}.`
     : "No match yet. Read Rocket League here, send it from an observer PC, or try the <b>Demo match</b>.";
@@ -452,7 +466,10 @@ function apply(s) {
 
 for (const b of $("mode").children) b.onclick = () => post("/api/demo", { on: b.dataset.mode === "demo" });
 $("reader").onclick = () => post("/api/reader", { enabled: !$("reader").classList.contains("reading") });
-$("enable-api").onclick = async () => { if (await post("/api/statsapi/enable", {})) alert("Rocket League's Stats API is on. Restart Rocket League for it to take effect."); };
+$("enable-api").onclick = async () => {
+  const d = await post("/api/statsapi/enable", {});
+  if (d) alert((d.warning ? d.warning + "\n\n" : "") + "Rocket League's Stats API is on. Close Rocket League completely and start it again for it to take effect.");
+};
 $("best-of").onchange = e => config({ best_of: Number(e.target.value) });
 $("scorebug").onchange = e => config({ scorebug: e.target.value });
 for (const id of ["event", "stage"]) $(id).oninput = e => { clearTimeout(e.target._t); e.target._t = setTimeout(() => config({ [id]: e.target.value }), 250); };
