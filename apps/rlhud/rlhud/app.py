@@ -54,8 +54,10 @@ class HudApp:
         self.last_source = None
         self.ingest_at = 0.0
         cfg = config.get()
-        self.stats = statsapi.StatsClient(self.on_stats, cfg["stats_api"]["host"], cfg["stats_api"]["port"])
+        self.stats = statsapi.StatsClient(self.on_stats, cfg["stats_api"]["host"], cfg["stats_api"]["port"],
+                                          cfg["stats_api"].get("web_port", statsapi.DEFAULT_WEB_PORT))
         self._stats_started = False
+        self._ini_status, self._ini_at = None, 0.0
         self._outbox, self._out_lock = [], threading.Lock()
         self._stop = threading.Event()
         self._cond = threading.Condition()
@@ -120,14 +122,15 @@ class HudApp:
 
     def _apply_reading(self):
         cfg = self.config.get()["stats_api"]
-        self.stats.set_address(cfg["host"], int(cfg["port"]))
+        web_port = cfg.get("web_port", statsapi.DEFAULT_WEB_PORT)
+        self.stats.set_address(cfg["host"], int(cfg["port"]), web_port)
         if cfg["read"] and not self._stats_started:
             self._stats_started = True
             self.stats.start()
             log("Reading Rocket League (Stats API) on this PC")
         elif not cfg["read"] and self._stats_started:
             self.stats.stop()
-            self.stats = statsapi.StatsClient(self.on_stats, cfg["host"], int(cfg["port"]))
+            self.stats = statsapi.StatsClient(self.on_stats, cfg["host"], int(cfg["port"]), web_port)
             self._stats_started = False
             log("Stopped reading Rocket League on this PC")
 
@@ -190,9 +193,20 @@ class HudApp:
                 "https_port": https, "https_url": f"https://{lan}:{https}" if lan and https else None,
                 "look": self.look.info(),
                 "network": bool(cfg.get("allow_network")), "demo": bool(self.demo), "source": source,
-                "stats": dict(self.stats.info(), read=cfg["stats_api"]["read"], files=statsapi.config_files()),
+                "stats": dict(self.stats.info(), read=cfg["stats_api"]["read"], **self.ini_status()),
                 "update": self.updater.info(), "data_dir": DATA_DIR,
                 "overlay_window": self.overlay_window.info() if self.overlay_window else {"available": False}}
+
+    def ini_status(self, fresh=False):
+        """Rocket League's Stats API settings files and what they say (looked at every few seconds)."""
+        if fresh or not self._ini_status or time.time() - self._ini_at > 5:
+            try:
+                st = statsapi.ini_status()
+            except Exception as e:   # never stops the HUD
+                st = {"files": [], "off": [], "ok": False, "ini_error": str(e)}
+            self._ini_status, self._ini_at = st, time.time()
+        st = self._ini_status
+        return {"files": [f["path"] for f in st["files"]], "ini": st["files"], "ini_off": st["off"], "ini_ok": st["ok"]}
 
     def snapshot(self):
         game = self.state.snapshot()
@@ -719,10 +733,18 @@ def make_handler(app):
                 elif path == "/api/reader":
                     app.set_reading(body.get("enabled"))
                 elif path == "/api/statsapi/enable":
-                    done = statsapi.enable()
+                    done, failed = statsapi.enable()
+                    app.ini_status(fresh=True)
+                    if failed:
+                        for f in failed:
+                            log("Couldn't turn on the Stats API in " + f, "error")
                     if not done:
-                        raise ValueError("Rocket League's settings folder wasn't found on this PC. Is Rocket League installed?")
+                        raise ValueError("Rocket League's settings folder wasn't found on this PC. Is Rocket League installed?"
+                                         if not failed else "Couldn't change Rocket League's settings:\n" + "\n".join(failed))
                     log("Turned on Rocket League's Stats API in " + ", ".join(done) + " (restart Rocket League)")
+                    if failed:
+                        return self._json({"ok": True, "done": done, "failed": failed,
+                                           "warning": "Some settings files couldn't be changed:\n" + "\n".join(failed)})
                 elif path == "/api/demo":
                     app.set_demo(bool(body.get("on")))
                 elif path == "/api/role":

@@ -29,7 +29,7 @@ DEFAULTS = {
     "https_port": None,
     "allow_network": False,
     # Rocket League's Stats API: read the game on this PC (GFX), at this address.
-    "stats_api": {"read": False, "host": "127.0.0.1", "port": 49123},
+    "stats_api": {"read": False, "host": "127.0.0.1", "port": 49123, "web_port": 49124},
     # Observer client: the GFX PC whose HUD to show and send the game to.
     "observer_url": "",
     "overlay_screen": 0,
