@@ -766,8 +766,16 @@
     return n;
   };
   // A layer that follows it: a picture of the design's own, showing (not one
-  // from the data: a logo, a headshot, or a placeholder for one).
-  const accentPic = (layer, value) => layer.type === "image" && layer.accent !== false && !layer.tint && !layer.recolor
+  // from the data: a logo, a headshot, or a placeholder for one). A picture
+  // named as a logo ("Logo", its field "Caster 2 logo"; not "Logo box" or
+  // "logo-holder") is a placeholder too: it keeps its own colours, like the
+  // logo that will replace it. Ticking "Follows the graphics colours" on one
+  // (accent: true) recolours it anyway.
+  const LOGO_NAME = /logo/i, NOT_LOGO = /box|holder|plate|frame|back|bg|border|bar|panel|line|shape|rect|container/i;
+  GFX.logoLayer = layer => layer.type === "image"
+    && [layer.name, layer.field].some(n => LOGO_NAME.test(n || "") && !NOT_LOGO.test(n || ""));
+  GFX.followsAccent = layer => layer.accent === true || (layer.accent !== false && !GFX.logoLayer(layer));
+  const accentPic = (layer, value) => layer.type === "image" && GFX.followsAccent(layer) && !layer.tint && !layer.recolor
     && !!value && value === layer.src && !hasTokens(value);
   // The layer's own colours in it (a copy; the layer itself isn't changed).
   const ACCENT_KEYS = ["color", "fill", "fill2", "stroke", "divider", "gold", "line", "champ", "dark"];
