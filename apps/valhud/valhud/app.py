@@ -874,8 +874,10 @@ class HudApp:
         # Its tournament logo (the SCC 2027 look's drop-down under the top
         # bar). Saved under a name from its address, so a new logo is a new
         # file the overlay loads fresh, not the old one from its cache.
-        if "tournament_logo_url" in g:
-            turl, tlogo = str(g.get("tournament_logo_url") or ""), ""
+        # (the wide one where the engine has it: it fits the box better)
+        tkey = "tournament_logo_wide_url" if "tournament_logo_wide_url" in g else "tournament_logo_url"
+        if tkey in g:
+            turl, tlogo = str(g.get(tkey) or ""), ""
             if turl and turl == self.__dict__.get("_tlogo_url") and self.config.get().get("tournament_logo"):
                 tlogo = self.config.get()["tournament_logo"]
             elif turl:

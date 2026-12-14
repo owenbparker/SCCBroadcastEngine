@@ -188,26 +188,29 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
 #event { transition: opacity .45s ease, transform .6s cubic-bezier(.2, .8, .2, 1); }
 #event.tucked { opacity: 0; transform: translateX(400px); }
 /* the tournament info under the full top bar: a box hanging down from the
-   middle of the bar (owen 2026-12-14, like a "PRESENTED BY" drop-down):
-   the event text in small spaced caps on top, the GFX Engine's Global
-   tournament logo under it. #111823 with a 1px white line, bottom corners
-   9.5px like the bar's. The box clips the strip, which slides down out from
-   under the bar's bottom line (the bar's own outline stays drawn over its
-   top row). No logo: the text alone in a short box; no text: the logo alone. */
-#tinfo { left: 800px; top: 71px; width: 320px; height: 70px; overflow: hidden; z-index: 4; pointer-events: none; }
-#tinfo .strip { left: 0; top: 0; width: 320px; height: 70px; background: var(--navy); border: 1px solid #fff;
-  border-radius: 0 0 9.5px 9.5px; transform: translateY(-100%); visibility: hidden;
+   bar's score section (owen 2026-12-14, like a "PRESENTED BY" drop-down;
+   his pick C, score width, taller for the logo): 829..1090 x 71..129, its
+   sides on the score section's dividers. The event text in small spaced
+   caps on top, the GFX Engine's Global tournament logo (the wide one) under
+   it. #111823 with a 1px white line, bottom corners 8px. The box clips the
+   strip, which slides down out from under the bar's bottom line (the bar's
+   own outline stays drawn over its top row). No logo: the text alone in a
+   short box; no text: the logo alone. */
+#tinfo { left: 829px; top: 71px; width: 261px; height: 58px; overflow: hidden; z-index: 4; pointer-events: none; }
+#tinfo .strip { left: 0; top: 0; width: 261px; height: 58px; background: var(--navy); border: 1px solid #fff;
+  border-radius: 0 0 8px 8px; transform: translateY(-100%); visibility: hidden;
   transition: transform .5s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .5s; }
 #tinfo.on .strip { transform: none; visibility: visible; transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
-#tinfo .t { left: 8px !important; width: 302px !important; top: 9px !important; font-size: 11px; letter-spacing: .3em;
+#tinfo .t { left: 6px !important; width: 247px !important; top: 7px !important; font-size: 8px; letter-spacing: .35em;
   color: rgba(255, 255, 255, .72); white-space: nowrap; overflow: hidden; }
-#tinfo .t > i { margin-right: -.3em; }   /* (the spacing after the last letter: still centred) */
-#tinfo .logo { position: absolute; left: 20px; top: 25px; width: 278px; height: 36px; object-fit: contain; }
-#tinfo.nologo, #tinfo.nologo .strip { height: 30px; }
-#tinfo.nologo .t { top: 11px !important; font-size: 12px; color: #fff; }
+#tinfo .t > i { margin-right: -.35em; }   /* (the spacing after the last letter: still centred) */
+#tinfo .logo { position: absolute; left: 14px; top: 18px; width: 231px; height: 32px; object-fit: contain; }
+#tinfo.nologo, #tinfo.nologo .strip { height: 26px; }
+#tinfo.nologo .t { top: 9px !important; font-size: 10px; letter-spacing: .25em; color: #fff; }
+#tinfo.nologo .t > i { margin-right: -.25em; }
 #tinfo.nologo .logo { display: none; }
 #tinfo.notext .t { display: none; }
-#tinfo.notext .logo { top: 10px; height: 48px; }
+#tinfo.notext .logo { top: 8px; height: 40px; }
 #board.away { transform: translateY(470px); }
 #board.away-quick { transition: none; }
 

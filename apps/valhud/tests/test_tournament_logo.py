@@ -40,6 +40,14 @@ class TournamentLogoTests(unittest.TestCase):
             app._engine_apply_global(dict(g, tournament_logo_url=""), fetch)
             self.assertEqual(app.config.get()["tournament_logo"], "")
 
+    def test_wide_logo_preferred(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("valhud.app.LOGO_DIR", tmp):
+            app = make_app(tmp)
+            fetched = []
+            app._engine_apply_global({"left": {"name": "Saints"}, "tournament_logo_url": "http://pc/sq.png",
+                                      "tournament_logo_wide_url": "http://pc/wide.png"}, lambda u: fetched.append(u) or PNG)
+            self.assertEqual(fetched, ["http://pc/wide.png"])
+
     def test_older_engine_leaves_it(self):
         with tempfile.TemporaryDirectory() as tmp:
             app = make_app(tmp)
