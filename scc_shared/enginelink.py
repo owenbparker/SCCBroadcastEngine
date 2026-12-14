@@ -369,7 +369,7 @@ class EngineLink:
         if self.engine_id and reply.get("id") and reply["id"] != self.engine_id:
             raise self._paired_error({"code": "wrong_engine"})
         self._adopt(reply.get("id"))
-        g = reply.get("global") or {}
+        g = for_hud(reply.get("global") or {})
         summary = self.apply_global(g, lambda u: _get(u, 10))
         self.log(f"Took the global configuration from {self.name}: {summary}")
         self._last_body = None
@@ -406,9 +406,12 @@ class EngineLink:
             left, right = ({k: (g.get(s) or {}).get(k) for k in keys if k in (g.get(s) or {})} for s in ("left", "right"))
             _post(self.url + "/api/global", {"global": {"left": right, "right": left}, "engine": self.engine_id}, 5, key=self.key)
             # (the rosters go with the teams: the engine finds them by name)
-            rl, rr = ({"players": (g.get(s) or {}).get("players") or []} for s in ("left", "right"))
+            # (and the overlay names and second colours, which the engine finds by name too)
+            rl, rr = ({"players": (g.get(s) or {}).get("players") or [],
+                       **{k: (g.get(s) or {}).get(k) for k in ("overlay", "color2") if k in (g.get(s) or {})}}
+                      for s in ("left", "right"))
             swapped = dict(g, left=dict(g.get("left") or {}, **right, **rr), right=dict(g.get("right") or {}, **left, **rl))
-            self._followed, self._followed_at = _global_key(swapped), time.time()   # (already swapped here)
+            self._followed, self._followed_at = _global_key(for_hud(swapped)), time.time()   # (already swapped here)
             self.log(f"Swapped the sides in {self.name}'s Global configuration too")
             self._last_body = None
             self._wake.set()
@@ -426,6 +429,7 @@ class EngineLink:
         an old match's teams came back), at most every RECHECK seconds for that."""
         if not self.follow or not isinstance(g, dict) or self._following:
             return
+        g = for_hud(g)
         key = _global_key(g)
         names = [str((g.get(s) or {}).get("name") or "") for s in ("left", "right")]
         have = [str((mine.get(s) or {}).get("name") or "") if isinstance(mine.get(s), dict) else None
@@ -580,6 +584,22 @@ def _scores_only(series):
             out[side] = {"score": t["score"]}
     if series.get("best_of"):
         out["best_of"] = series["best_of"]
+    return out
+
+
+def for_hud(g):
+    """The engine's Global configuration as a HUD shows it: each team's name is
+    the name for the broadcast overlays (the Teams tab's "Overlay name": "Ole
+    Miss" for The University of Mississippi), its full name kept as
+    "full_name". A team with no overlay name (or an older engine) keeps its
+    name. Taking it in twice changes nothing."""
+    if not isinstance(g, dict):
+        return g
+    out = dict(g)
+    for side in ("left", "right"):
+        t = g.get(side)
+        if isinstance(t, dict) and t.get("overlay"):
+            out[side] = dict(t, full_name=t.get("full_name") or t.get("name") or "", name=t["overlay"])
     return out
 
 
