@@ -195,6 +195,16 @@ GAMES = {
             do=lambda want, _st: [("/api/game", {"planted": want})]),
         Ctl("stats_replays", "Stats: read the newest match replay", "command", do=_post("/api/stats/replays")),
     ],
+    "eafc": [
+        Ctl("half", "HALF TIME (the cams and names change ends; the score bug stays)", read=lambda st: bool(_get(st, "config.half")),
+            do=lambda want, _st: [("/api/half", {"on": want})]),
+        Ctl("cams", "Player cams on the overlay", read=lambda st: _get(st, "config.cams.on") is not False,
+            do=lambda want, _st: [("/api/cams", {"on": want})]),
+        *[Ctl(f"cam_{side}", f"{side.title()} team's cam on air (top of the bug = left)",
+              read=(lambda side: lambda st: not _get(st, f"match.{side}.hidden"))(side),
+              do=(lambda side: lambda want, _st: [("/api/cam/hide", {"side": side, "hidden": not want})])(side))
+          for side in ("left", "right")],
+    ],
 }
 
 # Each game's variables: name -> (label, path in its /api/state, how to show it).
@@ -220,6 +230,11 @@ GAME_VARS = {
            "score_right": ("Right team's rounds", "game.right", None),
            "side_left": ("Left team's side", "game.left_side", None), "side_right": ("Right team's side", "game.right_side", None),
            "spectating": ("Spectated player", "scanner.reader.spectated", None), "cam": ("Webcam on air", "live_cam", None)},
+    "eafc": {"half": ("Half (1st / 2nd)", "config.half", None),
+             "cam_left": ("Left team's cam connected", "match.left.cam.label", None),
+             "cam_right": ("Right team's cam connected", "match.right.cam.label", None),
+             "name_left": ("Left team's player", "match.left.name", None),
+             "name_right": ("Right team's player", "match.right.name", None)},
     "ow": {"map_no": ("Map number", "overlay.map_no", None), "map": ("Map", "overlay.map", None),
            "score_left": ("Left team's maps", "overlay.left.score", None),
            "score_right": ("Right team's maps", "overlay.right.score", None)},

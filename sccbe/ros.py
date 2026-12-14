@@ -36,10 +36,11 @@ import time
 import uuid
 
 GAMES = {"lol": "League of Legends", "val": "VALORANT", "cod": "Call of Duty", "rl": "Rocket League",
-         "smash": "Smash", "ow": "Overwatch", "r6": "Rainbow Six Siege", "any": "Any game"}
+         "smash": "Smash", "ow": "Overwatch", "r6": "Rainbow Six Siege", "eafc": "EA SPORTS FC", "any": "Any game"}
 COLOURS = ["#ffffff", "#ffd60a", "#64d2ff", "#30d158", "#ff9f0a", "#ff375f", "#bf5af2"]
 _GAME_WORDS = [("lol", r"league|\blol\b"), ("val", r"valorant|\bval\b"), ("cod", r"call of duty|\bcod\b|\bcdl\b"),
-               ("rl", r"rocket"), ("smash", r"smash"), ("ow", r"overwatch|\bow\b"), ("r6", r"rainbow|siege|\br6\b")]
+               ("rl", r"rocket"), ("smash", r"smash"), ("ow", r"overwatch|\bow\b"), ("r6", r"rainbow|siege|\br6\b"),
+               ("eafc", r"ea ?sports ?fc|\beafc|\bea fc\b|fifa|\bfc ?2[4-9]\b")]
 
 
 def new_id():

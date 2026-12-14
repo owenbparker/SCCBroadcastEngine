@@ -182,11 +182,12 @@ DEFAULT_LOOP = "loops/scc-bg-loop.webm"   # (comes with the engine, in web/)
 # goes by: the HUDs' codes ("valorant", "lol", "cod"...) or the team list's.
 GAME_LOGOS = {"lol": "games/lol.svg", "valorant": "games/valorant.svg", "cod": "games/cod.png",
               "rl": "games/rocketleague.png", "smash": "games/smash.png", "overwatch": "games/overwatch.png",
-              "r6": "games/r6.png"}
+              "r6": "games/r6.png", "eafc": "games/eafc.png"}
 GAME_CODES = {"league": "lol", "leagueoflegends": "lol", "val": "valorant", "callofduty": "cod",
               "rocketleague": "rl", "ssbu": "smash", "smashultimate": "smash", "supersmashbrosultimate": "smash",
               "smashbros": "smash", "ow": "overwatch", "ow2": "overwatch", "overwatch2": "overwatch",
-              "rainbowsix": "r6", "siege": "r6", "rainbowsixsiege": "r6", "r6siege": "r6", "rainbow6": "r6"}
+              "rainbowsix": "r6", "siege": "r6", "rainbowsixsiege": "r6", "r6siege": "r6", "rainbow6": "r6",
+              "easportsfc": "eafc", "fc": "eafc", "fifa": "eafc", "eafc25": "eafc", "eafc26": "eafc", "fc25": "eafc", "fc26": "eafc"}
 
 
 def game_code(name):

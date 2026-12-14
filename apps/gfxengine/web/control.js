@@ -423,14 +423,16 @@ $("#update-back").addEventListener("click", e => {
     // (the tournament logo: the 1:1 one or the wide one, per graphic)
     const tlogos = comp.layers.filter(l => /\{\{\s*Global!Tournament logo(\s+wide)?\s*\}\}/i.test(l.src || ""));
     const tlogo = !tlogos.length ? "" : tlogos.every(l => /Tournament logo\s+wide/i.test(l.src)) ? "wide" : "square";
-    // (the EAFC overlay's one-player-a-side names and camera border have their own switch, not the Head Chicklet's picker)
-    const spot = uses(/\{\{\s*Spotlight!(?!(Left|Right) solo|Cam )/i), camSide = uses(/\{\{\s*Spotlight!Cam /i), h2h = uses(/\{\{\s*Head to head!/i), past = uses(/\{\{\s*Results!/i);
+    const eafc = uses(/\{\{\s*EA FC HUD!/i);   // (the EAFC overlay's player cams: HALF TIME)
+    // (the EAFC overlay's one-player-a-side names and cam boxes have their own controls, not the Head Chicklet's picker)
+    const spot = uses(/\{\{\s*Spotlight!(?!(Left|Right) solo|Cam |Pitch )/i), camSide = uses(/\{\{\s*Spotlight!Cam /i), h2h = uses(/\{\{\s*Head to head!/i), past = uses(/\{\{\s*Results!/i);
     // (Player stats has its own setting: its picture is the MVP's)
     const picsPage = comp.layers.some(l => /\{\{\s*Stats!MVP (headshot|champion)\}\}/i.test(l.src || "")) ? "player" : "team";
-    const extras = () => [comp.hud ? hudField(s, comp) : null, caster ? casterField(s) : null, roster ? rosterField(s, opponent, past) : null, desk ? deskField(s) : null, spot ? spotlightField(s) : null, camSide ? camSideField(s) : null, bugLoop ? bugLoopField(s) : null, tlogo ? tlogoField(s, comp, tlogo) : null, h2h ? h2hField(s) : null, mvp ? mvpField(s) : null, pics ? picturesField(s, picsPage) : null, teamCol ? teamColourField(s, comp) : null, clock ? clockField(s) : null, timer ? timerField(s) : null, bracket ? sizeField(s) : null, sched ? countField(s) : null, standing ? standingsField(s) : null, textColours ? textColoursField(s) : null].filter(Boolean);
+    const extras = () => [comp.hud ? hudField(s, comp) : null, caster ? casterField(s) : null, roster ? rosterField(s, opponent, past) : null, desk ? deskField(s) : null, spot ? spotlightField(s) : null, camSide ? camSideField(s) : null, eafc ? eafcField(s) : null, bugLoop ? bugLoopField(s) : null, tlogo ? tlogoField(s, comp, tlogo) : null, h2h ? h2hField(s) : null, mvp ? mvpField(s) : null, pics ? picturesField(s, picsPage) : null, teamCol ? teamColourField(s, comp) : null, clock ? clockField(s) : null, timer ? timerField(s) : null, bracket ? sizeField(s) : null, sched ? countField(s) : null, standing ? standingsField(s) : null, textColours ? textColoursField(s) : null].filter(Boolean);
     const sig = JSON.stringify([comp.id, fields.map(f => [f.field, f.type]), App.assetsRev, bracket, sched, standing, clock, timer, roster, mvp, caster, pics, picsPage, teamCol, textColours, spot, camSide, h2h, past, bugLoop, desk, tlogo,
       Object.keys(s.data.feeds || {}), (s.data.tables.Global || []).map(r => r[0]),
-      comp.hud ? JSON.stringify(s.data.feeds[comp.hud.split("/")[0]] && s.data.feeds[comp.hud.split("/")[0]].unreachable) : ""]);
+      comp.hud ? JSON.stringify(s.data.feeds[comp.hud.split("/")[0]] && s.data.feeds[comp.hud.split("/")[0]].unreachable) : "",
+      eafc ? JSON.stringify([s.data.tables["EA FC HUD"] || [], (s.data.feeds || {})["EA FC HUD"] || null].map(x => x && x.age !== undefined ? x.from : x)) : ""]);
     if (!force && box.dataset.sig === sig) {
       markSize(box, s);
       // Same fields: only bring in values changed elsewhere (not the one being typed in).
@@ -719,6 +721,39 @@ $("#update-back").addEventListener("click", e => {
         api("/api/global", { global: { cam_player: o.dataset.name || "", cam_side: o.dataset.side || "left" } });
       } }),
       h("div", { class: "resolved", "data-k": "cam-side-note" }));
+    markSize(el, s);
+    return el;
+  }
+  // The EAFC overlay's player cams (the EA FC HUD): HALF TIME swaps the two
+  // cam boxes and the names under them (the score bug stays), straight on the HUD.
+  function eafcField(s) {
+    const feed = (s.data.feeds || {})["EA FC HUD"];
+    const f = Object.fromEntries(((s.data.tables || {})["EA FC HUD"] || []).slice(1));
+    const half = !!f.half && f.half !== "0";
+    const end = box => {
+      const team = f[`cam_${box}_team`] || (box === "left" ? "Left team" : "Right team");
+      return `${team}: ${f[`cam_${box}_has`] ? "cam on" : "no cam (box hidden)"}`;
+    };
+    const hudBase = () => {
+      const host = /^(127\.|localhost$|::1$)/.test(feed.from) ? location.hostname : feed.from;
+      return `http://${host}:8789`;
+    };
+    const press = async () => {
+      try {
+        const r = await fetch(hudBase() + "/api/half", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: !half }) });
+        const d = await r.json();
+        if (d.error) throw new Error(d.error);
+      } catch (e) { alert("Couldn't reach the EA FC HUD: " + e.message); }
+    };
+    const el = h("div", { class: "field eafc-field" },
+      h("label", {}, "Player cams", h("span", { class: "kind" }, "EA FC HUD")),
+      feed ? h("div", { class: "row-gap" },
+        h("button", { class: half ? "primary" : "", "data-k": "eafc-half", onclick: press,
+          title: "The teams have changed ends: the cams and the names under them swap sides (press again to swap back). The score bug stays." },
+          half ? "HALF TIME ✓" : "HALF TIME"),
+        h("span", { class: "muted small" }, half ? "2nd half" : "1st half")) : null,
+      h("div", { class: "resolved" }, !feed ? "Shows the players' cams once the EA FC HUD is on and connected to this engine (Games > EA SPORTS FC)."
+        : `Left box: ${end("left")}. Right box: ${end("right")}.`));
     markSize(el, s);
     return el;
   }

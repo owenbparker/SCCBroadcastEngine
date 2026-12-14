@@ -26,6 +26,7 @@ PARTS = [
     ("smashhud", "smashhud", ["web"]),
     ("owhud", "owhud", ["web"]),
     ("r6hud", "r6hud", ["web", "bin"]),
+    ("eafchud", "eafchud", ["web"]),
     ("hudbuilder", "hudbuilder", ["web"]),
     ("multistream", "multistream", ["web", "bin"]),
 ]

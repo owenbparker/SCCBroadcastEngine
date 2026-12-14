@@ -2124,6 +2124,18 @@ class PastResultsTests(unittest.TestCase):
 
 
 class MatchupTests(unittest.TestCase):
+    def test_eafc_typed_names_and_half_time(self):
+        """The EA FC HUD's typed names win over the roster; HALF TIME swaps the pitch ends' names only."""
+        from gfxengine import globalcfg, matchup
+        g = globalcfg.clean({"left": {"name": "SCC"}, "right": {"name": "FUEL"}})
+        teams = {"left": {"name": "SCC", "players": [{"name": "Hyper", "ign": "", "country": "", "photo": ""}]}, "right": {"name": "FUEL", "players": []}}
+        rows = lambda eafc: dict(matchup.spotlight_rows(g, teams.get, lambda c: "", eafc)[1:])
+        sp = rows(None)
+        self.assertEqual((sp["Left solo"], sp["Right solo"], sp["Pitch left name"], sp["Pitch right name"]), ("Hyper", "FUEL", "Hyper", "FUEL"))
+        sp = rows({"right_typed": "Max", "half": "1"})
+        self.assertEqual((sp["Left solo"], sp["Right solo"]), ("Hyper", "Max"))
+        self.assertEqual((sp["Pitch left name"], sp["Pitch right name"]), ("Max", "Hyper"))
+
     def test_spotlight_and_head_to_head(self):
         from gfxengine import globalcfg, matchup, stats
         g = globalcfg.clean({"left": {"name": "SCC", "short": "SCC"}, "right": {"name": "FAL"}, "spotlight": "right 2",
