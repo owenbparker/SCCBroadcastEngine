@@ -288,6 +288,7 @@
   ui.info = el("", stage); ui.info.id = "tinfo";
   ui.infoStrip = el("strip", ui.info);
   ui.infoText = text("nar", ui.infoStrip, 0, 7, 471, 8, "c");
+  ui.infoLogo = el("logo", ui.infoStrip, null, "img"); ui.infoLogo.alt = "";
   ui.sponsorLogo = el("logo white", ui.sponsor);
 
   // Player tabs, in the side containers the 2v2 cams use too.
@@ -1232,7 +1233,11 @@
     toggle(ui.event, "solo", ui.sponsor.classList.contains("hidden"));   // (no sponsor box to run under)
     setStrips(st ? SET("strips.mode", "hidden") !== "hidden" && (st === "everything" || st === "round" || st === "buy") : wantStrips(m, cfg));
     setText(ui.infoText, upper(ev));
-    toggle(ui.info, "hidden", !ev || BOARD_ONLY);
+    var tlogo = url(cfg.tournament_logo);
+    img(ui.infoLogo, tlogo);
+    toggle(ui.info, "nologo", !tlogo);
+    toggle(ui.info, "notext", !ev);
+    toggle(ui.info, "hidden", !ev && !tlogo || BOARD_ONLY);
     toggle(ui.info, "on", wantInfo(cond, st));
 
     // Players.
