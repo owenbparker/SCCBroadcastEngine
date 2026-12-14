@@ -18,7 +18,7 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from scc_shared import remoteaccess   # (browser control from another device)
 from . import appearance, outputs, startpick
-from .cams import CamHub, Director, get_json, post_json
+from .cams import CamHub, Director, get_json, post_json, seat_by_riot_id
 from .config import DATA_DIR, LOGO_DIR, MEDIA_DIR, SPONSOR_DIR, WEB_DIR, web_file
 from .gold import DataDragon
 from . import gold as goldlib
@@ -856,11 +856,18 @@ def make_handler(app):
         def _cam_post(self, path, body):
             """Webcam messages: also taken from other PCs on the network."""
             if path == "/api/cam/poll":
-                result = app.cams.poll(str(body.get("id") or ""), body.get("seat"), bool(body.get("claim")),
-                                       body.get("label"), body.get("wait", 20))
-                cfg = app.config.get()
                 with app._lock:
                     roster = app.state["detail"].get("roster")
+                # A Player Cam that found its player's Riot ID takes that
+                # player's seat in the game: no picking a team and role.
+                seat, claim = body.get("seat"), bool(body.get("claim"))
+                found = seat_by_riot_id(body.get("riot_id"), roster) if body.get("riot_id") else None
+                if found:
+                    claim = claim or app.cams.seat_of(str(body.get("id") or "")) != found
+                    seat = found
+                result = app.cams.poll(str(body.get("id") or ""), seat, claim, body.get("label"), body.get("wait", 20))
+                result["by_riot_id"] = bool(found)
+                cfg = app.config.get()
                 result["teams"] = {s: {"name": cfg[s]["name"], "tricode": cfg[s]["tricode"],
                                        "players": [p["name"] for p in (roster or {}).get(s, [])]} for s in ("left", "right")}
                 return result
