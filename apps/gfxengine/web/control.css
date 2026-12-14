@@ -362,6 +362,10 @@ table.sheet td.c:hover { background: #1d3b5e; }
   align-items: center; justify-content: center; cursor: pointer; background: #0f1113 center / contain no-repeat; color: var(--muted); font-size: 12px; text-align: center; background-origin: content-box; padding: 10px; }
 .logo-drop.wide:hover, .logo-drop.wide.over { border-color: var(--gold); }
 .logo-drop.wide.has { border-style: solid; color: transparent; }
+.g-tlogos { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; align-items: start; }
+.g-tlogo { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.g-tlogo .logo-drop.wide { margin: 4px 0; max-width: none; }
+.g-tlogo .logo-drop.square { width: 120px; }
 .sponsor-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
 .sponsor { position: relative; display: grid; grid-template-columns: 74px 1fr auto; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; overflow: hidden; }
 .sponsor.on { border-color: var(--gold); }
@@ -606,6 +610,8 @@ table.sheet td.c:hover { background: #1d3b5e; }
   color: var(--muted, #888); font-size: 12px; cursor: pointer; background: #111 center/80% no-repeat; }
 .tn-logo:hover, .tn-logo.over { border-color: var(--gold); }
 .tn-logo.has { border-style: solid; color: transparent; }
+.tn-logos { display: flex; gap: 8px; flex: none; }
+.tn-logo.tn-logo-wide { width: 190px; background-size: contain; background-origin: content-box; padding: 8px; box-sizing: border-box; }
 .tn-saved-main { flex: 1; min-width: 0; }
 .tn-saved-row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
 .tn-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted, #888); }

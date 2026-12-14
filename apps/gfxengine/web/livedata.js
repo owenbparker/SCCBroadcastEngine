@@ -44,7 +44,7 @@ window.LiveData = (function () {
       for (let n = 1; n <= 4; n++) items.push([`${S} won ${n}`, `${S} has won ${n} game${n > 1 ? "s" : ""} (series box ${n}, from the outside)`]);
     }
     for (let n = 1; n <= 4; n++) items.push([`Game box ${n}`, `Series box ${n} is used (from the best of)`]);
-    items.push(["Tournament logo", "Tournament logo"], ["Sponsor logo", "First sponsor's logo"]);
+    items.push(["Tournament logo", "Tournament logo (1:1)"], ["Tournament logo wide", "Tournament logo (wide)"], ["Sponsor logo", "First sponsor's logo"]);
     return [["Global", items.map(([k, t]) => [`{{Global!${k}}}`, t])]];
   }
   // Every group: [label, [[token, text, what it is now]]]: Global, then every

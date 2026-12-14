@@ -290,6 +290,29 @@ def blank_layer(kind, **extra):
     return layer
 
 
+TLOGO_RE = re.compile(r"\{\{\s*Global!Tournament logo(\s+wide)?\s*\}\}", re.I)
+
+
+def tournament_logo_kind(comp):
+    """Which tournament logo a graphic shows: "wide", "square", or None (it shows neither)."""
+    kinds = {"wide" if m.group(1) else "square" for l in comp.get("layers") or []
+             for m in TLOGO_RE.finditer(str(l.get("src") or ""))}
+    return None if not kinds else "wide" if kinds == {"wide"} else "square"
+
+
+def set_tournament_logo(comp, wide):
+    """Every tournament logo in the graphic becomes the wide one or the 1:1 one. True if it changed."""
+    tag = "{{Global!Tournament logo wide}}" if wide else "{{Global!Tournament logo}}"
+    changed = False
+    for l in comp.get("layers") or []:
+        src = l.get("src")
+        if isinstance(src, str) and TLOGO_RE.search(src):
+            new = TLOGO_RE.sub(tag, src)
+            if new != src:
+                l["src"], changed = new, True
+    return changed
+
+
 def blank_comp(name="New graphic"):
     return {"id": new_id("c"), "name": name, "layer": 0, "layers": []}
 
@@ -384,6 +407,16 @@ class Workspace:
                     self.changed()
                     return comp
         raise KeyError("No such graphic")
+
+    def set_tournament_logo(self, cid, wide):
+        """Graphic cid's tournament logo layers show the wide logo, or the 1:1 one."""
+        with self.lock:
+            comp = next((c for c in self.data["compositions"] if c["id"] == cid), None)
+            if not comp:
+                raise KeyError("No such graphic")
+            if set_tournament_logo(comp, wide):
+                self.changed()
+            return copy.deepcopy(comp)
 
     def duplicate_comp(self, cid):
         comp = self.comp(cid)

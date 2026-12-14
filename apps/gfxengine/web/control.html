@@ -92,9 +92,15 @@
     <section class="panel g-brand">
       <div class="panel-head"><h3>Tournament and game logos</h3></div>
       <div class="pad">
-        <div id="g-tourney" class="logo-drop wide" title="Click or drop the tournament's logo">Click or drop the tournament's logo</div>
-        <div class="row-gap" style="justify-content:center"><button class="ghost small" id="g-tourney-clear" hidden>Remove logo</button></div>
-        <p class="muted small">Every tournament logo spot in the graphics shows it.</p>
+        <div class="g-tlogos">
+          <div class="g-tlogo"><span class="muted small">1:1 (square)</span>
+            <div id="g-tourney" class="logo-drop wide square" title="Click or drop the tournament's 1:1 (square) logo">Click or drop the 1:1 logo</div>
+            <button class="ghost small" id="g-tourney-clear" hidden>Remove</button></div>
+          <div class="g-tlogo"><span class="muted small">Wide (dynamic)</span>
+            <div id="g-tourney-wide" class="logo-drop wide" title="Click or drop the tournament's wide logo: any shape, e.g. the logo with text beside it">Click or drop the wide logo</div>
+            <button class="ghost small" id="g-tourney-wide-clear" hidden>Remove</button></div>
+        </div>
+        <p class="muted small" id="g-tourney-note">Each graphic picks the 1:1 or the wide logo (Control, its Tournament logo field). With only one set, every graphic shows that one.</p>
         <h4 class="g-sub">Game logo</h4>
         <div id="g-gamelogo" class="logo-drop wide" title="Click or drop the game's logo">Click or drop the game's logo</div>
         <div class="row-gap" style="justify-content:center"><button class="ghost small" id="g-gamelogo-clear" hidden>Use the game's own logo</button></div>
@@ -211,7 +217,10 @@
     <span class="muted">The standings and bracket graphics show these. Enter the scores and the winners go through.</span>
   </div>
     <section class="panel pad tn-saved" id="tn-saved">
-      <div id="tn-logo" class="tn-logo" title="Click or drop this tournament's logo">Logo</div>
+      <div class="tn-logos">
+        <div id="tn-logo" class="tn-logo" data-kind="square" title="Click or drop this tournament's 1:1 (square) logo">1:1 logo</div>
+        <div id="tn-logo-wide" class="tn-logo tn-logo-wide" data-kind="wide" title="Click or drop this tournament's wide logo (any shape: a logo with text beside it)">Wide logo</div>
+      </div>
       <div class="tn-saved-main">
         <div class="tn-saved-row">
           <label class="tn-field">Tournament <select id="tn-pick"></select></label>
@@ -220,7 +229,7 @@
           <button class="ghost" id="tn-dup" title="A new tournament with this one's teams, brackets, standings and logo">Duplicate</button>
           <button class="ghost" id="tn-del">Delete</button>
         </div>
-        <p class="muted small">Each tournament keeps its own brackets, standings, schedule, logo and event name. Picking one here (or from the tournament menu at the top of Control) changes what the graphics show.</p>
+        <p class="muted small">Each tournament keeps its own brackets, standings, schedule, logos (1:1 and wide) and event name. Picking one here (or from the tournament menu at the top of Control) changes what the graphics show.</p>
       </div>
     </section>
     <section class="g-tournament">

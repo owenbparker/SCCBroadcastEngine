@@ -149,7 +149,11 @@ DEFAULTS = {
     # veto's steps and the maps' results.
     "map_bans": {"game": "mw4", "pools": None, "custom": [], "team_a": "left",
                  "bo3": {"steps": []}, "bo5": {"steps": []}, "bo7": {"steps": []},
-                 "results": {}, "tournament_logo": ""},
+                 "results": {}, "tournament_logo": "", "tournament_logo_wide": ""},
+
+    # Which of the GFX Engine's tournament logos each graphic shows: "square"
+    # (the 1:1 one) or "wide" (the dynamic one; the 1:1 one if there's none).
+    "tournament_logo_kinds": {"mapbans": "square"},
 
     # The SCC GFX Engine this HUD sends its match and series to (see codhud/enginelink.py).
     "gfx_engine": {"url": "", "name": "", "connected": False},

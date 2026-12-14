@@ -20,7 +20,7 @@ from .config import DATA_DIR, LOGO_DIR, SPONSOR_DIR, web_file
 from hudbuilder import embed as hud_builder
 from hudbuilder import hudedit   # (HUD Builder > Game HUDs: changes saved over this HUD's pages)
 from .crews import SIDES
-from .enginelink import EngineLink, save_logo_bytes, save_sponsors
+from .enginelink import EngineLink, save_logo_bytes, save_sponsors, take_tournament_logos, tournament_logo_of
 from .log import log, since
 from .reader import StockReader
 from .updater import Updater, clean_up_old_update
@@ -175,7 +175,7 @@ class HudApp:
     def scoreboard(self):
         cfg = self.config.get()
         out = {"match": cfg["match"], "best_of": int(cfg["best_of"]), "sponsors": cfg["sponsors"],
-               "logo": cfg["tournament_logo"] or "assets/logo.png",
+               "logo": tournament_logo_of(cfg, (cfg.get("tournament_logo_kinds") or {}).get("scoreboard")) or "assets/logo.png",
                "logo_size": cfg["logo_size"], "logo_y": cfg["logo_y"],
                "sponsor_seconds": cfg["sponsor_seconds"], "show": cfg["show"], "stocks": cfg["crews"]["stocks"]}
         for side in SIDES:
@@ -234,13 +234,12 @@ class HudApp:
                 changes[side] = team
                 done.append(f"{side}: {team.get('name') or team.get('short')}"
                             + (f" ({len(team['players'])} players)" if team.get("players") else ""))
-        if g.get("tournament_logo_url"):
-            try:
-                name = save_logo_bytes(LOGO_DIR, "engine-tournament", fetch(g["tournament_logo_url"]))
-                changes["tournament_logo"] = f"logos/{name}"
-                done.append("tournament logo")
-            except Exception as e:
-                log(f"Couldn't fetch the tournament logo from the GFX Engine: {e}", "warn")
+        # (the 1:1 one and the wide one: the scoreboard shows the one picked for it)
+        tl = take_tournament_logos(g, fetch, LOGO_DIR, {}, {}, True, log)
+        if tl:
+            changes.update(tl)
+            changes.setdefault("tournament_logo_wide", "")   # (an older engine: the 1:1 one)
+            done.append("tournament logo")
         sponsors, secs = save_sponsors(g, fetch, SPONSOR_DIR, "sponsors/", log)
         if sponsors:
             changes["sponsors"] = sponsors
@@ -510,7 +509,7 @@ def make_handler(app):
                     app.set_network(bool(body.get("on")))
                 elif path == "/api/logo":
                     logo = save_upload(LOGO_DIR, "logos/", body.get("name"), body.get("data")) if body.get("data") else ""
-                    app.config.update({"tournament_logo": logo})
+                    app.config.update({"tournament_logo": logo, "tournament_logo_wide": ""})   # (one of its own: shown 1:1 or wide)
                     app.changed()
                 elif path == "/api/sponsor":
                     sponsor = save_upload(SPONSOR_DIR, "sponsors/", body.get("name"), body.get("data"))

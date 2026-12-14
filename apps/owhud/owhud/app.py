@@ -23,7 +23,7 @@ from . import appearance, heroes, maps, scoreboard, workshop
 from .config import DATA_DIR, LOGO_DIR, PLAYER, STAT_KEYS, STYLES, web_file
 from hudbuilder import embed as hud_builder
 from hudbuilder import hudedit   # (HUD Builder > Game HUDs: changes saved over this HUD's pages)
-from .enginelink import EngineLink, save_logo_bytes
+from .enginelink import EngineLink, save_logo_bytes, take_tournament_logos, tournament_logo_of
 from .log import log, since
 from .updater import Updater, clean_up_old_update
 
@@ -280,9 +280,13 @@ class HudApp:
         cfg = self.config.get()
         ser = maps.series(cfg)
         cur = next((m for m in ser["maps"] if m["no"] == ser["current"]), None)
+        kinds = cfg.get("tournament_logo_kinds") or {}
         out = {"style": cfg["overlay"]["style"], "show": cfg["overlay"], "first_to": ser["first_to"],
                "map_no": ser["current"] or len([m for m in ser["maps"] if m["winner"]]), "map": cur["map"] if cur else "",
-               "over": ser["over"], "logo": cfg["tournament_logo"] or "assets/logo.png", "info": cfg["info"]}
+               "over": ser["over"], "info": cfg["info"],
+               # (the tournament logo: the 1:1 one or the wide one, as picked for each graphic)
+               "logo": tournament_logo_of(cfg, kinds.get("overlay")) or "assets/logo.png",
+               "mapbans_logo": tournament_logo_of(cfg, kinds.get("mapbans")) or "assets/logo.png"}
         for side in SIDES:
             t = cfg[side]
             out[side] = {"name": t["name"], "short": t["short"] or t["name"], "logo": t["logo"], "color": t["color"],
@@ -366,12 +370,12 @@ class HudApp:
             if team:
                 changes[side] = team
                 done.append(f"{side}: {team.get('name') or team.get('short')}" + (" + logo" if team.get("logo") else ""))
-        if g.get("tournament_logo_url"):
-            try:
-                changes["tournament_logo"] = "logos/" + save_logo_bytes(LOGO_DIR, "engine-tournament", fetch(g["tournament_logo_url"]))
-                done.append("tournament logo")
-            except Exception as e:
-                log(f"Couldn't fetch the tournament logo from the GFX Engine: {e}", "warn")
+        # (the 1:1 one and the wide one: each graphic shows the one picked for it)
+        tl = take_tournament_logos(g, fetch, LOGO_DIR, {}, {}, True, log)
+        if tl:
+            changes.update(tl)
+            changes.setdefault("tournament_logo_wide", "")   # (an older engine: the 1:1 one everywhere)
+            done.append("tournament logo")
         if g.get("best_of") and int(g["best_of"]) in (3, 5, 7):
             changes["first_to"] = (int(g["best_of"]) + 1) // 2
         if not done:
@@ -676,7 +680,8 @@ def make_handler(app):
                     # A team's logo (side) or the tournament logo; no picture: back to none.
                     target = side if side in SIDES else "tournament"
                     logo = "logos/" + save_upload(LOGO_DIR, target, body["data"]) if body.get("data") else ""
-                    app.config.update({side: {"logo": logo}} if side in SIDES else {"tournament_logo": logo})
+                    # (a tournament logo of its own: shown by every graphic, 1:1 or wide)
+                    app.config.update({side: {"logo": logo}} if side in SIDES else {"tournament_logo": logo, "tournament_logo_wide": ""})
                     app.changed()
                 elif path == "/api/map-art":
                     name = maps.find(body.get("map"))

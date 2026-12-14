@@ -18,7 +18,10 @@ answers it. A HUD makes one EngineLink with:
                   adds to its graphics (e.g. VALORANT's agent select)}
     apply_global(g, fetch) -> a short summary of what changed: takes the
                   engine's global configuration (g["left"]["name"], "short",
-                  "logo_url", "color"..., g["tournament_logo_url"],
+                  "logo_url", "color"..., g["tournament_logo_url"] (the 1:1 logo),
+                  g["tournament_logo_wide_url"] (the wide one; each is the other
+                  when only one is set; an older engine has only tournament_logo_url:
+                  tournament_logo_url(g, "wide") falls back to it),
                   g["sponsors"]: [{"logo_url", "secs", "white"}]); fetch(url)
                   -> bytes for the logos (see save_sponsors())
     load() / save(dict)   where the chosen engine is remembered
@@ -47,6 +50,7 @@ engine keeps one copy of each HUD and turns a second one away.
 """
 
 import concurrent.futures
+import hashlib
 import ipaddress
 import json
 import socket
@@ -592,8 +596,51 @@ def _global_key(g):
     photos = lambda s: json.dumps([[p.get("ign"), p.get("photo")] for p in (g.get(s) or {}).get("players") or []
                                    if isinstance(p, dict)])
     return (team("left"), team("right"), str(g.get("tournament_logo") or ""),
+            str(g.get("tournament_logo_wide") or ""),
             json.dumps([[sp.get("logo"), sp.get("secs")] for sp in g.get("sponsors") or [] if isinstance(sp, dict)]),
             str(g.get("best_of") or ""), photos("left"), photos("right"))
+
+
+def take_tournament_logos(g, fetch, folder, applied, have, force=False, log=None):
+    """The engine's 1:1 and wide tournament logos downloaded into folder (as
+    engine-tournament-<hash>.<ext> and engine-tournament-wide-<hash>.<ext>). applied: what
+    was last taken ({url key: url}), changed here; have: the HUD's own
+    {"tournament_logo", "tournament_logo_wide"}. Returns {key: "logos/<file>"}
+    for those that changed. An older engine sends no wide logo: none is taken
+    (the HUD's graphics then show the 1:1 one: tournament_logo_of)."""
+    out = {}
+    for key, ukey, base in (("tournament_logo", "tournament_logo_url", "engine-tournament"),
+                            ("tournament_logo_wide", "tournament_logo_wide_url", "engine-tournament-wide")):
+        url = g.get(ukey) or ""
+        if not url or not (force or url != applied.get(ukey)):
+            continue
+        try:
+            blob = fetch(url)
+            # (named by its bytes: a new logo is a new file, so the pages don't show the old one from their cache)
+            rel = "logos/" + save_logo_bytes(folder, f"{base}-{hashlib.sha1(blob).hexdigest()[:6]}", blob)
+            applied[ukey] = url
+            if rel != (have or {}).get(key):
+                out[key] = rel
+        except Exception as e:
+            if log:
+                log(f"Couldn't fetch the tournament logo{' (wide)' if 'wide' in key else ''} from the GFX Engine: {e}", "warn")
+    return out
+
+
+def tournament_logo_of(have, kind):
+    """The tournament logo a HUD graphic shows: kind "wide" is the wide logo
+    (the 1:1 one if there's none), anything else the 1:1 one."""
+    have = have or {}
+    return (have.get("tournament_logo_wide") if kind == "wide" else "") or have.get("tournament_logo") or ""
+
+
+def tournament_logo_url(g, kind):
+    """The engine's tournament logo picture a HUD shows: kind "wide" is the
+    wide (dynamic) logo, anything else the 1:1 one. An older engine has no
+    wide one: its 1:1 one."""
+    if kind == "wide" and g.get("tournament_logo_wide_url"):
+        return g["tournament_logo_wide_url"]
+    return g.get("tournament_logo_url") or ""
 
 
 def _swapped(old, new):

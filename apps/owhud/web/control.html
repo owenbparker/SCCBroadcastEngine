@@ -234,7 +234,12 @@
       </div>
     </div>
     <label>Line under the logo (map bans)</label><input id="info" spellcheck="false" placeholder="e.g. NACE VARSITY · WEEK 1">
-    <p class="note">The logo is in the middle of SCC 3 and at the top of the map bans.</p>
+    <div class="row">
+      <div><label>Logo on SCC 3 (middle)</label><select id="tl-overlay" data-tl="overlay"><option value="square">1:1 (square)</option><option value="wide">Wide (dynamic)</option></select></div>
+      <div><label>Logo on the map bans (top)</label><select id="tl-mapbans" data-tl="mapbans"><option value="square">1:1 (square)</option><option value="wide">Wide (dynamic)</option></select></div>
+    </div>
+    <p class="note">The logo is in the middle of SCC 3 and at the top of the map bans. GFX Engine's tournament has a 1:1 logo and a wide one
+      (for logos with text beside them): pick which each graphic shows. A logo chosen here is used for both.</p>
   </section>
 
   <section class="wide" data-page="mapbans">
@@ -413,6 +418,7 @@ function apply(s) {
   const tl = cfg.tournament_logo || "assets/logo.png";
   if ($("tlogo-img").dataset.logo !== tl) { $("tlogo-img").dataset.logo = tl; $("tlogo-img").src = `/${tl}?t=${Date.now()}`; }
   $("tlogo-clear").disabled = !cfg.tournament_logo;
+  for (const k of ["overlay", "mapbans"]) setIfIdle($("tl-" + k), (cfg.tournament_logo_kinds || {})[k] || "square");
   setIfIdle($("info"), cfg.info || "");
   applyMapBans(s);
   applyPool(s);
@@ -632,6 +638,8 @@ const setTLogo = async f => post("/api/logo", { data: await readFile(f) });
 $("tlogo-pick").onclick = $("tlogo-box").onclick = () => pickFile(setTLogo);
 dropBox($("tlogo-box"), setTLogo);
 $("tlogo-clear").onclick = () => post("/api/logo", {});
+for (const sel of document.querySelectorAll("select[data-tl]"))
+  sel.onchange = () => post("/api/config", { tournament_logo_kinds: { [sel.dataset.tl]: sel.value } });
 $("network").onchange = e => post("/api/network", { on: e.target.checked });
 for (const b of document.querySelectorAll("[data-copy]")) b.onclick = () => navigator.clipboard.writeText($(b.dataset.copy).textContent);
 // After "Use Global Information": the teams are new.

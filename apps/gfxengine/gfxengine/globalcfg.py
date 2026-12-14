@@ -26,7 +26,10 @@ DEFAULT = {
     "left": {"name": "", "short": "", "logo": "", "color": "#0b6b3a", "score": 0, "game": ""},
     "right": {"name": "", "short": "", "logo": "", "color": "#b8191c", "score": 0, "game": ""},
     "custom": [],    # [[label, value], ...]
-    "tournament_logo": "",
+    # The tournament's logos: the 1:1 one (tournament_logo) and the dynamic one
+    # (tournament_logo_wide: any shape, e.g. the mark with text beside it). Each
+    # graphic picks one; one not set shows the other (tournament_logos).
+    "tournament_logo": "", "tournament_logo_wide": "",
     # The game's logo: a picture set here, or none (the logo of the game being
     # played: the connected game HUD's, else the teams' game; see game_logo).
     "game_logo": "",
@@ -251,6 +254,13 @@ def _num(v, lo, hi, default):
         return default
 
 
+def tournament_logos(g):
+    """The (1:1, wide) tournament logos graphics show: each one that isn't
+    set is the other, so a tournament with one logo shows it everywhere."""
+    square, wide = g.get("tournament_logo") or "", g.get("tournament_logo_wide") or ""
+    return square or wide, wide or square
+
+
 def clean(g):
     out = copy.deepcopy(DEFAULT)
     g = g or {}
@@ -273,6 +283,7 @@ def clean(g):
     out["custom"] = [[str(r[0])[:80], str(r[1])[:500]] for r in (g.get("custom") or [])
                      if isinstance(r, (list, tuple)) and len(r) >= 2 and str(r[0]).strip()]
     out["tournament_logo"] = str(g.get("tournament_logo") or "")[:300]
+    out["tournament_logo_wide"] = str(g.get("tournament_logo_wide") or "")[:300]
     out["game_logo"] = str(g.get("game_logo") or "")[:300]
     # (white: drawn all white in the rows of sponsor logos, like the design's)
     out["sponsors"] = [{"logo": str(sp.get("logo"))[:300], "secs": _num(sp.get("secs"), 1, 600, 10), "white": sp.get("white", True) is not False}
@@ -434,7 +445,8 @@ def rows(g, live_game=""):
     out += [[f"Game box {n}", "1" if n <= (int(g["best_of"]) + 1) // 2 else ""] for n in range(1, 5)]
     loop = g["bgloop"]
     sp = g["sponsors"]
-    out += [["Tournament logo", g["tournament_logo"]], ["Game logo", game_logo(g, live_game)],
+    square, wide = tournament_logos(g)
+    out += [["Tournament logo", square], ["Tournament logo wide", wide], ["Game logo", game_logo(g, live_game)],
             ["Sponsor logo", sp[0]["logo"] if sp else ""], ["Sponsors", str(len(sp))],
             ["BG loop", (loop["src"] or DEFAULT_LOOP) if loop["on"] else ""], ["BG loop colour", loop["color"]],
             ["BG loop brightness", str(loop["brightness"])], ["BG loop speed", str(loop["speed"])],

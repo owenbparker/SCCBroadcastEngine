@@ -23,7 +23,7 @@ from .cams import CamHub, cam_links
 from .config import DATA_DIR, DEFAULTS, LOGO_DIR, WEB_DIR
 from hudbuilder import embed as hud_builder
 from hudbuilder import hudedit   # (HUD Builder > Game HUDs: changes saved over this HUD's pages)
-from .enginelink import EngineLink, _get, _post, save_logo_bytes
+from .enginelink import EngineLink, _get, _post, save_logo_bytes, take_tournament_logos, tournament_logo_of
 from .log import log, since
 from .names import same_player
 from .scanner import Hub, Scanner
@@ -126,7 +126,8 @@ class HudApp:
         self._applied = {"left_logo_url": self._applied.get("right_logo_url"),
                          "right_logo_url": self._applied.get("left_logo_url"),
                          "sponsors": self._applied.get("sponsors"),
-                         "tournament_logo_url": self._applied.get("tournament_logo_url")}
+                         "tournament_logo_url": self._applied.get("tournament_logo_url"),
+                         "tournament_logo_wide_url": self._applied.get("tournament_logo_wide_url")}
         self.roster = {"left": self.roster.get("right"), "right": self.roster.get("left")}
         self.changed_match({"left": m["right"], "right": m["left"]})
         # Map bans: Team A and the maps' scores stay with their teams.
@@ -448,16 +449,12 @@ class HudApp:
             self.config.set("overlay.global_accent", accent)
             done.append(f"primary colour {accent}")
         # The tournament logo, under the map picks and bans until the maps are in.
-        turl = g.get("tournament_logo_url") or ""
-        if turl and (force or turl != self._applied.get("tournament_logo_url")):
-            try:
-                name = save_logo_bytes(LOGO_DIR, "engine-tournament", fetch(turl))
-                self._applied["tournament_logo_url"] = turl
-                if f"logos/{name}" != (cfg.get("map_bans") or {}).get("tournament_logo"):
-                    self.config.set("map_bans.tournament_logo", f"logos/{name}")
-                    done.append("tournament logo")
-            except Exception as e:
-                log(f"Couldn't fetch the tournament logo from the GFX Engine: {e}", "warn")
+        # (the 1:1 one and the wide one: each graphic shows the one picked for it)
+        tl = take_tournament_logos(g, fetch, LOGO_DIR, self._applied, cfg.get("map_bans") or {}, force, log)
+        for k, v in tl.items():
+            self.config.set(f"map_bans.{k}", v)
+        if tl:
+            done.append("tournament logo")
         sponsors = [sp for sp in g.get("sponsors") or [] if sp.get("logo_url")]
         key = json.dumps([[sp["logo_url"], sp.get("secs")] for sp in sponsors])
         if force or key != self._applied.get("sponsors"):
