@@ -294,6 +294,10 @@ class Engine:
             team = self.teams.find(g[side]["name"], g[side]["game"]) or {}
             g[side]["players"] = [{"name": p.get("name", ""), "ign": p.get("ign", ""), "photo": p.get("photo", "")}
                                   for p in team.get("players") or []]
+            # (the name the HUDs show on air: the team list's overlay name, else
+            # the name; and the team's secondary colour, else its colour)
+            g[side]["overlay"] = team.get("overlay") or g[side]["name"]
+            g[side]["color2"] = team.get("color2") or g[side]["color"]
         return g
 
     def live_game(self):
@@ -305,10 +309,11 @@ class Engine:
         """The tables graphics read: the data sources, "Global", and what game HUDs send."""
         snap = self.sources.snapshot()
         g = self.global_config()
-        snap["tables"]["Global"] = globalcfg.rows(g, self.live_game())
+        snap["tables"]["Global"] = globalcfg.rows(g, self.live_game(), self.teams.find)
         self._colour_global_loop(snap["tables"]["Global"])
         snap["tables"]["Global"].append(["Tournament name", tournaments.active_name(self.ws.snapshot().get("tournaments"))])
         snap["tables"]["Sponsors"] = globalcfg.sponsor_rows(g)
+        snap["tables"]["Team colours"] = globalcfg.team_colour_rows(g)
         try:
             snap["tables"]["Stats"] = self.stats.rows(
                 {side: g[side]["name"] for side in ("left", "right")}, g["player_stats"],
@@ -484,6 +489,10 @@ class Engine:
                     for page, sides in v.items():   # ({"team": {"left": "champion"}}: just that one)
                         if isinstance(sides, dict):
                             g[k].setdefault(page, {}).update(sides)
+                elif k == "team_colours" and isinstance(v, dict):
+                    for cid, sides in v.items():   # ({"<graphic id>": {"left": "secondary"}}: just that one)
+                        if isinstance(sides, dict):
+                            g[k].setdefault(cid, {}).update(sides)
                 elif k in ("left", "right", "bgloop", "caster", "pictures", "text", "h2h", "desk") and isinstance(v, dict):
                     g[k].update(v)
                 else:

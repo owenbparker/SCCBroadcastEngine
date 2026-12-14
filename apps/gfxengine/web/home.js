@@ -230,6 +230,8 @@ App.on(s => {
           h("button", { class: "ghost small", "data-k": "logo-clear", onclick: () => { g[side].logo = ""; change({ [side]: { logo: "" } }); render(true); } }, "Remove logo")),
         h("label", {}, "From the team list", h("select", { class: "t-pick", "data-k": "pick", onchange: e => pickTeam(side, e.target.value) })),
         h("label", {}, "Name", input("name", { placeholder: side === "left" ? "e.g. St. Clair Saints" : "e.g. George Mason", list: "team-names" })),
+        // (the team list's overlay name and secondary colour, set on the Teams tab)
+        h("div", { class: "muted small", "data-k": "overlay-note" }),
         h("div", { class: "colour-row" },
           h("label", { style: { flex: 1 } }, "Short name", input("short", { placeholder: "e.g. SCC", maxlength: 8 })),
           h("label", {}, "Colour", input("color", { type: "color" }))),
@@ -553,6 +555,14 @@ App.on(s => {
         if (document.activeElement !== input && input.value !== String(t[input.dataset.k] ?? "")) input.value = t[input.dataset.k] || (input.type === "color" ? "#000000" : "");
       }
       card.querySelector("[data-k=tag]").style.background = t.color;
+      const tm = (s.teams || []).find(x => x.name && x.name.toLowerCase() === (t.name || "").trim().toLowerCase() && (!t.game || (x.game || "").toLowerCase() === t.game.toLowerCase()))
+        || (s.teams || []).find(x => x.name && x.name.toLowerCase() === (t.name || "").trim().toLowerCase());
+      const note = card.querySelector("[data-k=overlay-note]");
+      const bits = [];
+      if (tm && tm.overlay) bits.push(`On the overlays: ${tm.overlay}`);
+      if (tm && tm.color2) bits.push("secondary colour " + tm.color2);
+      note.textContent = bits.length ? bits.join(" · ") + " (Teams tab)" : "";
+      note.hidden = !bits.length;
       const drop = card.querySelector(".logo-drop");
       const logo = t.logo ? (/^https?:/.test(t.logo) ? t.logo : "/" + encodeURI(t.logo)) : "";
       drop.classList.toggle("has", !!logo);
