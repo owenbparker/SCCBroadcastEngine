@@ -46,8 +46,6 @@
   html.fit body { transform-origin: 0 0; }
   .abs, .abs * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  /* The design's soft white edge on coloured boxes. */
-  .rim { box-shadow: inset 0 0 0 4px rgba(255, 255, 255, .22); }
 
   /* === the top bar ========================================================== */
   #bug { position: absolute; left: 0; top: 0; width: 1920px; height: 150px; }
@@ -280,13 +278,13 @@
 
 <div id="bug" class="off">
   <div class="head"><div class="ticker still"></div></div>
-  <div class="plate l"><div class="fill rim"></div><div class="nm"><span></span></div></div>
-  <div class="plate r"><div class="fill rim"></div><div class="nm"><span></span></div></div>
+  <div class="plate l"><div class="fill"></div><div class="nm"><span></span></div></div>
+  <div class="plate r"><div class="fill"></div><div class="nm"><span></span></div></div>
   <div class="core">
     <div class="lbox l"><img alt=""><div class="noimg"></div></div>
-    <div class="score l rim"><b>0</b></div>
+    <div class="score l"><b>0</b></div>
     <div class="clock"><div class="t">5:00</div><div class="rp">REPLAY</div></div>
-    <div class="score r rim"><b>0</b></div>
+    <div class="score r"><b>0</b></div>
     <div class="lbox r"><img alt=""><div class="noimg"></div></div>
     <div class="foot"><div class="code l"></div><div class="bg"></div><div class="pips"></div><div class="code r"></div></div>
   </div>
