@@ -118,6 +118,10 @@ class CamHub:
                     self._seat[p] = f"{_other(side)}-{slot}"
             self.shown = {"left": self.shown["right"], "right": self.shown["left"]}
 
+    def seat_of(self, peer):
+        with self._cond:
+            return self._seat.get(peer)
+
     def all_cams(self):
         """Every cam connected, with or without a seat yet (the GFX Engine's
         Camera Control Room): [{"id", "seat", "label"}]."""
@@ -179,6 +183,20 @@ _CONFUSABLE = str.maketrans({"0": "o", "1": "l", "|": "l", "!": "l", "5": "s", "
 def normalise(text):
     text = unicodedata.normalize("NFKD", str(text)).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]", "", text.lower()).translate(_CONFUSABLE)
+
+
+def seat_by_riot_id(riot_id, roster):
+    """The seat ("left-1".."right-5") of the player in the game with that Riot
+    ID (Player Cam finds the player's own from the Riot Client), or None.
+    roster: {"left": [{"name"}, ...5], "right": [...]} in seat order."""
+    key = normalise(str(riot_id or "").split("#")[0])
+    if not key:
+        return None
+    for side in SIDES:
+        for slot, p in enumerate((roster or {}).get(side) or [], 1):
+            if slot <= 5 and p and p.get("name") and normalise(p["name"]) == key:
+                return f"{side}-{slot}"
+    return None
 
 
 def _names_match(name, line):

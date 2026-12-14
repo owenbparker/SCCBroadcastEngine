@@ -237,6 +237,26 @@ class HudApp:
             p["hidden"] = (p.get("riot_id") or "").lower() in hidden
         return pubs
 
+    def cam_names(self):
+        """The players' in-game names Player Cam lists for a player to tap
+        their own instead of typing it: each team's roster in-game names
+        (from the GFX Engine's Teams), then any other name read off the
+        scoreboard. [{"name", "team": the team's name}]."""
+        match = self.config.get()["match"]
+        out, seen = [], set()
+
+        def add(name, side):
+            name = str(name or "").strip()
+            if name and ign_key(name) not in seen:
+                seen.add(ign_key(name))
+                out.append({"name": name, "team": (match.get(side) or {}).get("name") or side})
+        for side in ("left", "right"):
+            for m in (self.roster.get(side) or {}).get("members") or []:
+                add(m.get("ign"), side)
+        for p in self.players():
+            add(p["name"], p["team"])
+        return out[:24]
+
     def links(self, players=None):
         """The cam links (VDO.Ninja etc.) typed on the Webcams page, matched to players."""
         cc = self.config.get()["cams"]
@@ -284,6 +304,7 @@ class HudApp:
                 result["player"] = next((p["player"] for p in self.publishers() if p["id"] == body.get("id")), None)
                 if result["player"]:
                     result["player"]["team_name"] = self.config.get()["match"][result["player"]["team"]]["name"]
+            result["names"] = self.cam_names()
             return result
         if path == "/api/cam/send":
             self.cams.send(str(body.get("to") or ""), str(body.get("from") or ""), body.get("data"), client)
