@@ -73,6 +73,7 @@ FEED_HOLD = 12
 FEED_QUIET = 6   # (a HUD sends at least every 4 s: one quiet this long has stopped)
 # The game HUDs a Composer graphic can be added to (as their overlay): game -> the HUD's name.
 HUD_LOOK_GAMES = {"rl": "Rocket League HUD"}
+EAFC_FEED = "EA FC HUD"   # (its source name: see apps/eafchud)
 
 
 class Paired(ValueError):
@@ -348,7 +349,9 @@ class Engine:
         past = matchstats.results_list(saved) if g["results_src"] == "recent" else g["results"]
         snap["tables"]["Results"] = results.rows(past, name, lambda n: self.teams.find(n, game), title, g["results_src"])
         team_of = lambda s_: self.teams.find(g[s_]["name"], g[s_]["game"])   # noqa: E731
-        snap["tables"]["Spotlight"] = matchup.spotlight_rows(g, team_of, flag)
+        # (the EA FC HUD: the names its players typed in their Player Cams, and HALF TIME)
+        eafc = dict(r for r in ((self.feeds.get(EAFC_FEED) or {}).get("rows") or [])[1:] if len(r) == 2)
+        snap["tables"]["Spotlight"] = matchup.spotlight_rows(g, team_of, flag, eafc)
         try:
             snap["tables"]["Head to head"] = matchup.h2h_rows(g, self.stats.data, team_of, player_named, saved)
         except Exception as e:   # (like the stats: never the whole engine)

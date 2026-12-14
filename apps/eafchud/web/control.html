@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="assets/app_icon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EA FC HUD Control</title>
+<style>
+  @font-face { font-family: "Inter"; src: url("fonts/Inter.ttf") format("truetype"); font-weight: 100 900; }
+  :root { --bg: #0e1012; --panel: #171a1d; --line: #2a2f34; --text: #e8eaed; --muted: #8b939b; --accent: #00d565; --good: #31c392; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Inter", system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 14px; height: 54px; padding: 0 18px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { margin: 0; font-size: 16px; font-weight: 700; }
+  .version { font-size: 12px; color: var(--muted); }
+  .update { background: var(--accent); color: #04140e; border: 0; font-weight: 700; padding: 6px 12px; }
+  .update.check { background: #252a2f; color: var(--text); border: 1px solid var(--line); font-weight: 600; }
+  .update[disabled] { background: #2c3a35; color: var(--text); cursor: default; }
+  .update.error { background: #6b2a2a; color: #fff; }
+  .layout { height: calc(100% - 54px); overflow-y: auto; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; padding: 16px; align-content: start; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+  section.wide { grid-column: 1 / -1; }
+  h2 { margin: 0 0 12px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  label { display: block; margin: 10px 0 4px; color: var(--muted); font-size: 12px; }
+  input, select { width: 100%; padding: 8px 10px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+  input[type=checkbox] { width: auto; }
+  button { padding: 8px 12px; background: #252a2f; color: var(--text); border: 1px solid var(--line); border-radius: 6px; font: inherit; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > * { flex: 1; }
+  code { background: var(--bg); padding: 2px 6px; border-radius: 4px; font-size: 12px; word-break: break-all; }
+  .note { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+  .warn { color: #ffcf66; }
+  .toggle { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 13px; margin: 6px 0 10px; cursor: pointer; }
+  .toggle input { width: 16px; height: 16px; accent-color: var(--accent); }
+  .out { margin-bottom: 10px; }
+  .out > span { display: block; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+  .out .row { align-items: stretch; }
+  .out code { display: flex; align-items: center; padding: 6px 8px; min-width: 0; }
+  .out button { flex: 0 0 auto; }
+  .log { height: 220px; overflow-y: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px;
+         font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+  .log .t { color: var(--muted); margin-right: 6px; }
+  .log .warn { color: #ffcf66; } .log .error { color: #ff7b7b; }
+  [hidden] { display: none !important; }
+
+  /* HALF TIME: one big button, and the pitch under it (which team's cam is at which end). */
+  .half { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; }
+  #half { padding: 18px 26px; font-size: 20px; font-weight: 800; letter-spacing: .06em; border-radius: 10px; background: #f5c518; color: #141414; border: 0; }
+  #half.second { background: #e3475a; color: #fff; }
+  #half:hover { filter: brightness(1.08); }
+  .half-now b { display: block; font-size: 17px; }
+  .pitch { position: relative; margin-top: 14px; aspect-ratio: 16 / 7; border-radius: 10px; overflow: hidden;
+           background: repeating-linear-gradient(90deg, #1c6b3a 0 10%, #1a6236 10% 20%); border: 2px solid rgba(255,255,255,.55); }
+  .pitch::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 2px solid rgba(255,255,255,.55); }
+  .pitch::after { content: ""; position: absolute; left: 50%; top: 50%; width: 22%; aspect-ratio: 1; border: 2px solid rgba(255,255,255,.55); border-radius: 50%; transform: translate(-50%, -50%); }
+  .bug { position: absolute; left: 3%; top: 6%; z-index: 2; background: rgba(0,0,0,.75); border-radius: 4px; padding: 4px 8px; font-size: 11px; line-height: 1.5; }
+  .bug div { display: flex; gap: 6px; align-items: center; }
+  .bug img { width: 16px; height: 16px; object-fit: contain; }
+  .end { position: absolute; bottom: 7%; z-index: 2; width: 34%; aspect-ratio: 16 / 9; border-radius: 6px; display: grid; place-items: center; text-align: center;
+         border: 2px dashed rgba(255,255,255,.4); color: rgba(255,255,255,.65); font-size: 12px; padding: 6px; background: rgba(0,0,0,.25); }
+  .end.on { border: 3px solid #fff; background: rgba(0,0,0,.6); color: #fff; }
+  .end.on::before { content: "● LIVE CAM"; position: absolute; top: 6px; left: 8px; font-size: 10px; font-weight: 800; color: #ff5470; }
+  .end b { display: block; font-size: 14px; }
+  .end img { width: 30px; height: 30px; object-fit: contain; display: block; margin: 0 auto 4px; }
+  .end.l { left: 3%; } .end.r { right: 3%; }
+
+  /* Each team: its logo, its cam and its player's name. */
+  .teams { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .teams { grid-template-columns: 1fr; } }
+  .team { border: 1px solid var(--line); border-radius: 10px; padding: 14px; background: rgba(255,255,255,.02); }
+  .team .top { display: flex; align-items: center; gap: 12px; }
+  .team .top img { width: 52px; height: 52px; object-fit: contain; background: #0b0c0e; border-radius: 8px; padding: 4px; }
+  .team .top b { display: block; font-size: 16px; }
+  .team .top small { color: var(--muted); }
+  .cam { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); }
+  .cam .dot { width: 10px; height: 10px; border-radius: 50%; background: #5b636b; flex: 0 0 10px; }
+  .cam.on .dot { background: var(--good); box-shadow: 0 0 8px var(--good); }
+  .cam.off .dot { background: #ffb02e; }
+  .cam span { flex: 1; min-width: 0; }
+  .cam small { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .empty-teams { color: var(--muted); padding: 10px 0; }
+</style>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="appearance.css">
+<script src="appearance.js"></script>
+</head>
+<body>
+<header>
+  <img src="assets/app_icon.png" alt="" style="height:38px;margin-right:-4px">
+  <h1>EA FC HUD</h1>
+  <div class="status" style="margin-left:auto;display:flex;gap:10px;align-items:center">
+    <button id="update" class="update" hidden></button>
+    <span class="version" id="version"></span>
+  </div>
+</header>
+<div class="layout">
+<main>
+  <section class="wide" data-page="match">
+    <div class="half">
+      <div class="half-now"><b id="half-title">First half</b><span class="note" id="half-text"></span></div>
+      <button id="half" type="button" title="The teams have changed ends: the cams and the names under them swap sides. The score bug stays as it is.">HALF TIME</button>
+    </div>
+    <div class="pitch" id="pitch">
+      <div class="bug" id="bug"></div>
+      <div class="end l" id="end-left"></div>
+      <div class="end r" id="end-right"></div>
+    </div>
+    <p class="note">The overlay's cam boxes are the two ends of the pitch. The team on top of the score bug starts on the left; HALF TIME swaps the cams and the names under them (press it again to swap back). A box and its border only come up while that team's player has their cam on.</p>
+  </section>
+  <section class="wide" data-page="match">
+    <h2>Teams &amp; player cams</h2>
+    <div class="teams" id="teams"></div>
+    <div class="empty-teams" id="no-teams" hidden>No teams yet: set the match's teams in the GFX Engine's Global (this HUD follows it). Connect to the GFX Engine on the GFX Engine page.</div>
+    <label class="toggle" style="margin-top:14px"><input type="checkbox" id="cams-on"> Show the player cams on the overlay</label>
+    <p class="note">Each player runs <b>SCC Player Cam</b>, picks <b>EA SPORTS FC</b> and taps their team's logo. The name they type there goes on the overlay; a name typed here wins over it (empty: theirs, else player 1 of the team in the Teams tab).</p>
+  </section>
+  <section data-page="overview">
+    <h2>Player Cam</h2>
+    <div class="out"><span>Players connect to this PC</span>
+      <div class="row"><code id="url-lan"></code><button data-copy="url-lan">Copy</button></div></div>
+    <label class="toggle"><input type="checkbox" id="network"> Let other PCs on the network reach the HUD (players' cams, other PCs' GFX Engines)</label>
+    <p class="note warn" id="net-warn" hidden>Off: Player Cams on other PCs can't connect, and a GFX Engine on another PC can't show the cams.</p>
+  </section>
+  <section data-page="overview">
+    <h2>On the overlay</h2>
+    <p class="note" style="margin-top:0">The <b>EAFC Overlay</b> graphic in the GFX Engine shows the cams (its two cam boxes are web page layers, <code>{{EA FC HUD!cam_left}}</code> and <code>cam_right</code>), once this HUD is connected to the engine.</p>
+    <div class="out" style="margin-top:10px"><span>Left cam box</span><div class="row"><code id="url-box-left"></code><button data-copy="url-box-left">Copy</button></div></div>
+    <div class="out"><span>Right cam box</span><div class="row"><code id="url-box-right"></code><button data-copy="url-box-right">Copy</button></div></div>
+  </section>
+  <section class="wide" data-page="overview">
+    <h2>Log</h2>
+    <div class="log" id="log"></div>
+  </section>
+</main>
+</div>
+<script>window.SHELL = {"app": "EA FC HUD", "logo": "assets/app_icon.png", "pages": [{"id": "match", "label": "Match & Cams", "icon": "cams"}, {"id": "overview", "label": "Overview"}, {"id": "engine", "label": "GFX Engine", "icon": "engine", "group": "Connections"}]};</script>
+<script src="enginelink.js"></script>
+<script src="shell.js"></script>
+<script src="update.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const showUpdate = updateButton($("update"), $("version"));
+const SIDES = ["left", "right"];
+let state = null, logAfter = 0;
+async function post(url, body) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+  const data = await r.json();
+  if (data.error) { alert(data.error); return null; }
+  if (data.config) apply(data);
+  return data;
+}
+const later = (el, fn, ms) => { clearTimeout(el._t); el._t = setTimeout(fn, ms || 400); };
+const teamOf = (s, side) => s.config[side] || {};
+const logo = t => t.logo ? `<img src="${esc(t.logo)}" alt="">` : "";
+
+function drawTeams(s) {
+  const box = $("teams");
+  const has = SIDES.some(side => teamOf(s, side).name);
+  $("no-teams").hidden = has;
+  box.hidden = !has;
+  if (!has) return;
+  if (!box.children.length) {
+    box.innerHTML = SIDES.map(side => `
+      <div class="team" data-side="${side}">
+        <div class="top"><img alt=""><div><b></b><small>${side === "left" ? "Top of the score bug" : "Bottom of the score bug"}</small></div></div>
+        <div class="cam"><span class="dot"></span><span><b class="cs"></b><small class="cl"></small></span>
+          <button class="hide" type="button"></button></div>
+        <label>Player's name on the overlay</label>
+        <input class="name" spellcheck="false" autocomplete="off">
+      </div>`).join("");
+    for (const el of box.querySelectorAll(".team")) {
+      const side = el.dataset.side, input = el.querySelector(".name");
+      input.oninput = () => later(input, () => post("/api/name", { side, name: input.value }));
+    }
+  }
+  for (const el of box.querySelectorAll(".team")) {
+    const side = el.dataset.side, t = teamOf(s, side), m = s.match[side];
+    const img = el.querySelector(".top img");
+    if (t.logo) { if (img.getAttribute("src") !== t.logo) img.src = t.logo; img.hidden = false; } else img.hidden = true;
+    el.querySelector(".top b").textContent = t.name || (side === "left" ? "Left team" : "Right team");
+    const cam = el.querySelector(".cam"), on = !!m.cam;
+    cam.className = "cam" + (on && !m.hidden && s.config.cams.on ? " on" : on ? " off" : "");
+    cam.querySelector(".cs").textContent = !on ? "No cam connected" : m.hidden || !s.config.cams.on ? "Cam connected, kept off air" : "Cam on the overlay";
+    cam.querySelector(".cl").textContent = on ? [m.player_cam_name && `Typed: ${m.player_cam_name}`, m.cam.label].filter(Boolean).join(" · ")
+      : "Their box and border stay off the overlay";
+    const hide = cam.querySelector(".hide");
+    hide.hidden = !on;
+    hide.textContent = m.hidden ? "Show" : "Hide";
+    hide.onclick = () => post("/api/cam/hide", { side, hidden: !state.match[side].hidden });
+    const input = el.querySelector(".name");
+    const own = ((s.config.names || {})[(t.name || "").trim().replace(/\s+/g, " ").toLowerCase()]) || "";
+    if (document.activeElement !== input) input.value = own;
+    input.placeholder = m.player_cam_name || t.player || t.name || "";
+  }
+}
+
+function drawPitch(s) {
+  const half = !!s.config.half;
+  $("half").classList.toggle("second", half);
+  $("half").textContent = half ? "HALF TIME ✓" : "HALF TIME";
+  $("half-title").textContent = half ? "Second half: ends changed" : "First half";
+  $("half-text").textContent = half ? "Press again to put the cams back (first half)." : "Press at half time, when the teams change ends.";
+  $("bug").innerHTML = SIDES.map(side => { const t = teamOf(s, side); return `<div>${logo(t)}<span>${esc(t.name || (side === "left" ? "Top team" : "Bottom team"))}</span></div>`; }).join("");
+  for (const box of SIDES) {
+    const side = half ? (box === "left" ? "right" : "left") : box, t = teamOf(s, side), m = s.match[side], on = !!(s.boxes || {})[box];
+    const el = $("end-" + box);
+    el.classList.toggle("on", on);
+    el.innerHTML = `<div>${logo(t)}<b>${esc(m.name || t.name || "")}</b>${on ? "" : "no cam: box off the overlay"}</div>`;
+  }
+}
+
+function apply(s) {
+  state = s;
+  const cfg = s.config, app = s.app;
+  showUpdate(app.update);
+  drawPitch(s);
+  drawTeams(s);
+  $("cams-on").checked = cfg.cams.on !== false;
+  if (document.activeElement !== $("network")) $("network").checked = app.network;
+  $("net-warn").hidden = app.network;
+  $("url-lan").textContent = app.lan_url || `http://localhost:${app.port}`;
+  for (const b of SIDES) $("url-box-" + b).textContent = `${app.lan_url || "http://localhost:" + app.port}/cam?box=${b}`;
+}
+$("half").onclick = async () => { await post("/api/half", {}); apply(await (await fetch("/api/state")).json()); };
+$("cams-on").onchange = e => post("/api/cams", { on: e.target.checked });
+$("network").onchange = e => post("/api/network", { on: e.target.checked });
+for (const b of document.querySelectorAll("[data-copy]")) b.onclick = () => navigator.clipboard.writeText($(b.dataset.copy).textContent);
+window.onEngineGlobal = () => fetch("/api/state").then(r => r.json()).then(apply).catch(() => {});
+async function poll() {
+  try { apply(await (await fetch("/api/state")).json()); } catch (e) {}
+  setTimeout(poll, 1000);
+}
+async function pollLog() {
+  try {
+    const d = await (await fetch(`/api/log?after=${logAfter}`)).json(), box = $("log");
+    for (const l of d.lines) {
+      logAfter = l.id;
+      const div = document.createElement("div");
+      div.className = l.level;
+      div.innerHTML = `<span class="t">${l.time}</span>`;
+      div.appendChild(document.createTextNode(l.message));
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+  } catch (e) {}
+  setTimeout(pollLog, 1500);
+}
+poll(); pollLog();
+</script>
+</body>
+</html>

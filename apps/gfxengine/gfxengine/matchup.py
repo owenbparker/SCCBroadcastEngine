@@ -68,8 +68,9 @@ def _game_name(game):
             "Super Smash Bros. Ultimate": "SMASH"}.get(game, game or "")
 
 
-def spotlight_rows(g, find, flag):
-    """find(side) -> that side's team from the team list (or None); flag(country) -> its flag."""
+def spotlight_rows(g, find, flag, eafc=None):
+    """find(side) -> that side's team from the team list (or None); flag(country) -> its flag;
+    eafc: the EA FC HUD's fields (see _solo)."""
     pick = clean_spotlight(g.get("spotlight"))
     side, n = pick.split()
     team = find(side) or {}
@@ -81,24 +82,36 @@ def spotlight_rows(g, find, flag):
             ["Headshot", player_picture(p, team.get("game") or gt.get("game"))], ["Country", p["country"]], ["Flag", flag(p["country"]) if p["country"] else ""],
             ["Team", gt.get("name") or team.get("name", "")], ["Team short", short],
             ["Team logo", gt.get("logo") or team.get("logo", "")], ["Team color", gt.get("color", "")],
-            ["Game", game], ["Line", " ".join(x for x in (short, game) if x)]] + _names(find) + _solo(g, find)
+            ["Game", game], ["Line", " ".join(x for x in (short, game) if x)]] + _names(find) + _solo(g, find, eafc)
 
 
-def _solo(g, find):
-    """One player a side (the EAFC overlay): player 1 of the team's roster in
-    the Teams tab, else the team's name in Global; and the camera border's
-    player: the one picked by name in Control's Camera player list, on
-    whichever side they are now (so it follows them through a side swap),
-    else the left or right one (cam_side)."""
+def _solo(g, find, eafc=None):
+    """One player a side (the EAFC overlay): the name the player typed in
+    their Player Cam (the EA FC HUD's left_typed / right_typed, by Global
+    side), else player 1 of the team's roster in the Teams tab, else the
+    team's name in Global; and the camera border's player: the one picked by
+    name in Control's Camera player list, on whichever side they are now (so
+    it follows them through a side swap), else the left or right one
+    (cam_side).
+
+    "Pitch left name" / "Pitch right name": the players under the EA FC HUD's
+    two cam boxes. The team on top of the score bug (Global left) starts on
+    the left of the pitch; after HALF TIME (the HUD's half) the two swap,
+    while the bug stays as it is."""
+    eafc = eafc or {}
     out = {}
     for side in SIDES:
+        typed = str(eafc.get(f"{side}_typed") or "").strip()
         p = _player(find(side), 1) or {}
-        out[side] = p.get("name") or p.get("ign") or g[side].get("name") or ""
+        out[side] = typed or p.get("name") or p.get("ign") or g[side].get("name") or ""
     cam = "right" if g.get("cam_side") == "right" else "left"
     who = str(g.get("cam_player") or "").strip().casefold()
     if who:
         cam = next((side for side in (cam, "left", "right") if out[side].strip().casefold() == who), cam)
-    return [["Left solo", out["left"]], ["Right solo", out["right"]], ["Cam side", cam], ["Cam name", out[cam]]]
+    half = str(eafc.get("half") or "") not in ("", "0")
+    pitch = ("right", "left") if half else ("left", "right")
+    return [["Left solo", out["left"]], ["Right solo", out["right"]], ["Cam side", cam], ["Cam name", out[cam]],
+            ["Pitch left name", out[pitch[0]]], ["Pitch right name", out[pitch[1]]]]
 
 
 def _names(find):

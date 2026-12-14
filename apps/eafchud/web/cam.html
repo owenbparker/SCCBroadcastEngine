@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>EA FC cam box</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; }
+  video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: cover; opacity: 0; }
+  video.on { opacity: 1; }
+</style>
+</head>
+<body>
+<script>
+// One of the EAFC overlay's two cam boxes, filling the page: for the GFX
+// Engine graphic's web page layers ({{EA FC HUD!cam_left}}, ?box=left, and
+// cam_right). The box shows the Player Cam of the team at that end of the
+// pitch (Global left's until HALF TIME, then Global right's). Every connected
+// cam is kept open, so HALF TIME is a straight cut; with no cam the page is
+// empty (the graphic hides the box and its border: cam_left_has).
+(function () {
+  "use strict";
+  const ME = Math.random().toString(16).slice(2, 18);
+  const BOX = new URLSearchParams(location.search).get("box") === "right" ? "right" : "left";
+  const peers = {};   // cam id -> {pc, video, started}
+  let registered = false;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const post = (path, body) => fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .then(r => r.json().then(d => { if (!r.ok) throw new Error(d.error || r.status); return d; }));
+
+  function drop(id) {
+    const p = peers[id];
+    if (!p) return;
+    delete peers[id];
+    try { p.pc.close(); } catch (e) { /* closed */ }
+    p.video.remove();
+  }
+  function gathered(pc) {
+    if (pc.iceGatheringState === "complete") return Promise.resolve();
+    return new Promise(resolve => {
+      pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") resolve(); });
+      setTimeout(resolve, 2500);
+    });
+  }
+  // WebRTC hides each PC's address behind "<id>.local", which doesn't reach
+  // across networks (VLANs): the HUD says where each message came from.
+  function unhide(sdp, ip, hubHost) {
+    if (ip && /^(127\.|::1$|::ffff:127\.)/.test(ip)) ip = /^localhost$/i.test(hubHost) ? "127.0.0.1" : hubHost;
+    if (!sdp || !ip || !/^\d+\.\d+\.\d+\.\d+$/.test(ip)) return sdp;
+    return sdp.replace(/^(a=candidate:\S+ \d+ \S+ \d+ )\S+\.local( \d+ typ host)/gm, "$1" + ip + "$2");
+  }
+  function connect(id) {
+    const video = document.createElement("video");
+    video.autoplay = video.muted = video.playsInline = true;
+    document.body.appendChild(video);
+    const pc = new RTCPeerConnection({ iceServers: [] });
+    peers[id] = { pc, video, started: Date.now() };
+    pc.addTransceiver("video", { direction: "recvonly" });
+    pc.ontrack = e => { video.srcObject = e.streams[0] || new MediaStream([e.track]); video.play().catch(() => {}); };
+    pc.onconnectionstatechange = () => { if (pc.connectionState === "failed" || pc.connectionState === "closed") drop(id); };
+    pc.createOffer().then(o => pc.setLocalDescription(o)).then(() => gathered(pc))
+      .then(() => post("/api/cam/send", { to: id, from: ME, data: { type: "offer", sdp: pc.localDescription.sdp } }))
+      .catch(() => drop(id));
+  }
+  (async function inbox() {
+    for (;;) {
+      try {
+        const r = await post("/api/cam/poll", { id: ME, wait: registered ? 20 : 0 });
+        registered = true;
+        for (const m of r.messages || []) {
+          const p = peers[m.from];
+          if (!p) continue;
+          if (m.type === "answer" && p.pc.signalingState === "have-local-offer")
+            p.pc.setRemoteDescription({ type: "answer", sdp: unhide(m.sdp, m.ip, location.hostname) }).catch(() => drop(m.from));
+          else if (m.type === "bye") drop(m.from);
+        }
+      } catch (e) { await sleep(2000); }
+    }
+  })();
+  addEventListener("pagehide", () => {
+    for (const id of Object.keys(peers)) if (navigator.sendBeacon)
+      navigator.sendBeacon("/api/cam/send", new Blob([JSON.stringify({ to: id, from: ME, data: { type: "bye" } })], { type: "text/plain" }));
+  });
+
+  // Only this box's cam is opened (each one costs the player's PC an
+  // encoder while they play); after HALF TIME the old one stays on until the
+  // new one has a picture, so the change is a cut, not a blank box.
+  let shown = null;
+  function render(s) {
+    const cam = (s.boxes || {})[BOX], want = cam ? cam.id : null;
+    const live = new Set((s.cams || []).map(p => p.id));
+    if (want && registered && !peers[want]) connect(want);
+    const p = want && peers[want];
+    if (p && p.pc.connectionState !== "connected" && Date.now() - p.started > 10000) drop(want);
+    const ready = p && p.video.readyState >= 2;
+    if (ready || !want) shown = want;
+    for (const [id, peer] of Object.entries(peers)) {
+      peer.video.classList.toggle("on", id === shown);
+      if (id !== want && id !== shown) drop(id);
+      else if (!live.has(id)) drop(id);
+    }
+  }
+  setInterval(() => last && render(last), 500);   // (a new picture arriving)
+  let last = null;
+  const es = new EventSource("/api/stream");
+  es.onmessage = e => { try { render(last = JSON.parse(e.data)); } catch (err) { console.error(err); } };
+})();
+</script>
+</body>
+</html>

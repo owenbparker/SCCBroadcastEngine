@@ -1,4 +1,4 @@
-"""The parts of SCC Broadcast Engine: the GFX Engine, the six game HUDs,
+"""The parts of SCC Broadcast Engine: the GFX Engine, the game HUDs,
 HUD Builder and Multistream. Each is the app it always was (in apps/<name>),
 run inside this one process: its web server starts on its usual port, so
 every OBS browser-source link, Companion button, cam link and HUD-to-engine
@@ -357,6 +357,7 @@ PARTS = [
     Part("smash", "Smash Ultimate", "game", "smashhud", "smashhud", "/control", 8784, "smash.png"),
     Part("ow", "Overwatch", "game", "owhud", "owhud", "/start", 8785, "overwatch.png", overlay=True),
     Part("r6", "Rainbow Six Siege", "game", "r6hud", "r6hud", "/start", 8786, "r6.png", overlay=True),
+    Part("eafc", "EA SPORTS FC", "game", "eafchud", "eafchud", "/control", 8789, "eafc.png"),
     Part("builder", "HUD Builder", "tool", "hudbuilder", "hudbuilder", "/", 8800, "builder.svg"),
     Part("stream", "Multistream", "tool", "multistream", "multistream", "/", 8775, "stream.svg"),
 ]

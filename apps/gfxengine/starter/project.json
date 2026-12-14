@@ -45505,8 +45505,41 @@
      "baseline": 13.8
     },
     {
-     "id": "l23efcdeb",
-     "name": "Camera border",
+     "id": "leafclv",
+     "name": "Left cam",
+     "type": "web",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "",
+     "anim": {
+      "in": {
+       "type": "fade",
+       "dur": 450,
+       "delay": 224
+      },
+      "out": {
+       "type": "fade",
+       "dur": 250,
+       "delay": 0
+      }
+     },
+     "x": 100,
+     "y": 730,
+     "w": 322,
+     "h": 198,
+     "rotation": 0,
+     "src": "{{EA FC HUD!cam_left}}",
+     "when": [
+      {
+       "value": "{{EA FC HUD!cam_left_has}}",
+       "op": "has"
+      }
+     ]
+    },
+    {
+     "id": "leafclb",
+     "name": "Left cam border",
      "type": "image",
      "opacity": 1.0,
      "visible": true,
@@ -45532,11 +45565,17 @@
      "src": "assets/EAFC Overlay/image 213.png",
      "fit": "fill",
      "loop": true,
-     "mask": "assets/EAFC Overlay/image 213 mask.svg"
+     "mask": "assets/EAFC Overlay/image 213 mask.svg",
+     "when": [
+      {
+       "value": "{{EA FC HUD!cam_left_has}}",
+       "op": "has"
+      }
+     ]
     },
     {
-     "id": "lb2779f5f",
-     "name": "Camera player",
+     "id": "leafcln",
+     "name": "Left cam player",
      "type": "text",
      "opacity": 1.0,
      "visible": true,
@@ -45559,7 +45598,7 @@
      "w": 330,
      "h": 32.0,
      "rotation": 0,
-     "text": "{{Spotlight!Cam name}}",
+     "text": "{{Spotlight!Pitch left name}}",
      "font": "DIN2014-Bold",
      "size": 24.0,
      "color": "#ffffff",
@@ -45573,7 +45612,129 @@
      "weight": 700,
      "italic": false,
      "scroll": 0,
-     "baseline": 16.56
+     "baseline": 16.56,
+     "when": [
+      {
+       "value": "{{EA FC HUD!cam_left_has}}",
+       "op": "has"
+      }
+     ]
+    },
+    {
+     "id": "leafcrv",
+     "name": "Right cam",
+     "type": "web",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "",
+     "anim": {
+      "in": {
+       "type": "fade",
+       "dur": 450,
+       "delay": 224
+      },
+      "out": {
+       "type": "fade",
+       "dur": 250,
+       "delay": 0
+      }
+     },
+     "x": 1498,
+     "y": 730,
+     "w": 322,
+     "h": 198,
+     "rotation": 0,
+     "src": "{{EA FC HUD!cam_right}}",
+     "when": [
+      {
+       "value": "{{EA FC HUD!cam_right_has}}",
+       "op": "has"
+      }
+     ]
+    },
+    {
+     "id": "leafcrb",
+     "name": "Right cam border",
+     "type": "image",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "",
+     "anim": {
+      "in": {
+       "type": "fade",
+       "dur": 450,
+       "delay": 224
+      },
+      "out": {
+       "type": "fade",
+       "dur": 250,
+       "delay": 0
+      }
+     },
+     "x": 1444.0,
+     "y": 726.0,
+     "w": 430.0,
+     "h": 242.0,
+     "rotation": 0,
+     "src": "assets/EAFC Overlay/image 213.png",
+     "fit": "fill",
+     "loop": true,
+     "mask": "assets/EAFC Overlay/image 213 mask.svg",
+     "when": [
+      {
+       "value": "{{EA FC HUD!cam_right_has}}",
+       "op": "has"
+      }
+     ]
+    },
+    {
+     "id": "leafcrn",
+     "name": "Right cam player",
+     "type": "text",
+     "opacity": 1.0,
+     "visible": true,
+     "blend": "normal",
+     "field": "",
+     "anim": {
+      "in": {
+       "type": "slide-up",
+       "dur": 450,
+       "delay": 306
+      },
+      "out": {
+       "type": "fade",
+       "dur": 250,
+       "delay": 0
+      }
+     },
+     "x": 1494,
+     "y": 940.0,
+     "w": 330,
+     "h": 32.0,
+     "rotation": 0,
+     "text": "{{Spotlight!Pitch right name}}",
+     "font": "DIN2014-Bold",
+     "size": 24.0,
+     "color": "#ffffff",
+     "align": "center",
+     "valign": "top",
+     "tracking": 0.0,
+     "caps": true,
+     "smallCaps": false,
+     "lineHeight": 1.333,
+     "fit": "shrink",
+     "weight": 700,
+     "italic": false,
+     "scroll": 0,
+     "baseline": 16.56,
+     "when": [
+      {
+       "value": "{{EA FC HUD!cam_right_has}}",
+       "op": "has"
+      }
+     ]
     }
    ],
    "kind": "overlay",
@@ -45955,7 +46116,8 @@
    "dc79ee337caad14b"
   ],
   "EAFC Overlay": [
-   "b2a5455382838b5f"
+   "b2a5455382838b5f",
+   "de7e17248697d2d0"
   ]
  },
  "pack_removed": [
