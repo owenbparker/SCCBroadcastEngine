@@ -540,6 +540,11 @@ table.sheet td.c:hover { background: #1d3b5e; }
 .t-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
 .t-fields label { display: flex; flex-direction: column; gap: 3px; }
 .t-fields input[type=color] { height: 34px; padding: 2px; }
+.t-colours { display: flex; gap: 12px; align-items: flex-start; }
+.t-colours > label { display: flex; flex-direction: column; gap: 3px; }
+.t-colours .row-gap { align-items: center; }
+.t-colours input[type=color] { width: 60px; height: 42px; }
+.tcol-dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--line); flex: none; }
 .t-logo-row { align-items: center; }
 .t-logo-row .logo-drop.big { margin: 0; width: 180px; height: 180px; }
 .t-roster { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }

@@ -1,12 +1,14 @@
 """The team database every workspace shares: each team's name, short name,
-logo, colour and game, and its roster (each player's name, in-game ID,
+logo, colour and game, its overlay name (a shorter name for the broadcast
+overlays: "Ole Miss" for The University of Mississippi; blank = the name)
+and second colour (blank = its colour), and its roster (each player's name, in-game ID,
 country and headshot), to fill a side of the global configuration, the
 brackets and the player graphics from a list instead of typing it.
 
 A school can have a team in several games: a team is its name and its game.
 
 It's a CSV file (library/teams.csv: Name, Short name, Logo, Colour, Game,
-then Player 1, Player 1 ID, Player 1 country, Player 1 headshot, Player 2...)
+Overlay name, Secondary colour, then Player 1, Player 1 ID, Player 1 country, Player 1 headshot, Player 2...)
 that can be edited in a spreadsheet too. Logos and headshots added in the
 engine go in library/teams/; in the CSV, a picture can also be a web address
 or the name of a file in that folder. A country is its two-letter code (de)
@@ -23,7 +25,7 @@ import threading
 from . import safefile
 from .config import WEB_DIR
 
-COLUMNS = ("Name", "Short name", "Logo", "Colour", "Game")
+COLUMNS = ("Name", "Short name", "Logo", "Colour", "Game", "Overlay name", "Secondary colour")
 PLAYER_COLUMNS = ("Player {n}", "Player {n} ID", "Player {n} country", "Player {n} headshot", "Player {n} agent")
 PLAYER_KEYS = ("name", "ign", "country", "photo", "main")
 MAX_PLAYERS = 10
@@ -32,7 +34,10 @@ ALIASES = {"name": ("name", "team", "team name", "school"),
            "short": ("short name", "short", "abbreviation", "abbr", "tag", "code"),
            "logo": ("logo", "logo path", "image", "picture", "logo url"),
            "color": ("colour", "color", "team colour", "team color"),
-           "game": ("game", "title", "esport", "division")}
+           "game": ("game", "title", "esport", "division"),
+           "overlay": ("overlay name", "overlay", "broadcast name", "on-air name", "on air name", "display name"),
+           "color2": ("secondary colour", "secondary color", "second colour", "second color", "colour 2", "color 2",
+                      "team secondary colour", "team secondary color")}
 PLAYER_ALIASES = {"name": ("", " name"), "ign": (" id", " ign", " in-game id", " gamertag", " tag"),
                   "country": (" country", " flag", " region", " country/region"),
                   "photo": (" headshot", " photo", " picture", " avatar"),
@@ -146,14 +151,22 @@ def game_name(g):
             "rainbowsixsiege": GAMES["r6"], "r6siege": GAMES["r6"], "rainbow6": GAMES["r6"]}.get(low.replace(" ", ""), g)
 
 
+def _colour(v):
+    """"#1a2b3c" or "1a2b3c" -> "#1a2b3c"; anything else ""."""
+    v = str(v or "").strip()
+    if v and not re.match(r"^#[0-9a-fA-F]{6}$", v):
+        v = "#" + v if re.match(r"^[0-9a-fA-F]{6}$", v) else ""
+    return v
+
+
 def _clean(t):
-    color = str(t.get("color") or "").strip()
-    if color and not re.match(r"^#[0-9a-fA-F]{6}$", color):
-        color = "#" + color if re.match(r"^[0-9a-fA-F]{6}$", color) else ""
+    color = _colour(t.get("color"))
     players = [_player(p) for p in (t.get("players") or [])][:MAX_PLAYERS]
     return {"name": str(t.get("name") or "").strip()[:120], "short": str(t.get("short") or "").strip()[:12],
             "logo": str(t.get("logo") or "").strip()[:300], "color": color,
             "game": game_name(t.get("game")),
+            # (the name on the broadcast overlays and the second colour: blank = the name / the colour)
+            "overlay": str(t.get("overlay") or "").strip()[:60], "color2": _colour(t.get("color2")),
             "players": [p for p in players if any(p.values())]}
 
 
@@ -184,7 +197,7 @@ class Teams:
         head = [c.strip().lower() for c in rows[0]]
         cols = {k: next((head.index(a) for a in names if a in head), None) for k, names in ALIASES.items()}
         if cols["name"] is None:      # no titles: Name, Short name, Logo, Colour, Game
-            cols = {"name": 0, "short": 1, "logo": 2, "color": 3, "game": 4}
+            cols = {"name": 0, "short": 1, "logo": 2, "color": 3, "game": 4, "overlay": 5, "color2": 6}
             pcols = []
         else:
             rows = rows[1:]
@@ -213,7 +226,7 @@ class Teams:
         w = csv.writer(buf, lineterminator="\n")
         w.writerow(list(COLUMNS) + [c.format(n=i) for i in range(1, n + 1) for c in PLAYER_COLUMNS])
         for t in teams:
-            row = [t["name"], t["short"], t["logo"], t["color"], t["game"]]
+            row = [t["name"], t["short"], t["logo"], t["color"], t["game"], t.get("overlay", ""), t.get("color2", "")]
             for i in range(n):
                 p = t["players"][i] if i < len(t["players"]) else {}
                 row += [p.get(k, "") for k in PLAYER_KEYS]
@@ -293,14 +306,15 @@ class Teams:
         return sum(trim_photo(os.path.join(folder, n)) for n in names)
 
     def find(self, name, game=None):
-        """A team by its name (or short name), the one in that game first; or None."""
+        """A team by its name (or short name, or overlay name), the one in that game first; or None."""
         n = str(name or "").strip().lower()
         if not n:
             return None
         g = str(game or "").strip().lower()
         with self.lock:
             named = [t for t in self.teams if t["name"].lower() == n] or \
-                [t for t in self.teams if t["short"] and t["short"].lower() == n]
+                [t for t in self.teams if t["short"] and t["short"].lower() == n] or \
+                [t for t in self.teams if t.get("overlay") and t["overlay"].lower() == n]
             hit = next((t for t in named if g and t["game"].lower() == g), None) or (named[0] if named else None)
             return json.loads(json.dumps(hit)) if hit else None
 
@@ -324,8 +338,22 @@ class Teams:
 
     def rows(self):
         """The "Teams" data table."""
-        return [list(COLUMNS) + ["Players"]] + [[t["name"], t["short"], t["logo"], t["color"], t["game"], str(len(t["players"]))]
-                                                for t in self.list()]
+        return [list(COLUMNS[:5]) + ["Players", "Overlay name", "Secondary colour"]] + [
+            [t["name"], t["short"], t["logo"], t["color"], t["game"], str(len(t["players"])), overlay_name(t), colour2(t)]
+            for t in self.list()]
+
+
+def overlay_name(team, fallback=""):
+    """The name the broadcast overlays show for a team: its overlay name, else
+    its (full) name, else fallback."""
+    team = team or {}
+    return team.get("overlay") or team.get("name") or fallback
+
+
+def colour2(team, fallback=""):
+    """A team's secondary colour: its own, else its colour, else fallback."""
+    team = team or {}
+    return team.get("color2") or team.get("color") or fallback
 
 
 def trim_photo(path):
@@ -380,6 +408,7 @@ def roster_rows(team, side, stats_names=None, slots=5):
     players = team.get("players") or []
     stats_names = stats_names or []
     out = [["Field", "Value"], ["Side", side], ["Team", team.get("name", "")], ["Team short", team.get("short", "")],
+           ["Team overlay name", overlay_name(team)],
            ["Team logo", team.get("logo", "")], ["Game", team.get("game", "")], ["Players", str(len(players))],
            ["No headshots", "" if any(player_picture(p, team.get("game")) for p in players) else "1"]]
     for i in range(max(slots, len(players))):

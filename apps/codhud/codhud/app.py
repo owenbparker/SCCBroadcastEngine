@@ -23,7 +23,7 @@ from .cams import CamHub, cam_links
 from .config import DATA_DIR, DEFAULTS, LOGO_DIR, WEB_DIR
 from hudbuilder import embed as hud_builder
 from hudbuilder import hudedit   # (HUD Builder > Game HUDs: changes saved over this HUD's pages)
-from .enginelink import EngineLink, _get, _post, save_logo_bytes, take_tournament_logos, tournament_logo_of
+from .enginelink import EngineLink, _get, _post, for_hud, save_logo_bytes, take_tournament_logos, tournament_logo_of
 from .log import log, since
 from .names import same_player
 from .scanner import Hub, Scanner
@@ -496,7 +496,7 @@ class HudApp:
             if not self.config.get()["global"].get("follow", True) or time.time() - self._local_change < 4:
                 continue
             try:
-                g = json.loads(_get(e.url + "/api/global", 5)).get("global") or {}
+                g = for_hud(json.loads(_get(e.url + "/api/global", 5)).get("global") or {})
                 summary = self._engine_apply_global(g, lambda u: _get(u, 10), force=False)
             except Exception:
                 continue   # (the engine's away: the link's status says so)

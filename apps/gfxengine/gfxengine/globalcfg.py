@@ -98,6 +98,10 @@ DEFAULT = {
     "outputs_on": [],
     # What the stats pages show for each team's players: their "headshot" or "champion".
     "pictures": {"team": {"left": "headshot", "right": "headshot"}, "player": {"left": "headshot", "right": "headshot"}},
+    # Which of each team's colours a graphic uses where it has a team's colour
+    # ({{Global!Left color}}...): {graphic id: {"left": "secondary"}}; a graphic
+    # (or side) not here uses the primary colour, the team's Colour.
+    "team_colours": {},
 }
 # The caster box in the design (x, y, w, h), and where the boxes go: their
 # bottom edge, the gap between them, and how big they are for 1-4 boxes.
@@ -244,7 +248,7 @@ def desk_rows(g, find, live_game=""):
                        score=t["score"] if same else 0)
     if pick["game"]:
         g["game_logo"] = GAME_LOGOS[pick["game"]]
-    return rows(g, live_game)
+    return rows(g, live_game, find)
 
 
 def _num(v, lo, hi, default):
@@ -328,6 +332,13 @@ def clean(g):
         pics = {"team": pics, "player": pics}
     out["pictures"] = {page: {side: "champion" if (pics.get(page) or {}).get(side) == "champion" else "headshot"
                               for side in ("left", "right")} for page in ("team", "player")}
+    tc = g.get("team_colours") if isinstance(g.get("team_colours"), dict) else {}
+    out["team_colours"] = {}
+    for cid, sides in list(tc.items())[:500]:
+        picked = {sd: "secondary" for sd in ("left", "right")
+                  if isinstance(sides, dict) and sides.get(sd) == "secondary"}
+        if picked and isinstance(cid, str) and cid:
+            out["team_colours"][cid[:60]] = picked
     out["outputs_on"] = [str(i)[:40] for i in (g.get("outputs_on") or []) if isinstance(i, str)][:200]
     out["caster"] = {"count": count if count in CASTER_SCALE else 1,
                      "primary": colour(caster.get("primary"), DEFAULT["caster"]["primary"]),
@@ -426,9 +437,10 @@ def game_number(g):
     return g.get("game") or str(int(g["left"]["score"]) + int(g["right"]["score"]) + 1)
 
 
-def rows(g, live_game=""):
+def rows(g, live_game="", find=None):
     """The "Global" data source's table: label | value (live_game: the game
-    the connected game HUD plays, for the game logo)."""
+    the connected game HUD plays, for the game logo; find(name, game): the
+    team list's team, for each side's overlay name and secondary colour)."""
     g = clean(g)
     out = [["Field", "Value"], ["Event", g["event"]], ["Stage", g["stage"]], ["Best of", str(g["best_of"])],
            ["Game", game_number(g)]]
@@ -437,6 +449,12 @@ def rows(g, live_game=""):
         S = side.title()
         out += [[f"{S} name", t["name"]], [f"{S} short", t["short"]], [f"{S} logo", t["logo"]],
                 [f"{S} color", t["color"]], [f"{S} score", str(t["score"])], [f"{S} game", t["game"]]]
+        # The name the broadcast overlays show (the team list's overlay name:
+        # "Ole Miss" for The University of Mississippi; else the name) and the
+        # team's secondary colour (else its colour), from the Teams tab.
+        team = (find(t["name"], t["game"]) if find and t["name"] else None) or {}
+        out += [[f"{S} overlay name", team.get("overlay") or t["name"]],
+                [f"{S} secondary color", team.get("color2") or t["color"]]]
         # (the boxes for games won: "1" once the team has won n games)
         lines = name_lines(t["name"])
         out += [[f"{S} name {k}", v] for k, v in zip(("small over", "big low", "big high", "small under"), lines)]
@@ -467,6 +485,15 @@ def rows(g, live_game=""):
         out += [[f"Caster {i + 1} shown", "1" if i < c["count"] else ""], [f"Caster {i + 1} move", moves[i] if i < c["count"] else ""]]
     out += [[k, v] for k, v in g["custom"]]
     return out
+
+
+def team_colour_rows(g):
+    """The "Team colours" table: each graphic set to a team's secondary colour
+    (graphic id | left | right: "secondary" or "primary"). The graphics read it
+    for {{Global!Left color}}, {{Desk!Right color}}... (see runtime.js)."""
+    g = clean(g)
+    return [["Graphic", "Left", "Right"]] + [[cid, sides.get("left", "primary"), sides.get("right", "primary")]
+                                             for cid, sides in g["team_colours"].items()]
 
 
 def sponsor_rows(g):

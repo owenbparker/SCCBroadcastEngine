@@ -871,6 +871,26 @@ class HudApp:
         for key in ("event", "stage"):
             if isinstance(g.get(key), str) and g.get(key) != self.config.get().get(key):
                 changes[key] = g[key]
+        # Its tournament logo (the SCC 2027 look's drop-down under the top
+        # bar). Saved under a name from its address, so a new logo is a new
+        # file the overlay loads fresh, not the old one from its cache.
+        # (the wide one where the engine has it: it fits the box better)
+        tkey = "tournament_logo_wide_url" if "tournament_logo_wide_url" in g else "tournament_logo_url"
+        if tkey in g:
+            turl, tlogo = str(g.get(tkey) or ""), ""
+            if turl and turl == self.__dict__.get("_tlogo_url") and self.config.get().get("tournament_logo"):
+                tlogo = self.config.get()["tournament_logo"]
+            elif turl:
+                try:
+                    tag = hashlib.sha1(turl.encode()).hexdigest()[:6]
+                    tlogo = "assets/logos/" + save_logo_bytes(LOGO_DIR, f"engine-tournament-{tag}", fetch(turl))
+                    self._tlogo_url = turl
+                except Exception as e:
+                    log(f"Couldn't fetch the tournament logo from the GFX Engine: {e}", "warn")
+                    tlogo = self.config.get().get("tournament_logo") or ""
+            if tlogo != (self.config.get().get("tournament_logo") or ""):
+                changes["tournament_logo"] = tlogo
+                done.append("tournament logo" if tlogo else "no tournament logo")
         # Its sponsors, in the HUD's sponsor rotation.
         colour = []
         sponsors, secs = save_sponsors(g, fetch, SPONSOR_DIR, "sponsors/", log, colour)
