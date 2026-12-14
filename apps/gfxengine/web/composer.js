@@ -1189,8 +1189,11 @@
             snapshot(); if (e.target.checked) l.tint = "{{Global!BG loop colour}}"; else delete l.tint; changed({ props: true }); } }),
           "Take the background loop's colour") : null,
         l.type === "image" && !l.tint && !l.recolor ? h("label", { class: "toggle", title: "Its gold (bars, lines, frames) and dark green panels are drawn in the graphics' primary and secondary colours, set in Global. Untick to keep them as designed" },
-          h("input", { type: "checkbox", checked: l.accent !== false, onchange: e => {
-            snapshot(); if (e.target.checked) delete l.accent; else l.accent = false; changed({ props: true }); } }),
+          h("input", { type: "checkbox", checked: GFX.followsAccent(l), onchange: e => {
+            snapshot(); delete l.accent;
+            // (a logo keeps its own colours unless ticked; anything else follows unless unticked)
+            if (e.target.checked !== GFX.followsAccent(l)) l.accent = e.target.checked;
+            changed({ props: true }); } }),
           "Follows the graphics colours") : null,
         l.type === "image" && l.tint && l.tint !== "{{Global!BG loop colour}}" ? bind(l, "tint", "text", { label: "Colour", placeholder: "(none)" }) : null,
         l.type === "image" && /\{\{/.test(l.src || "") ? lab("When Global has none", assetSelect("image", l.placeholder || "", v => { snapshot(); l.placeholder = v; changed({ props: true }); })) : null,
