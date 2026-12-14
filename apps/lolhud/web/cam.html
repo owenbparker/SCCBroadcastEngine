@@ -111,6 +111,9 @@
   .riot-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
   .riot-row button { background: #d13639; color: #fff; font-weight: 600; }
   .riot-row button:hover { background: #e2474a; }
+  .riot-row.rl-row button { background: #1BA9F5; color: #00131f; }
+  .riot-row.rl-row button:hover { background: #45bbf8; }
+  .riot-row.rl-row button[hidden] { display: none; }
   .status { font-size: 12px; color: var(--muted); }
   .status.ok { color: var(--green); }
   .status.bad { color: #ffcf66; }
@@ -191,6 +194,8 @@
         <span class="status" id="riot-status"></span></div>
       <input id="cod-name" class="cod-only" spellcheck="false" autocomplete="off" placeholder="Your name in Call of Duty" aria-label="In-game name">
       <input id="rl-name" class="rl-only" spellcheck="false" autocomplete="off" placeholder="Your name in Rocket League (Epic / Steam)" aria-label="In-game name">
+      <div class="riot-row rl-row rl-only app-only"><button id="rl-find" class="btn sm" type="button" hidden>Find from Rocket League</button>
+        <span class="status" id="rl-status"></span></div>
     </div>
   </section>
   <section class="step" id="step-cam">
@@ -736,7 +741,8 @@ function wake() { if (wakeUp) wakeUp(); }
 function handleVal(r) {
   online = true;
   matched = r.player || null;
-  status(!r.riot_id ? (GAME === "cod" || GAME === "rl" ? "Enter your in-game name to connect." : "Enter your Riot ID (Name#TAG) to connect.")
+  status(!r.riot_id ? (GAME === "rl" && APP && rlAuto ? "Open Rocket League: your in-game name fills in by itself (or type it)."
+                       : GAME === "cod" || GAME === "rl" ? "Enter your in-game name to connect." : "Enter your Riot ID (Name#TAG) to connect.")
          : matched ? `On the HUD at ${base} as ${matched.name} (${matched.team_name || matched.team})`
          : `Connected to the HUD at ${base} as ${r.riot_id}. Your cam shows once you're in the match.`, r.riot_id ? "ok" : "");
   for (const m of r.messages) {
@@ -775,7 +781,8 @@ async function loop() {
     try {
       // A poll cut short by a change of seat or address still gets handled.
       const body = byName()
-        ? { id: ME, riot_id: riotId, label: cameraLabel(), wait: online ? 20 : 0 }
+        ? { id: ME, riot_id: riotId, label: cameraLabel(), wait: online ? 20 : 0,
+            ...(GAME === "rl" && rlAccount ? { account: rlAccount } : {}) }
         : { id: ME, seat, claim, label: cameraLabel(), wait: online && !claim ? 20 : 0 };
       const pending = post("/api/cam/poll", body).then(handle);
       const woken = new Promise(res => (wakeUp = () => res("woken")));
@@ -833,6 +840,7 @@ async function start() {
   }
   openCamera(stored("camDevice"));
   loop();
+  if (APP) findNames();
   if (APP) (async function updates() {
     let busy = false;
     try {
@@ -940,15 +948,75 @@ $("cod-name").addEventListener("change", e => {
 });
 
 // --- Rocket League: the player's in-game name ---------------------------------
+// In the app the name fills in by itself: while Rocket League is open, this
+// PC's Epic / Steam account is looked up (/api/rl/account, which never touches
+// the game itself) until it's found, then the search stops. The account id
+// ("Epic|...|0", as the game's Stats API writes it) goes to the HUD too, so
+// the cam matches the player even when the name is spelt differently.
+// Typing a name takes over; "Find from Rocket League" goes back to finding it.
+let rlAccount = stored("camRlAccount") || "";
+let rlAuto = stored("camRlManual") !== "1";
+let rlFound = false;
 $("rl-name").value = stored("camRlName") || "";
-$("rl-name").addEventListener("change", e => {
-  const clean = e.target.value.trim().replace(/\s+/g, " ").slice(0, 32);
-  e.target.value = clean;
-  riotId = clean;
+function rlStatus(text, kind) { $("rl-status").textContent = text || ""; $("rl-status").className = "status " + (kind || ""); }
+function setRlName(name, account) {
+  const clean = (name || "").trim().replace(/\s+/g, " ").slice(0, 32);
+  $("rl-name").value = clean;
+  const changed = clean !== riotId || (account || "") !== rlAccount;
+  rlAccount = account || "";
   store("camRlName", clean || undefined);
-  online = false;
-  wake();
+  store("camRlAccount", rlAccount || undefined);
+  if (GAME === "rl") riotId = clean;
+  if (changed && GAME === "rl") { online = false; wake(); }
+}
+$("rl-name").addEventListener("change", e => {
+  rlAuto = false;
+  store("camRlManual", "1");
+  setRlName(e.target.value, "");
+  $("rl-find").hidden = false;
+  rlStatus("Typed by hand.");
 });
+$("rl-find").onclick = () => {
+  rlAuto = true;
+  rlFound = false;
+  store("camRlManual", undefined);
+  $("rl-find").hidden = true;
+  rlStatus("Looking for Rocket League…");
+  findRlName();
+};
+$("rl-find").hidden = rlAuto;
+if (!rlAuto && $("rl-name").value) rlStatus("Typed by hand.");
+async function findRlName() {
+  if (!APP || GAME !== "rl" || !rlAuto || rlFound) return;
+  let a;
+  try { a = await (await fetch("/api/rl/account")).json(); } catch (e) { return; }
+  if (!rlAuto || GAME !== "rl") return;
+  if (a.found) {
+    rlFound = true;   // (found: stop looking until the app's next start)
+    setRlName(a.name, a.account);
+    rlStatus(`Found in Rocket League (${a.platform})`, "ok");
+  } else rlStatus(a.why || "", a.running ? "bad" : "");
+}
+
+// --- VALORANT: in the app, the Riot ID fills in by itself from the Riot
+// Client when the box is empty (the same as pressing "Sign in with Riot",
+// without opening its window).
+async function findRiotId() {
+  if (!APP || GAME !== "val" || riotId) return;
+  try {
+    const a = await (await fetch("/api/riot/account")).json();
+    if (a.riot_id && GAME === "val" && !riotId) { setRiotId(a.riot_id); riotStatus(`Signed in as ${a.riot_id}`, "ok"); }
+  } catch (e) {}
+}
+
+// Looks every few seconds while it's needed, and not at all once it's found.
+async function findNames() {
+  for (;;) {
+    await findRlName();
+    await findRiotId();
+    await sleep(4000);
+  }
+}
 
 $("riot-sign-in").onclick = async () => {
   const account = async () => (await fetch("/api/riot/account")).json();

@@ -249,7 +249,8 @@ class HudApp:
         out = []
         for team in (0, 1):
             for slot, p in enumerate([p for p in game["players"] if p["team"] == team], 1):
-                out.append({"team": team, "slot": slot, "name": p["name"], "also": [names.get(p["name"]) or ""]})
+                out.append({"team": team, "slot": slot, "name": p["name"], "also": [names.get(p["name"]) or ""],
+                            "id": p.get("id") or ""})
         return out
 
     def cams_state(self, game=None):
@@ -283,7 +284,8 @@ class HudApp:
     def cam_post(self, path, body, client=None):
         """Webcam messages (also from other PCs on the network)."""
         if path == "/api/cam/poll":
-            result = self.cams.poll(str(body.get("id") or ""), body.get("riot_id"), body.get("label"), body.get("wait", 20))
+            result = self.cams.poll(str(body.get("id") or ""), body.get("riot_id"), body.get("label"), body.get("wait", 20),
+                                    account=body.get("account"))
             if result.get("riot_id"):
                 result["player"] = next((p["player"] for p in self.cams.publishers(self.cam_players())
                                          if p["id"] == body.get("id")), None)
