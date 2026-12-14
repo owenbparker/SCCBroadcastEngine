@@ -1024,7 +1024,7 @@ class TeamsTests(unittest.TestCase):
             n = teams.import_csv("Team,Abbreviation,Logo,Color\nSt. Clair Saints,SCC,saints.png,0b6b3a\nGeorge Mason,GMU,https://x/gmu.png,#123456\n,,,\n")
             self.assertEqual(n, 2)
             self.assertEqual(teams.find("scc"), {"name": "St. Clair Saints", "short": "SCC", "logo": "library/teams/saints.png", "color": "#0b6b3a",
-                                                  "game": "", "players": []})
+                                                  "game": "", "overlay": "", "color2": "", "players": []})
             self.assertEqual(teams.find("george mason")["logo"], "https://x/gmu.png")
             teams.import_csv("Name,Short name\nSt. Clair Saints,SAINTS\n")      # updates, keeps the rest
             again = Teams(tmp)                                                   # (read back from the CSV)

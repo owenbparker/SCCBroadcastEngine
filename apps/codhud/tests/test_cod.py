@@ -419,6 +419,22 @@ class ObserverClientTests(unittest.TestCase):
                 app.stop()
 
 
+class CamNamesTests(unittest.TestCase):
+    def test_player_cam_lists_names_to_tap(self):
+        """Player Cam lists the roster's in-game names, then names read off the scoreboard, once each."""
+        from codhud.app import HudApp
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Config(os.path.join(tmp, "config.json"))
+            app = HudApp(cfg, demo=True)
+            try:
+                app.roster = {"left": {"members": [{"ign": "Scump"}, {"ign": ""}]}, "right": {"members": [{"ign": "Simp"}]}}
+                app.players = lambda: [{"team": "left", "name": "SCUMP"}, {"team": "right", "name": "aBeZy"}, {"team": "right", "name": ""}]
+                names = [n["name"] for n in app.cam_post("/api/cam/poll", {"id": "cam1", "riot_id": "", "wait": 0})["names"]]
+                self.assertEqual(names, ["Scump", "Simp", "aBeZy"])
+            finally:
+                app.stop()
+
+
 class ServerTests(unittest.TestCase):
     def test_overlay_stream_and_settings(self):
         from codhud.app import HudApp, start

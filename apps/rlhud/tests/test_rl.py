@@ -489,6 +489,23 @@ class LookAndCamTests(unittest.TestCase):
         hub.poll("cam1", "Atomic", "C615", wait=0)
         self.assertEqual(hub.publishers(players)[0]["player"]["name"], "ATOMIC")
 
+    def test_cams_match_by_account_first(self):
+        # Player Cam found the player's Epic account: it wins over a name
+        # that's spelt differently (or another player's name).
+        from rlhud.cams import CamHub, clean_account
+        players = [{"team": 0, "slot": 1, "name": "DRALII", "also": [""], "id": "Epic|abc123|0"},
+                   {"team": 1, "slot": 1, "name": "ATOMIC", "also": [""], "id": "Steam|76561198000000002|0"}]
+        hub = CamHub()
+        hub.poll("cam1", "Dralii (old name)", "C615", wait=0, account="Epic|ABC123|0")
+        hub.poll("cam2", "Atomic", "C615", wait=0, account="not an account")
+        pubs = {p["id"]: p for p in hub.publishers(players)}
+        self.assertEqual(pubs["cam1"]["player"]["name"], "DRALII")
+        self.assertEqual((pubs["cam2"]["player"]["name"], pubs["cam2"]["account"]), ("ATOMIC", ""))
+        self.assertEqual(hub.all_cams(players)[0]["player"]["name"], "DRALII")
+        self.assertEqual((clean_account("Steam|76561198000000002|0"), clean_account("x|y")), ("Steam|76561198000000002|0", ""))
+        hub.poll("cam1", "", wait=0)   # (leaving)
+        self.assertEqual(len(hub.publishers(players)), 1)
+
     def test_spectated_fields_and_cam(self):
         from rlhud.app import HudApp
         with tempfile.TemporaryDirectory() as tmp:

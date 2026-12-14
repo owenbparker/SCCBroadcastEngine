@@ -188,7 +188,17 @@
     m = /^([^!]+)!(.+)$/.exec(t);
     if (m) {
       const name = Object.keys(ctx.tables).find(k => k.toLowerCase() === m[1].trim().toLowerCase());
-      return name ? GFX.lookup(ctx.tables[name], m[2]) : "";
+      if (!name) return "";
+      // A team's colour in a graphic set to that team's secondary colour
+      // (Control's Team colours: {{Global!Left color@<graphic id>}}, see teamColoured).
+      const tc = /^\s*(left|right) colou?r@(.+)$/i.exec(m[2]);
+      if (tc) {
+        const side = tc[1].toLowerCase(), pick = (ctx.tables["Team colours"] || []).find(r => r[0] === tc[2].trim());
+        const second = pick && pick[side === "left" ? 1 : 2] === "secondary";
+        const S = side === "left" ? "Left" : "Right";
+        return (second && GFX.lookup(ctx.tables[name], S + " secondary color")) || GFX.lookup(ctx.tables[name], S + " color");
+      }
+      return GFX.lookup(ctx.tables[name], m[2]);
     }
     return "{{" + t + "}}";
   }
@@ -2014,10 +2024,42 @@
     return outer;
   }
 
+  // Each team's colour in a graphic ({{Global!Left color}}, {{Desk!Right color}})
+  // is its primary or its secondary colour, as picked for that graphic in
+  // Control (Global's "Team colours" table, by graphic id): the graphic's
+  // layers ask for {{Global!Left color@<id>}}, which token() looks up. Not in
+  // Composer (the design as it is).
+  const TEAM_COLOUR = /\{\{\s*(Global|Desk)\s*!\s*(Left|Right) colou?r\s*\}\}/gi;
+  const teamColouredCache = new WeakMap();
+  GFX.teamColoured = function (comp) {
+    if (!comp || !comp.id || !Array.isArray(comp.layers)) return comp;
+    const hit = teamColouredCache.get(comp);
+    if (hit) return hit;
+    const id = String(comp.id);
+    const swap = v => typeof v === "string" ? v.replace(TEAM_COLOUR, (_, src, side) => `{{${src}!${side} color@${id}}}`)
+      : Array.isArray(v) ? v.map(swap) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, swap(x)])) : v;
+    let out = comp;
+    const text = JSON.stringify(comp.layers);
+    TEAM_COLOUR.lastIndex = 0;
+    if (TEAM_COLOUR.test(text) || comp.layers.some(l => l.type === "gameflow")) {
+      TEAM_COLOUR.lastIndex = 0;
+      out = Object.assign({}, comp, { layers: comp.layers.map(l => {
+        const n = swap(l);
+        // (Game flow's own default colours are the teams')
+        if (l.type === "gameflow") { n.leftColor = n.leftColor || `{{Global!Left color@${id}}}`; n.rightColor = n.rightColor || `{{Global!Right color@${id}}}`; }
+        return n;
+      }) });
+    }
+    TEAM_COLOUR.lastIndex = 0;
+    teamColouredCache.set(comp, out);
+    return out;
+  };
+
   // A graphic's element. opts: {still: no playing media (thumbnails),
   // muted, showHidden: include hidden layers (Composer)}.
   GFX.buildComp = function (comp, values, opts) {
     opts = opts || {};
+    if (!opts.showHidden) comp = GFX.teamColoured(comp);
     const root = el("div", "gfx-comp");
     root.dataset.comp = comp.id;
     root.style.zIndex = 10 + (comp.layer || 0);
@@ -2038,6 +2080,7 @@
   // only the layers that change are rebuilt.
   GFX.updateComp = function (root, comp, values) {
     const opts = root._opts || {};
+    if (!opts.showHidden) comp = GFX.teamColoured(comp);
     const existing = new Map([...root.children].map(c => [c.dataset.id, c]));
     const wanted = (comp.layers || []).filter(l => l.visible !== false || opts.showHidden);
     let prev = null;

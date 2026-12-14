@@ -97,6 +97,9 @@ DEFAULTS = {
     # SCC 2027: the text in the top right strip ("" = the GFX Engine's
     # event and stage, e.g. "AURORA SERIES | PLAYOFFS").
     "event_text": "",
+    # SCC 2027: the GFX Engine's Global tournament logo (assets/logos/...),
+    # under the text in the drop-down box below the top bar.
+    "tournament_logo": "",
     # Timeout diamonds under the score; keep the scoreboard overlay on screen.
     # SCC 2027: listen_in "left" / "right" puts that team's cams up
     # (Listen In); ace: the Ace graphic plays when a player gets all five.

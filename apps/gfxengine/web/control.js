@@ -416,6 +416,8 @@ $("#update-back").addEventListener("click", e => {
     const caster = comp.layers.some(l => /Global!Caster/i.test(l.move || ""));
     const textColours = comp.layers.some(l => /\{\{\s*Global!Text (primary|secondary)\s*\}\}/i.test(l.color || ""));
     const pics = comp.layers.some(l => /\{\{\s*Stats!.*(headshot|champion)\}\}/i.test(l.src || ""));
+    // (a graphic with a team's colour in it: Primary or Secondary for each team)
+    const teamCol = comp.layers.some(l => l.type === "gameflow" || /\{\{\s*(Global|Desk)\s*!\s*(Left|Right) colou?r\s*\}\}/i.test(JSON.stringify(l)));
     const uses = re => comp.layers.some(l => re.test((l.text || "") + (l.src || "") + (l.show || "")));
     const bugLoop = uses(/\{\{\s*Global!Bug loop\s*\}\}/i);
     const eafc = uses(/\{\{\s*EA FC HUD!/i);   // (the EAFC overlay's player cams: HALF TIME)
@@ -423,8 +425,8 @@ $("#update-back").addEventListener("click", e => {
     const spot = uses(/\{\{\s*Spotlight!(?!(Left|Right) solo|Cam |Pitch )/i), camSide = uses(/\{\{\s*Spotlight!Cam /i), h2h = uses(/\{\{\s*Head to head!/i), past = uses(/\{\{\s*Results!/i);
     // (Player stats has its own setting: its picture is the MVP's)
     const picsPage = comp.layers.some(l => /\{\{\s*Stats!MVP (headshot|champion)\}\}/i.test(l.src || "")) ? "player" : "team";
-    const extras = () => [comp.hud ? hudField(s, comp) : null, caster ? casterField(s) : null, roster ? rosterField(s, opponent, past) : null, desk ? deskField(s) : null, spot ? spotlightField(s) : null, camSide ? camSideField(s) : null, eafc ? eafcField(s) : null, bugLoop ? bugLoopField(s) : null, h2h ? h2hField(s) : null, mvp ? mvpField(s) : null, pics ? picturesField(s, picsPage) : null, clock ? clockField(s) : null, timer ? timerField(s) : null, bracket ? sizeField(s) : null, sched ? countField(s) : null, standing ? standingsField(s) : null, textColours ? textColoursField(s) : null].filter(Boolean);
-    const sig = JSON.stringify([comp.id, fields.map(f => [f.field, f.type]), App.assetsRev, bracket, sched, standing, clock, timer, roster, mvp, caster, pics, picsPage, textColours, spot, camSide, h2h, past, bugLoop, desk,
+    const extras = () => [comp.hud ? hudField(s, comp) : null, caster ? casterField(s) : null, roster ? rosterField(s, opponent, past) : null, desk ? deskField(s) : null, spot ? spotlightField(s) : null, camSide ? camSideField(s) : null, eafc ? eafcField(s) : null, bugLoop ? bugLoopField(s) : null, h2h ? h2hField(s) : null, mvp ? mvpField(s) : null, pics ? picturesField(s, picsPage) : null, teamCol ? teamColourField(s, comp) : null, clock ? clockField(s) : null, timer ? timerField(s) : null, bracket ? sizeField(s) : null, sched ? countField(s) : null, standing ? standingsField(s) : null, textColours ? textColoursField(s) : null].filter(Boolean);
+    const sig = JSON.stringify([comp.id, fields.map(f => [f.field, f.type]), App.assetsRev, bracket, sched, standing, clock, timer, roster, mvp, caster, pics, picsPage, teamCol, textColours, spot, camSide, h2h, past, bugLoop, desk,
       Object.keys(s.data.feeds || {}), (s.data.tables.Global || []).map(r => r[0]),
       comp.hud ? JSON.stringify(s.data.feeds[comp.hud.split("/")[0]] && s.data.feeds[comp.hud.split("/")[0]].unreachable) : "",
       eafc ? JSON.stringify([s.data.tables["EA FC HUD"] || [], (s.data.feeds || {})["EA FC HUD"] || null].map(x => x && x.age !== undefined ? x.from : x)) : ""]);
@@ -652,6 +654,21 @@ $("#update-back").addEventListener("click", e => {
       h("label", {}, "Player pictures", h("span", { class: "kind" }, page === "player" ? "player stats" : "team stats")),
       h("div", { class: "row-gap" }, pick("left"), pick("right")),
       h("div", { class: "resolved" }, "Headshots come from the Teams tab; champions (League), agents (VALORANT) and heroes (Overwatch) from the game. Only " + (page === "player" ? "Player stats" : "Team stats") + " follows this."));
+    markSize(el, s);
+    return el;
+  }
+  // A graphic with the teams' colours in it: each team's Colour (primary) or
+  // its Secondary colour (both from the Teams tab), for this graphic only.
+  function teamColourField(s, comp) {
+    const set = (side, v) => api("/api/global", { global: { team_colours: { [comp.id]: { [side]: v } } } });
+    const pick = side => h("label", { class: "swatch" }, h("span", { class: "tcol-dot", "data-k": "tcol-dot-" + side }),
+      h("span", { "data-k": "tcol-name-" + side }, side === "left" ? "Left team" : "Right team"),
+      h("select", { "data-k": "tcol-" + side, onchange: e => set(side, e.target.value) },
+        h("option", { value: "primary" }, "Primary colour"), h("option", { value: "secondary" }, "Secondary colour")));
+    const el = h("div", { class: "field caster-field team-colour-field", "data-comp": comp.id },
+      h("label", {}, "Team colours", h("span", { class: "kind" }, "this graphic")),
+      h("div", { class: "row-gap" }, pick("left"), pick("right")),
+      h("div", { class: "resolved" }, "Each team's Colour or Secondary colour from the Teams tab (no secondary colour: the Colour). Only this graphic follows this."));
     markSize(el, s);
     return el;
   }
@@ -939,6 +956,19 @@ $("#update-back").addEventListener("click", e => {
                           ["text-primary", (s.global.text || {}).primary || "#ffffff"], ["text-secondary", (s.global.text || {}).secondary || "#ffc52a"]]) {
       const inp = el.querySelector(`[data-k=${k}]`);
       if (inp && document.activeElement !== inp) inp.value = v;
+    }
+    const tcf = el.matches && el.matches(".team-colour-field") ? el : el.querySelector(".team-colour-field");
+    if (tcf) {
+      const picked = (s.global.team_colours || {})[tcf.dataset.comp] || {};
+      const G = Object.fromEntries((s.data.tables.Global || []).slice(1));
+      for (const side of ["left", "right"]) {
+        const sel = tcf.querySelector(`[data-k=tcol-${side}]`), S = side === "left" ? "Left" : "Right";
+        if (sel && document.activeElement !== sel) sel.value = picked[side] === "secondary" ? "secondary" : "primary";
+        const nm = tcf.querySelector(`[data-k=tcol-name-${side}]`);
+        if (nm) nm.textContent = (s.global[side] || {}).name || `${S} team`;
+        const dot = tcf.querySelector(`[data-k=tcol-dot-${side}]`);
+        if (dot && sel) dot.style.background = (sel.value === "secondary" ? G[S + " secondary color"] : G[S + " color"]) || "transparent";
+      }
     }
     for (const side of ["left", "right"]) {
       const sel = el.querySelector(`[data-k=pic-${side}]`);

@@ -9,7 +9,9 @@ A player's cam can also be a link (a VDO.Ninja view link, say) typed in the
 control panel beside their in-game name; a link takes over from their
 Player Cam.
 
-A cam is matched to a player in the match by name (the game's own name, or
+A cam is matched to a player in the match by their account first (Player
+Cam finds the Epic / Steam account playing on its PC and sends it as the
+Stats API writes it, "Epic|<id>|0"), then by name (the game's own name, or
 the name the HUD shows them as), and the overlay shows the cam of the
 player the observer is spectating.
 
@@ -42,11 +44,30 @@ def clean_cam_name(text):
     return name
 
 
-def match_players(cam_names, players):
+def clean_account(text):
+    """A player's account as the Stats API writes it ("Epic|<id>|0",
+    "Steam|<steamid64>|0"); "" when it isn't one."""
+    text = str(text or "").strip()
+    return text if re.fullmatch(r"(?i)(epic|steam)\|[0-9a-z]{1,64}\|\d{1,2}", text) else ""
+
+
+def match_players(cam_names, players, accounts=None):
     """{cam name: {"team", "slot", "name"}} for the cams that are a player in
-    the match. players: [{"team": 0|1, "slot": 1.., "name", "also": [names]}]."""
+    the match. players: [{"team": 0|1, "slot": 1.., "name", "also": [names],
+    "id": their account}]; accounts: {cam name: account} (matched first)."""
     out, taken = {}, set()
+    for cam, account in (accounts or {}).items():
+        if not account or cam not in cam_names:
+            continue
+        for p in players:
+            k = (p.get("team"), p.get("slot"))
+            if k not in taken and str(p.get("id") or "").lower() == account.lower():
+                out[cam] = {"team": p["team"], "slot": p["slot"], "name": p.get("name")}
+                taken.add(k)
+                break
     for cam in cam_names:
+        if cam in out:
+            continue
         key = normalise(cam)
         if not key:
             continue
@@ -105,8 +126,9 @@ class CamHub:
         self._seen = {}        # peer id -> last poll
         self._name = {}        # publisher id -> the player's in-game name
         self._label = {}       # publisher id -> camera name
+        self._account = {}     # publisher id -> the player's account ("Epic|...|0"), when Player Cam found it
 
-    def poll(self, peer, name=None, label=None, wait=LONG_POLL):
+    def poll(self, peer, name=None, label=None, wait=LONG_POLL, account=None):
         """A cam or overlay checking in; waits up to `wait` seconds for
         messages. A cam passes its player's name ("" when it leaves)."""
         if not peer or len(peer) > 64:
@@ -126,8 +148,13 @@ class CamHub:
                         + (f" ({label})" if label and who else ""))
                 if who:
                     self._name[peer] = who
+                    if clean_account(account):
+                        self._account[peer] = clean_account(account)
+                    else:
+                        self._account.pop(peer, None)
                 else:
                     self._name.pop(peer, None)
+                    self._account.pop(peer, None)
                 if label is not None:
                     self._label[peer] = str(label)[:60]
                 elif not who:
@@ -156,7 +183,7 @@ class CamHub:
         self._seen[peer] = now
         for p, t in list(self._seen.items()):
             if now - t > GONE_AFTER:
-                for d in (self._seen, self._inbox, self._label):
+                for d in (self._seen, self._inbox, self._label, self._account):
                     d.pop(p, None)
                 who = self._name.pop(p, None)
                 if who:
@@ -169,7 +196,8 @@ class CamHub:
             now = time.time()
             live = [(p, self._name.get(p, ""), label) for p, label in self._label.items()
                     if now - self._seen.get(p, 0) < GONE_AFTER]
-        matched = match_players([n for _, n, _ in live if n], players)
+            accounts = {self._name[p]: a for p, a in self._account.items() if p in self._name}
+        matched = match_players([n for _, n, _ in live if n], players, accounts)
         return [{"id": p, "riot_id": n, "label": label, "player": matched.get(n)} for p, n, label in live]
 
     def publishers(self, players=()):
@@ -178,5 +206,7 @@ class CamHub:
             now = time.time()
             live = [(p, n) for p, n in self._name.items() if now - self._seen.get(p, 0) < GONE_AFTER]
             labels = dict(self._label)
-        matched = match_players([n for _, n in live], players)
-        return [{"id": p, "riot_id": n, "label": labels.get(p, ""), "player": matched.get(n)} for p, n in live]
+            accounts = {self._name[p]: a for p, a in self._account.items() if p in self._name}
+        matched = match_players([n for _, n in live], players, accounts)
+        return [{"id": p, "riot_id": n, "label": labels.get(p, ""), "account": accounts.get(n, ""),
+                 "player": matched.get(n)} for p, n in live]
