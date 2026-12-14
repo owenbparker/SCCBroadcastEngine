@@ -385,7 +385,8 @@
     ["Logos", [
       ["Left team logo", "image", pictureOf("{{Global!Left logo}}", 240, 240)],
       ["Right team logo", "image", pictureOf("{{Global!Right logo}}", 240, 240)],
-      ["Tournament logo", "image", pictureOf("{{Global!Tournament logo}}", 260, 260)],
+      ["Tournament logo (1:1)", "image", pictureOf("{{Global!Tournament logo}}", 260, 260)],
+      ["Tournament logo (wide)", "image", pictureOf("{{Global!Tournament logo wide}}", 520, 160)],
       ["Sponsors (in turn)", "image", Object.assign(pictureOf("{{Sponsors}}", 320, 120), { timer: false })]]],
     ["Teams", [
       ["Left team name", "text", textOf("{{Global!Left name}}")],
@@ -1025,7 +1026,7 @@
     const list = App.assets.filter(a => kinds.includes(a.kind));
     // Pictures and the loop can follow the global configuration.
     const linked = kind === "image" ? [["{{Global!Left logo}}", "Left team's logo"], ["{{Global!Right logo}}", "Right team's logo"],
-      ["{{Global!Tournament logo}}", "Tournament logo"], ["{{Sponsors}}", "Sponsors (in turn)"]]
+      ["{{Global!Tournament logo}}", "Tournament logo (1:1)"], ["{{Global!Tournament logo wide}}", "Tournament logo (wide)"], ["{{Sponsors}}", "Sponsors (in turn)"]]
       : kind === "video" ? [["{{Global!BG loop}}", "Background loop"]] : [];
     // A box to type in or pick from: the global configuration, every picture the
     // engine has (the lineup's headshots, team logos, flags, agents...), the

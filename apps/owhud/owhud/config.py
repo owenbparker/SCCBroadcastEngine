@@ -46,6 +46,11 @@ DEFAULTS = {
     # The logo in the middle of SCC 3 and at the top of the map bans; none
     # shows the St. Clair Saints logo.
     "tournament_logo": "",
+    # The GFX Engine's wide tournament logo (logos with text beside them), and
+    # which one each graphic shows: "square" (the 1:1 one) or "wide" (the wide
+    # one; the 1:1 one if there's none).
+    "tournament_logo_wide": "",
+    "tournament_logo_kinds": {"overlay": "square", "mapbans": "square"},
     # The line under it on the map bans (e.g. "NACE VARSITY - WEEK 1").
     "info": "",
     # Map bans (see owhud/maps.py).

@@ -144,7 +144,7 @@
       setText(`name-${s}`, t.name); setText(`rec-${s}`, v.show.records === false ? "" : t.record); setText(`score-${s}`, t.score);
       setSrc(`logo-${s}`, t.logo);
     }
-    setSrc("tlogo", v.logo);
+    setSrc("tlogo", v.mapbans_logo || v.logo);
     setText("info", v.info || "");
     // The pool, a column per mode.
     const rows = Math.max(3, ...v.columns.map(c => c.maps.length));

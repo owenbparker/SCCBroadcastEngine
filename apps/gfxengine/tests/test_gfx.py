@@ -932,6 +932,54 @@ class SavedTournamentTests(unittest.TestCase):
         self.addCleanup(engine.beacon.stop)
         return engine
 
+    def test_tournament_logos_square_and_wide(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        engine = self._engine(tmp)
+        png = io.BytesIO()
+        Image.new("RGBA", (40, 10), (255, 0, 0, 255)).save(png, "PNG")
+        rows = lambda: dict(r[:2] for r in engine.data_snapshot()["tables"]["Global"])
+        # Only a wide logo: both rows show it (the 1:1 one stands in, and the other way round).
+        engine.save_global_logo("tournament_wide", "wide.png", png.getvalue())
+        wide = engine.global_config()["tournament_logo_wide"]
+        self.assertTrue(wide.startswith("assets/logos/"))
+        self.assertEqual(engine.global_config()["tournament_logo"], "")
+        self.assertEqual((rows()["Tournament logo"], rows()["Tournament logo wide"]), (wide, wide))
+        # Both: each its own.
+        engine.save_global_logo("tournament", "square.png", png.getvalue())
+        square = engine.global_config()["tournament_logo"]
+        self.assertEqual((rows()["Tournament logo"], rows()["Tournament logo wide"]), (square, wide))
+        # The open tournament keeps both; a new one starts with neither; switching back brings them back.
+        first = engine.tournaments_info()["active"]
+        t = next(x for x in engine.tournaments_info()["tournaments"] if x["id"] == first)
+        self.assertEqual((t["logo_square"], t["logo_wide"]), (square, wide))
+        engine.new_tournament("Other")
+        g = engine.global_config()
+        self.assertEqual((g["tournament_logo"], g["tournament_logo_wide"]), ("", ""))
+        # (a logo for a tournament that isn't open: its own data only)
+        info = engine.tournament_logo(first, "w2.png", png.getvalue(), wide=True)
+        w2 = next(x for x in info["tournaments"] if x["id"] == first)["logo_wide"]
+        self.assertNotEqual(w2, wide)
+        self.assertEqual(engine.global_config()["tournament_logo_wide"], "")
+        engine.open_tournament(first)
+        g = engine.global_config()
+        self.assertEqual((g["tournament_logo"], g["tournament_logo_wide"]), (square, w2))
+        # A graphic's tournament logo: 1:1 <-> wide, the rest of the layer as it was.
+        comp = engine.ws.add_comp({"name": "T", "layers": [
+            {"id": "a", "type": "image", "src": "{{Global!Tournament logo}}"},
+            {"id": "b", "type": "image", "src": "{{Global!Left logo}}"}]})
+        from gfxengine.project import tournament_logo_kind
+        self.assertEqual(tournament_logo_kind(engine.ws.comp(comp["id"])), "square")
+        c = engine.ws.set_tournament_logo(comp["id"], True)
+        self.assertEqual([l["src"] for l in c["layers"]], ["{{Global!Tournament logo wide}}", "{{Global!Left logo}}"])
+        self.assertEqual(tournament_logo_kind(c), "wide")
+        c = engine.ws.set_tournament_logo(comp["id"], False)
+        self.assertEqual(c["layers"][0]["src"], "{{Global!Tournament logo}}")
+        # Saved with the workspace.
+        engine.ws.close()
+        g = self._engine(tmp).global_config()
+        self.assertEqual((g["tournament_logo"], g["tournament_logo_wide"]), (square, w2))
+
     def test_old_workspace_becomes_a_tournament_and_switching_swaps_the_data(self):
         tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, tmp, True)

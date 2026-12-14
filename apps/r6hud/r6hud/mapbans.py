@@ -41,6 +41,7 @@ import os
 import re
 
 from .config import DATA_DIR, WEB_DIR
+from .enginelink import tournament_logo_of
 
 # Every 5v5 map a pool can have (Ubisoft's maps page).
 ALL_MAPS = ["Bank", "Border", "Calypso Casino", "Chalet", "Clubhouse", "Coastline", "Consulate", "Fortress",
@@ -198,7 +199,7 @@ def view(cfg, bo, primary="#E4002B", secondary="#120C0F"):
         x["art"] = art_url(x["map"]) if x["map"] else ""
     cur = next((m["n"] for m in ms if not m["done"]), None)
     return {"format": n, "teams": teams, "team_a": team_a(cfg), "steps": st, "maps": ms, "current": cur,
-            "primary": primary, "secondary": secondary, "tournament_logo": (cfg.get("map_bans") or {}).get("tournament_logo") or ""}
+            "primary": primary, "secondary": secondary, "tournament_logo": tournament_logo_of(cfg.get("map_bans"), "square")}
 
 
 def panel(cfg):

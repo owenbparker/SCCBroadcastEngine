@@ -25,7 +25,7 @@ from .cams import cam_links
 from .config import DATA_DIR, DEFAULTS, LOGO_DIR, WEB_DIR
 from hudbuilder import embed as hud_builder
 from hudbuilder import hudedit   # (HUD Builder > Game HUDs: changes saved over this HUD's pages)
-from .enginelink import EngineLink, _get, _post, for_hud, save_logo_bytes
+from .enginelink import EngineLink, _get, _post, for_hud, save_logo_bytes, take_tournament_logos, tournament_logo_of
 from .log import log, since
 from .names import same_player
 from .scanner import Hub, Scanner
@@ -164,7 +164,8 @@ class HudApp:
         self._applied = {"left_logo_url": self._applied.get("right_logo_url"),
                          "right_logo_url": self._applied.get("left_logo_url"),
                          "sponsors": self._applied.get("sponsors"),
-                         "tournament_logo_url": self._applied.get("tournament_logo_url")}
+                         "tournament_logo_url": self._applied.get("tournament_logo_url"),
+                         "tournament_logo_wide_url": self._applied.get("tournament_logo_wide_url")}
         self.roster = {"left": self.roster.get("right"), "right": self.roster.get("left")}
         self.changed_match({"left": m["right"], "right": m["left"]})
         g = cfg["game"]
@@ -396,7 +397,7 @@ class HudApp:
                 "event": cfg.get("event") or "", "timer_on": bool(cfg["reader"].get("timer_on")),
                 "game": self.game_state(cfg), "maps": mapbans.maps(cfg, bo) if cfg["overlay"].get("maps", True) else [],
                 "art": {m["map"]: mapbans.art_url(m["map"]) for m in mapbans.maps(cfg, bo) if m["map"]},
-                "tournament_logo": (cfg.get("map_bans") or {}).get("tournament_logo") or ""}
+                "tournament_logo": tournament_logo_of(cfg.get("map_bans"), (cfg.get("tournament_logo_kinds") or {}).get("topbar"))}
 
     def stats_view(self):
         """The stats, map by map and over the series, with each player's EPS,
@@ -446,7 +447,7 @@ class HudApp:
                           for side in SIDES},
                 "maps": maps, "series": v["series"], "ops_secs": v["ops_secs"], "event": cfg.get("event") or "",
                 "primary": primary_colour(cfg), "secondary": secondary_colour(cfg),
-                "tournament_logo": (cfg.get("map_bans") or {}).get("tournament_logo") or ""}
+                "tournament_logo": tournament_logo_of(cfg.get("map_bans"), "square")}
 
     def logos(self):
         """The team logos to pick from: the bundled ones and those added here."""
@@ -568,16 +569,12 @@ class HudApp:
                 self.config.set(f"overlay.{ours}", c)
                 done.append(f"{'primary' if key == 'accent' else 'secondary'} colour {c}")
         # The tournament logo: the top bar's left end, and the map bans board's.
-        turl = g.get("tournament_logo_url") or ""
-        if turl and (force or turl != self._applied.get("tournament_logo_url")):
-            try:
-                name = save_logo_bytes(LOGO_DIR, "engine-tournament", fetch(turl))
-                self._applied["tournament_logo_url"] = turl
-                if f"logos/{name}" != (cfg.get("map_bans") or {}).get("tournament_logo"):
-                    self.config.set("map_bans.tournament_logo", f"logos/{name}")
-                    done.append("tournament logo")
-            except Exception as e:
-                log(f"Couldn't fetch the tournament logo from the GFX Engine: {e}", "warn")
+        # (the 1:1 one and the wide one: each graphic shows the one picked for it)
+        tl = take_tournament_logos(g, fetch, LOGO_DIR, self._applied, cfg.get("map_bans") or {}, force, log)
+        for k, v in tl.items():
+            self.config.set(f"map_bans.{k}", v)
+        if tl:
+            done.append("tournament logo")
         sponsors = [sp for sp in g.get("sponsors") or [] if sp.get("logo_url")]
         key = json.dumps([[sp["logo_url"], sp.get("secs")] for sp in sponsors])
         if force or key != self._applied.get("sponsors"):

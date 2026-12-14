@@ -608,14 +608,16 @@ class Engine:
             self.ws.set_global(self.global_config(), t)
         return self.tournaments_info()
 
-    def tournament_logo(self, tid, filename, blob):
-        """A saved tournament's logo (the open one's is Global's tournament logo)."""
+    def tournament_logo(self, tid, filename, blob, wide=False):
+        """A saved tournament's 1:1 logo, or its wide one (the open one's are
+        Global's tournament logos)."""
+        key = "tournament_logo_wide" if wide else "tournament_logo"
         with self.ws.lock:
             t = self._tournaments()
             if not tournaments.find(t, tid):
                 raise KeyError("No such tournament")
             if tid == t["active"]:
-                self.save_global_logo("tournament", filename, blob)
+                self.save_global_logo("tournament_wide" if wide else "tournament", filename, blob)
                 return self.tournaments_info()
         ext = os.path.splitext(filename or "")[1].lower()
         if ext not in (".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif"):
@@ -629,7 +631,7 @@ class Engine:
             t = self._tournaments()
             x = tournaments.find(t, tid)
             if x:
-                x["data"]["tournament_logo"] = rel
+                x["data"][key] = rel
                 x["updated"] = time.time()
                 self.ws.set_global(self.global_config(), t)
         return self.tournaments_info()
@@ -645,10 +647,10 @@ class Engine:
 
     def save_global_logo(self, side, filename, blob):
         """A picture for Global: a team's logo ("left", "right"), the tournament's
-        logo ("tournament"), the game's logo ("game"), one more sponsor ("sponsor") or the background loop
+        1:1 logo ("tournament") or wide logo ("tournament_wide"), the game's logo ("game"), one more sponsor ("sponsor") or the background loop
         ("bgloop", a video)."""
-        if side not in ("left", "right", "tournament", "game", "sponsor", "bgloop"):
-            raise ValueError("left, right, tournament, game, sponsor or bgloop")
+        if side not in ("left", "right", "tournament", "tournament_wide", "game", "sponsor", "bgloop"):
+            raise ValueError("left, right, tournament, tournament_wide, game, sponsor or bgloop")
         ext = os.path.splitext(filename or "")[1].lower()
         if side == "bgloop":
             if ext not in (".mp4", ".webm", ".mov", ".m4v", ".avi", ".mkv", ".mxf"):
@@ -685,6 +687,8 @@ class Engine:
         self.assets_rev += 1
         if side == "tournament":
             return self.set_global({"tournament_logo": rel})
+        if side == "tournament_wide":
+            return self.set_global({"tournament_logo_wide": rel})
         if side == "game":
             return self.set_global({"game_logo": rel})
         if side == "sponsor":
@@ -1484,9 +1488,11 @@ def make_handler(engine):
                     for p in g[side]["players"]:
                         p["photo_url"] = (f"http://{host}/{quote(p['photo'])}" if p["photo"] and not re.match(r"https?://", p["photo"])
                                           else p["photo"])
-                logo = g["tournament_logo"]
-                g["tournament_logo_url"] = (f"http://{host}/{quote(logo)}" if logo and not re.match(r"https?://", logo)
-                                            else logo)
+                # (the 1:1 and the wide logo, each the other when only one is set;
+                # each HUD shows the one its "Tournament logo" choice says)
+                square, wide = globalcfg.tournament_logos(g)
+                for key, logo in (("tournament_logo_url", square), ("tournament_logo_wide_url", wide)):
+                    g[key] = (f"http://{host}/{quote(logo)}" if logo and not re.match(r"https?://", logo) else logo)
                 for sp in g["sponsors"]:
                     # (white in HUDs' sponsor boxes too: the sponsor's own tick and Global's "White logos in footers")
                     sp["white"] = sp.get("white", True) is not False and g.get("footer_white", True) is not False
@@ -1656,7 +1662,8 @@ def make_handler(engine):
                     if length > 30 << 20:
                         raise ValueError("That file is too big (30 MB at most)")
                     name = unquote(self.headers.get("X-Filename") or (q.get("name") or [""])[0])
-                    return self._json(engine.tournament_logo((q.get("id") or [""])[0], name, self.rfile.read(length)))
+                    return self._json(engine.tournament_logo((q.get("id") or [""])[0], name, self.rfile.read(length),
+                                                             (q.get("kind") or [""])[0] == "wide"))
                 if path in ("/api/workspaces/picture", "/api/global/logo"):
                     # (the picture's bytes are the body)
                     name = unquote(self.headers.get("X-Filename") or (q.get("name") or [""])[0])
@@ -1679,6 +1686,9 @@ def make_handler(engine):
                     result = {"comp": ws.add_comp(comp, after=body.get("after"))}
                 elif path == "/api/comp/save":
                     result = {"comp": ws.put_comp(body["comp"])}
+                elif path == "/api/comp/tlogo":
+                    # (Control's "Tournament logo" choice: the graphic's tournament logos 1:1 or wide)
+                    result = {"comp": ws.set_tournament_logo(body["id"], body.get("kind") == "wide")}
                 elif path == "/api/comp/duplicate":
                     result = {"comp": ws.duplicate_comp(body["id"])}
                 elif path == "/api/comp/casters":
