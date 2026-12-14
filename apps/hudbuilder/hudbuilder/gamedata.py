@@ -41,7 +41,8 @@ def _global():
         pips.append(_f(f"Game box {n}", f"series box {n} (shown when the series is long enough)", "toggle", 1 if n <= 2 else ""))
     match = [_f("Event", "event name", sample="SCC Championship", guide=True), _f("Stage", "stage", sample="Grand Final", guide=True),
              _f("Best of", "best of (3, 5...)", "number", 3), _f("Game", "game number", "number", 1),
-             _f("Tournament logo", "tournament logo", "image", guide=True), _f("Sponsor logo", "sponsor logo", "image")]
+             _f("Tournament logo", "tournament logo (1:1)", "image", guide=True),
+             _f("Tournament logo wide", "tournament logo (wide)", "image"), _f("Sponsor logo", "sponsor logo", "image")]
     return [("Teams", teams), ("Series boxes", pips), ("Event", match)]
 
 

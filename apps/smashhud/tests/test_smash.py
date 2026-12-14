@@ -204,6 +204,22 @@ class AppTest(unittest.TestCase):
         s = self.post("/api/logo", {})
         self.assertEqual(s["scoreboard"]["logo"], "assets/logo.png")
 
+    def test_engine_tournament_logos_square_and_wide(self):
+        # The engine's 1:1 and wide logos both come in; the scoreboard shows the one picked.
+        blobs = {"http://e/sq.png": b"\x89PNG square", "http://e/wide.png": b"\x89PNG wide"}
+        g = {"left": {}, "right": {}, "tournament_logo_url": "http://e/sq.png", "tournament_logo_wide_url": "http://e/wide.png"}
+        self.app._engine_apply_global(g, blobs.__getitem__)
+        cfg = self.app.config.get()
+        self.assertTrue(cfg["tournament_logo"].startswith("logos/engine-tournament-"))
+        self.assertTrue(cfg["tournament_logo_wide"].startswith("logos/engine-tournament-wide-"))
+        self.assertEqual(self.app.scoreboard()["logo"], cfg["tournament_logo"])
+        s = self.post("/api/config", {"tournament_logo_kinds": {"scoreboard": "wide"}})
+        self.assertEqual(s["scoreboard"]["logo"], cfg["tournament_logo_wide"])
+        # A logo of its own (chosen here) shows whichever is picked.
+        s = self.post("/api/logo", {})
+        self.assertEqual(s["scoreboard"]["logo"], "assets/logo.png")
+        self.post("/api/config", {"tournament_logo_kinds": {"scoreboard": "square"}})
+
     def test_reader_box(self):
         s = self.post("/api/reader/box", {"side": "left", "box": [0.5, 0.9, 0.3, 0.95]})
         self.assertEqual(s["config"]["reader"]["boxes"]["left"], [0.3, 0.9, 0.5, 0.95])

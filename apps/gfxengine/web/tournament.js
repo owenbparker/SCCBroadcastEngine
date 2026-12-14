@@ -562,17 +562,18 @@
     if (cur && confirm(`Delete the tournament "${cur.name}"? Its brackets, standings and schedule go with it.`))
       tnDo("/api/tournaments/delete", { id: cur.id }, "Tournament deleted");
   });
-  (function logoDrop() {
-    const el = $("#tn-logo");
+  // (its 1:1 logo and its wide one)
+  for (const el of [$("#tn-logo"), $("#tn-logo-wide")]) {
+    const wide = el.dataset.kind === "wide";
     const input = h("input", { type: "file", accept: "image/*", hidden: true,
       onchange: e => { const f = e.target.files[0]; e.target.value = ""; if (f) up(f); } });
     el.after(input);
-    const up = async f => { const cur = tnCur(); if (cur) { await postFile(`/api/tournaments/logo?id=${encodeURIComponent(cur.id)}`, f); toast("Tournament logo saved"); } };
+    const up = async f => { const cur = tnCur(); if (cur) { await postFile(`/api/tournaments/logo?id=${encodeURIComponent(cur.id)}${wide ? "&kind=wide" : ""}`, f); toast(`${wide ? "Wide" : "1:1"} tournament logo saved`); } };
     el.addEventListener("click", () => input.click());
     el.addEventListener("dragover", e => { e.preventDefault(); e.stopPropagation(); el.classList.add("over"); });
     el.addEventListener("dragleave", () => el.classList.remove("over"));
     el.addEventListener("drop", e => { e.preventDefault(); e.stopPropagation(); el.classList.remove("over"); const f = e.dataTransfer.files[0]; if (f) up(f); });
-  })();
+  }
   function renderSaved() {
     const info = tnInfo(), cur = tnCur(), sel = $("#tn-pick");
     const sig = JSON.stringify(info.tournaments.map(x => [x.id, x.name]));
@@ -583,9 +584,11 @@
     if (document.activeElement !== sel) sel.value = info.active;
     const name = $("#tn-rename");
     if (document.activeElement !== name && cur) name.value = cur.name;
-    const logo = cur ? pic(cur.logo) : "";
-    $("#tn-logo").classList.toggle("has", !!logo);
-    $("#tn-logo").style.backgroundImage = logo ? `url("${logo}")` : "";
+    for (const [id, key] of [["#tn-logo", "logo_square"], ["#tn-logo-wide", "logo_wide"]]) {
+      const logo = cur ? pic(cur[key] ?? (key === "logo_square" ? cur.logo : "")) : "";
+      $(id).classList.toggle("has", !!logo);
+      $(id).style.backgroundImage = logo ? `url("${logo}")` : "";
+    }
     $("#tn-del").disabled = info.tournaments.length < 2;
     if (tnActive !== null && tnActive !== info.active) {
       // (another tournament: its brackets and standings replace what was being edited here)

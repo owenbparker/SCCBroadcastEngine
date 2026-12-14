@@ -4,7 +4,7 @@ a crew can switch between events without typing them in again.
 
     {"active": "nace-fall",
      "list": [{"id": "nace-fall", "name": "NACE Fall", "updated": 1700000000.0,
-               "data": {"event", "tournament_logo", "tournament", "standings", "schedule", "results"}}, ...]}
+               "data": {"event", "tournament_logo", "tournament_logo_wide", "tournament", "standings", "schedule", "results"}}, ...]}
 
 Global stays what the graphics read: the active tournament's data is a copy
 of those Global keys, saved back into it whenever Global changes (Engine.
@@ -18,7 +18,10 @@ import time
 
 from . import results, schedule, standings, tournament
 
-KEYS = ("event", "tournament_logo", "tournament", "standings", "schedule", "results")
+# (tournament_logo: the 1:1 logo; tournament_logo_wide: the dynamic one, any
+# shape, e.g. the mark with the event's name beside it. Each stands in for the
+# other when only one is set: see globalcfg.tournament_logos.)
+KEYS = ("event", "tournament_logo", "tournament_logo_wide", "tournament", "standings", "schedule", "results")
 MAX = 100
 
 
@@ -31,7 +34,7 @@ def _slug(name, taken):
 
 
 def blank_data(name=""):
-    return {"event": name, "tournament_logo": "", "tournament": tournament.default(),
+    return {"event": name, "tournament_logo": "", "tournament_logo_wide": "", "tournament": tournament.default(),
             "standings": standings.default(), "schedule": schedule.default(), "results": results.default()}
 
 
@@ -44,6 +47,7 @@ def _clean_data(d, name):
     d = d if isinstance(d, dict) else {}
     return {"event": str(d.get("event") if d.get("event") is not None else name)[:200],
             "tournament_logo": str(d.get("tournament_logo") or "")[:300],
+            "tournament_logo_wide": str(d.get("tournament_logo_wide") or "")[:300],
             "tournament": tournament.clean(d.get("tournament")),
             "standings": standings.clean(d.get("standings")),
             "schedule": schedule.clean(d.get("schedule")),
@@ -119,7 +123,8 @@ def summary(t):
     for x in t["list"]:
         d = x["data"]
         top = d["tournament"]["top"]
-        out.append({"id": x["id"], "name": x["name"], "logo": d["tournament_logo"], "event": d["event"],
+        out.append({"id": x["id"], "name": x["name"], "logo": d["tournament_logo"] or d["tournament_logo_wide"],
+                    "logo_square": d["tournament_logo"], "logo_wide": d["tournament_logo_wide"], "event": d["event"],
                     "updated": x["updated"],
                     "teams": sum(1 for n in top["teams"][:top["size"]] if n),
                     "standings": sum(1 for s in d["standings"]["teams"] if s["name"]),
