@@ -538,12 +538,28 @@
   try { const bg = localStorage.getItem("gfx-canvas-bg"); if (bg) { $("#canvas-bg").value = bg; } } catch (e) { /* */ }
   canvas.className = "canvas " + $("#canvas-bg").value;
 
+  // A layer whose "Show when" isn't met right now is drawn here anyway (to be
+  // worked on) but is hidden on air: shown faded with a dashed outline, so it
+  // doesn't look like it should be on the output (owen 2026-12-15: map card
+  // logos showed here, not on air, as their map had no winner yet).
+  function markOffAir() {
+    if (!root || !comp) return;
+    for (const L of root.children) {
+      const l = L.dataset && L.dataset.id && layerById(L.dataset.id);
+      const off = !!(l && l.when && (Array.isArray(l.when) ? l.when : [l.when]).some(r => r && r.value) && !GFX.wanted(l));
+      L.classList.toggle("gfx-offair", off);
+      if (off) L.title = "Hidden on air now: its Show when isn't met"; else if (L.title) L.removeAttribute("title");
+    }
+  }
+  setInterval(markOffAir, 1000);
+
   function draw() {
     if (root) { GFX.destroy(root); root.remove(); root = null; }
     $("#canvas-name").textContent = comp ? comp.name : "";
     if (!comp) return;
     root = GFX.buildComp(comp, {}, { showHidden: true, muted: true });
     stage.appendChild(root);
+    markOffAir();
     drawSelection();
     settle();
   }
@@ -551,6 +567,7 @@
     if (!comp) return;
     if (!root) return draw();
     GFX.updateComp(root, comp, {});
+    markOffAir();
     $("#canvas-name").textContent = comp.name;
     drawSelection();
     settle();
