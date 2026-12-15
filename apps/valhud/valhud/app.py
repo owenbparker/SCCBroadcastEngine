@@ -830,7 +830,12 @@ class HudApp:
                             {"id": "scoreboard", "name": "Scoreboard", "path": "/scoreboard", "kind": "overlay"},
                             {"id": "map-bans-bo1", "name": "Map bans Bo1", "path": "/map-bans?bo=1", "kind": "board", "backdrop": True},
                             {"id": "map-bans-bo3", "name": "Map bans Bo3", "path": "/map-bans?bo=3", "kind": "board", "backdrop": True}]}
-        return {"fields": fields, "series": series, "hud": hud}
+        # The map bans set on the Map Bans page, for engine graphics built from
+        # them (the "VALORANT map bans" table): both vetoes, each map's picture
+        # at this HUD's /map-art/.
+        map_bans = {form: mapbans.steps(cfg, form) for form in ("bo1", "bo3")}
+        map_bans["team_a"] = mapbans.settings(cfg)[1]
+        return {"fields": fields, "series": series, "hud": hud, "map_bans": map_bans}
 
     def _engine_apply_global(self, g, fetch):
         """The GFX Engine's teams (names, short names, logos) and sponsors into the HUD."""
