@@ -818,6 +818,23 @@ class MapBansTableTests(unittest.TestCase):
         self.assertEqual(junk["bo3"][0], {"action": "ban", "team": "", "map": "bBindb", "side": "", "side_team": ""})
         self.assertIsNone(mapbans.clean("nope"))
 
+    def test_series_maps(self):
+        from gfxengine import mapbans
+        g = {"best_of": 3, "left": {"name": "Team Ruin", "short": "RUIN", "logo": "assets/ruin.png"},
+             "right": {"name": "Team Bar", "short": "BAR", "logo": "assets/bar.png"}}
+        raw = {"team_a": "left", "bo3": self.BO3, "current": 3,
+               "series": [{"name": "Corrode", "winner": "right", "score": {"left": 0, "right": 13}},
+                          {"name": "Sunset", "winner": "left", "score": {"left": 13, "right": 7}},
+                          {"name": "", "winner": "", "score": None}]}
+        r = dict(mapbans.rows({"map_bans": mapbans.clean(raw), "base": "http://pc:8788"}, g)[1:])
+        self.assertEqual((r["Series map 1 score"], r["Series map 1 label"], r["Series map 1 winner logo"]),
+                         ("0 - 13", "BAR WIN", "assets/bar.png"))
+        self.assertEqual((r["Series map 2 won"], r["Series map 2 next"], r["Series map 2 picture"]),
+                         ("1", "", "http://pc:8788/map-art/Sunset"))
+        # (not set on Series & maps yet: the veto's decider, up next)
+        self.assertEqual((r["Series map 3 caps"], r["Series map 3 label"], r["Series map 3 score"]), ("BIND", "NEXT", ""))
+        self.assertEqual((r["Series map 4"], r["Series map 5 label"]), ("", ""))
+
     def test_from_the_hud(self):
         from gfxengine import mapbans
         from gfxengine.app import Engine

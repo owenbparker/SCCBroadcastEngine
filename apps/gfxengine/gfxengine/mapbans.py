@@ -8,6 +8,9 @@ HUD's data, become the "VALORANT map bans" table, so a board made in Composer
     {{VALORANT map bans!Pick 1 picture}}   the picks only, in order
     {{VALORANT map bans!Decider map}}      the last map left
     {{VALORANT map bans!Map 3 side}}       the maps played: picks, then the decider
+    {{VALORANT map bans!Series map 1 score}}  the series' maps as played (Control >
+        Series & maps): name, caps, picture, score ("13 - 11"), score left/right,
+        winner (short), winner name, winner logo, won, next, label ("RUIN WIN" / "NEXT")
 
 Each has: map, map caps, action (BAN / PICK / DECIDER), label ("BAN SCC",
 "SCC PICK" or "DECIDER", with the team's short name), team, team short,
@@ -49,7 +52,23 @@ def clean(raw):
                 "side_team": s.get("side_team") if s.get("side_team") in SIDES else "",
             })
         out[form] = steps
+    series = []
+    for m in (raw.get("series") or [])[:5]:
+        m = m if isinstance(m, dict) else {}
+        sc = m.get("score") if isinstance(m.get("score"), dict) else {}
+        series.append({"name": re.sub(r"[^\w '\-]", "", str(m.get("name") or ""))[:30],
+                       "winner": m.get("winner") if m.get("winner") in SIDES else "",
+                       "score": [_num(sc.get("left")), _num(sc.get("right"))]})
+    out["series"] = series
+    try:
+        out["current"] = max(1, min(5, int(raw.get("current") or 1)))
+    except (TypeError, ValueError):
+        out["current"] = 1
     return out
+
+
+def _num(v):
+    return str(v) if isinstance(v, int) or (isinstance(v, str) and v.isdigit()) else ""
 
 
 def art_url(base, name):
@@ -106,4 +125,22 @@ def rows(feed, g):
     played = picks + [decider]
     for i in range(3):
         add(f"Map {i + 1}", played[i] if i < len(played) else blank)
+    # The series' maps as played (Control > Series & maps on the VALORANT HUD;
+    # the veto's maps until they're set there).
+    series = data.get("series") or []
+    for i in range(5):
+        m = series[i] if i < len(series) else {}
+        name = m.get("name") or (played[i]["map"] if i < len(played) else "")
+        won = m.get("winner") or ""
+        team = g.get(won) or {} if won else {}
+        score = m.get("score") or ["", ""]
+        nxt = not won and bool(name) and i + 1 == data.get("current", 1)
+        k = f"Series map {i + 1}"
+        out.extend([[k, name], [f"{k} caps", name.upper()], [f"{k} picture", art_url(base, name)],
+                    [f"{k} score", f"{score[0]} - {score[1]}" if score[0] and score[1] else ""],
+                    [f"{k} score left", score[0]], [f"{k} score right", score[1]],
+                    [f"{k} winner", team.get("short", "")], [f"{k} winner name", team.get("name", "")],
+                    [f"{k} winner logo", team.get("logo", "")], [f"{k} won", "1" if won else ""],
+                    [f"{k} next", "1" if nxt else ""],
+                    [f"{k} label", f"{team.get('short', '')} WIN".strip() if won else ("NEXT" if nxt else "")]])
     return out

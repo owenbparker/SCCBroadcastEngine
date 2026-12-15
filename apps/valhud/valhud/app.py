@@ -835,6 +835,11 @@ class HudApp:
         # at this HUD's /map-art/.
         map_bans = {form: mapbans.steps(cfg, form) for form in ("bo1", "bo3")}
         map_bans["team_a"] = mapbans.settings(cfg)[1]
+        # (and the series' maps as played: Control > Series & maps)
+        map_bans["series"] = [{"name": m.get("name") or "", "winner": m.get("winner") or "",
+                               "score": m.get("score") if isinstance(m.get("score"), dict) else None}
+                              for m in (cfg.get("maps") or [])[:5] if isinstance(m, dict)]
+        map_bans["current"] = int(cfg.get("current_map") or 0) + 1
         return {"fields": fields, "series": series, "hud": hud, "map_bans": map_bans}
 
     def _engine_apply_global(self, g, fetch):
