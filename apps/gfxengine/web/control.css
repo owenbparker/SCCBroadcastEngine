@@ -728,3 +728,6 @@ label > .combo { margin-top: 3px; }
 .h2h-manual { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px 6px; margin-top: 4px; }
 .h2h-manual input { min-width: 0; width: 100%; }
 .h2h-field .seg, .roster-field .seg { margin: 2px 0; }
+
+/* Composer: a layer hidden on air right now by its "Show when" (composer.js markOffAir) */
+.canvas .gfx-offair { opacity: 0.35 !important; outline: 2px dashed #e0a000; outline-offset: -2px; }
