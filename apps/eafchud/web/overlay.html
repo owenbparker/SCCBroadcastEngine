@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>EA FC HUD</title>
+<!--
+  The EA FC game HUD: a 1920x1080 browser source for OBS / vMix, laid over
+  the game, like the other game HUDs' overlays. It draws the whole EAFC
+  overlay itself: the score bug in the top left (the tournament, each team's
+  logo and player) and the two player cam boxes at the bottom (the ends of
+  the pitch), with the players' cams straight from their Player Cams.
+
+  The GFX Engine adds it to its graphics as "In-game HUD (EA FC HUD)".
+
+  A cam box (its border and name) only comes up once that team's cam is
+  playing: no team connected, no box; one, one box; both, both. HALF TIME
+  swaps the cams and the names under them; the bug stays as it is.
+-->
+<style>
+  @font-face { font-family: "EAFC DIN"; font-weight: 700;
+    src: local("DIN2014-Bold"), local("DIN 2014 Bold"), local("DIN2014 Bold"), local("DIN 2014"), local("D-DIN-Bold"), url("fonts/Inter.ttf") format("truetype"); }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+  body { font-family: "EAFC DIN", "Inter", sans-serif; font-weight: 700; }
+  .l { position: absolute; box-sizing: border-box; }
+  .txt { white-space: nowrap; overflow: hidden; line-height: 1.34; }
+
+  /* The score bug (as the EAFC Overlay graphic) */
+  #bug .l { opacity: 0; }
+  #bug.in .l { opacity: 1; transition: clip-path .45s cubic-bezier(.2,.7,.2,1), transform .45s cubic-bezier(.2,.7,.2,1), opacity .25s; }
+  #bug .wipe { clip-path: inset(0 100% 0 0); }
+  #bug.in .wipe { clip-path: inset(0 0 0 0); }
+  #bug .pop { transform: scale(.2); }
+  #bug.in .pop { transform: none; }
+  #bug .up { transform: translateY(14px); }
+  #bug.in .up { transform: none; }
+  .logo { object-fit: contain; }
+  .logo[src=""] { visibility: hidden; }
+
+  /* The cam boxes */
+  .cam { opacity: 0; transition: opacity .45s; }
+  .cam.on { opacity: 1; }
+  .cam .video { position: absolute; left: 54px; top: 4px; width: 322px; height: 198px; overflow: hidden; background: #000; }
+  .cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+  .cam video.on { opacity: 1; }
+  .cam .border { position: absolute; left: 0; top: 0; width: 430px; height: 242px; background: url("assets/cam_border.png") 0 0 / 100% 100% no-repeat;
+                 -webkit-mask: url("assets/cam_border_mask.svg") 0 0 / 100% 100% no-repeat; mask: url("assets/cam_border_mask.svg") 0 0 / 100% 100% no-repeat; }
+  .cam .name { position: absolute; left: 50px; top: 208px; width: 330px; height: 32px; font-size: 24px; color: #fff; text-align: center;
+               text-transform: uppercase; transform: translateY(14px); transition: transform .45s cubic-bezier(.2,.7,.2,1) .08s; }
+  .cam.on .name { transform: none; }
+</style>
+</head>
+<body>
+<div id="bug">
+  <div class="l wipe" style="left:26px;top:26px;width:270px;height:25px;background:#000;transition-delay:12ms"></div>
+  <div class="l wipe" style="left:26px;top:56px;width:197px;height:28px;background:#fff;transition-delay:36ms"></div>
+  <div class="l wipe" style="left:26px;top:84px;width:197px;height:28px;background:#fff;transition-delay:84ms"></div>
+  <div class="l wipe" style="left:26px;top:112px;width:132px;height:24px;background:#000;transition-delay:132ms"></div>
+  <div class="l pop" style="left:26px;top:56px;width:28px;height:28px;background:#00d565;transition-delay:128ms"></div>
+  <div class="l pop" style="left:26px;top:84px;width:28px;height:28px;background:#00d565;transition-delay:176ms"></div>
+  <img class="l pop logo" id="logo-left" src="" alt="" style="left:29px;top:59.5px;width:22px;height:22px;transition-delay:140ms">
+  <img class="l pop logo" id="logo-right" src="" alt="" style="left:29px;top:87.5px;width:22px;height:22px;transition-delay:188ms">
+  <div class="l up txt fit" id="event" style="left:31px;top:30px;width:262px;height:20px;font-size:15px;color:#fff;text-transform:uppercase;line-height:1.333;transition-delay:174ms"></div>
+  <div class="l up txt fit" id="name-left" style="left:64px;top:63px;width:102px;height:27px;font-size:20px;color:#000;line-height:1;transition-delay:222ms"></div>
+  <div class="l up txt fit" id="name-right" style="left:64px;top:91px;width:104px;height:27px;font-size:20px;color:#000;line-height:1;transition-delay:270ms"></div>
+</div>
+<div class="l cam" id="cam-left" style="left:46px;top:726px;width:430px;height:250px">
+  <div class="video"></div><div class="border"></div><div class="txt fit name"></div>
+</div>
+<div class="l cam" id="cam-right" style="left:1444px;top:726px;width:430px;height:250px">
+  <div class="video"></div><div class="border"></div><div class="txt fit name"></div>
+</div>
+<script>
+(function () {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const BOXES = ["left", "right"];
+  const ME = Math.random().toString(16).slice(2, 18);
+  const peers = {};     // cam (Player Cam) id -> {pc, video, started, team}
+  let registered = false, last = null;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const post = (path, body) => fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .then(r => r.json().then(d => { if (!r.ok) throw new Error(d.error || r.status); return d; }));
+
+  // --- text that fits its box (the graphic's "shrink") ------------------------
+  function setText(el, text) {
+    if (el._text === text) return;
+    el._text = text;
+    el.textContent = text;
+    const full = el._size || (el._size = parseFloat(getComputedStyle(el).fontSize));
+    el.style.fontSize = full + "px";
+    const w = el.clientWidth;
+    if (w && el.scrollWidth > w) el.style.fontSize = Math.max(full * 0.4, full * w / el.scrollWidth * 0.98) + "px";
+  }
+  if (document.fonts) document.fonts.ready.then(() => document.querySelectorAll(".fit").forEach(el => { const t = el._text; el._text = null; setText(el, t || ""); }));
+
+  // --- the cams (WebRTC, straight from each player's Player Cam) ---------------
+  function report(cam, box, state) {
+    // (so the HUD's log says when a cam is playing, or why it isn't)
+    const key = cam.id + box + state;
+    if (cam._reported === key) return;
+    cam._reported = key;
+    post("/api/cam/report", { id: ME, cam: cam.id, box, state }).catch(() => {});
+  }
+  function drop(id) {
+    const p = peers[id];
+    if (!p) return;
+    delete peers[id];
+    try { p.pc.close(); } catch (e) { /* closed */ }
+    p.video.remove();
+  }
+  function gathered(pc) {
+    if (pc.iceGatheringState === "complete") return Promise.resolve();
+    return new Promise(resolve => {
+      pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") resolve(); });
+      setTimeout(resolve, 2500);
+    });
+  }
+  // WebRTC hides each PC's address behind "<id>.local", which doesn't reach
+  // across networks (VLANs): the HUD says where each message came from.
+  function unhide(sdp, ip, hubHost) {
+    if (ip && /^(127\.|::1$|::ffff:127\.)/.test(ip)) ip = /^localhost$/i.test(hubHost) ? "127.0.0.1" : hubHost;
+    if (!sdp || !ip || !/^\d+\.\d+\.\d+\.\d+$/.test(ip)) return sdp;
+    return sdp.replace(/^(a=candidate:\S+ \d+ \S+ \d+ )\S+\.local( \d+ typ host)/gm, "$1" + ip + "$2");
+  }
+  function connect(id) {
+    const video = document.createElement("video");
+    video.autoplay = video.muted = video.playsInline = true;
+    const pc = new RTCPeerConnection({ iceServers: [] });
+    peers[id] = { pc, video, started: Date.now(), tries: ((peers[id] || {}).tries || 0) };
+    pc.addTransceiver("video", { direction: "recvonly" });
+    pc.ontrack = e => { video.srcObject = e.streams[0] || new MediaStream([e.track]); video.play().catch(() => {}); };
+    pc.onconnectionstatechange = () => { if (pc.connectionState === "failed" || pc.connectionState === "closed") drop(id); };
+    pc.createOffer().then(o => pc.setLocalDescription(o)).then(() => gathered(pc))
+      .then(() => post("/api/cam/send", { to: id, from: ME, data: { type: "offer", sdp: pc.localDescription.sdp } }))
+      .catch(() => drop(id));
+  }
+  (async function inbox() {
+    for (;;) {
+      try {
+        const r = await post("/api/cam/poll", { id: ME, wait: registered ? 20 : 0 });
+        registered = true;
+        for (const m of r.messages || []) {
+          const p = peers[m.from];
+          if (!p) continue;
+          if (m.type === "answer" && p.pc.signalingState === "have-local-offer")
+            p.pc.setRemoteDescription({ type: "answer", sdp: unhide(m.sdp, m.ip, location.hostname) }).catch(() => drop(m.from));
+          else if (m.type === "bye") drop(m.from);
+        }
+        if (last) render(last);
+      } catch (e) { await sleep(2000); }
+    }
+  })();
+  addEventListener("pagehide", () => {
+    for (const id of Object.keys(peers)) if (navigator.sendBeacon)
+      navigator.sendBeacon("/api/cam/send", new Blob([JSON.stringify({ to: id, from: ME, data: { type: "bye" } })], { type: "text/plain" }));
+  });
+
+  // --- drawing -------------------------------------------------------------------
+  const shownIn = { left: null, right: null };   // the cam id each box shows now
+  function render(s) {
+    const cfg = s.config || {}, match = s.match || {};
+    // The bug: never changes ends.
+    setText($("event"), [cfg.event, cfg.stage].filter(Boolean).join(" "));
+    for (const side of BOXES) {
+      const t = cfg[side] || {}, logo = $("logo-" + side), src = t.logo || "";
+      if (logo.getAttribute("src") !== src) logo.setAttribute("src", src);
+      setText($("name-" + side), (match[side] || {}).name || t.name || "");
+    }
+    $("bug").classList.toggle("in", BOXES.some(side => (cfg[side] || {}).name));
+
+    // The cams: each box's cam kept open; the others closed.
+    const want = {};
+    for (const box of BOXES) { const c = (s.boxes || {})[box]; if (c) want[c.id] = box; }
+    const live = new Set((s.cams || []).map(p => p.id));
+    for (const id of Object.keys(peers)) if (!(id in want) || !live.has(id)) drop(id);
+    for (const box of BOXES) {
+      const cam = (s.boxes || {})[box], el = $("cam-" + box);
+      let p = cam && peers[cam.id];
+      if (cam && registered && !p) { connect(cam.id); p = peers[cam.id]; }
+      if (p && p.pc.connectionState === "connected") p.up = Date.now();
+      if (p && p.pc.connectionState !== "connected" && Date.now() - (p.up || p.started) > 10000) {
+        report(cam, box, "failed:" + (p.pc.iceConnectionState || p.pc.connectionState));
+        drop(cam.id);
+        p = null;
+      }
+      if (p && p.video.parentNode !== el.firstElementChild) {
+        el.firstElementChild.appendChild(p.video);
+        p.video.play().catch(() => {});
+      }
+      // (a Player Cam closed without saying so: its box goes, not a frozen picture)
+      const ready = !!(p && p.video.readyState >= 2 && p.video.videoWidth && p.pc.connectionState === "connected");
+      if (p) p.video.classList.toggle("on", ready);
+      if (ready) report(cam, box, "playing");
+      // (going off, the box fades with its name still in it)
+      if (cam && ready) { setText(el.lastElementChild, cam.name || ""); shownIn[box] = cam.id; }
+      el.classList.toggle("on", !!(cam && ready));
+    }
+  }
+  setInterval(() => last && render(last), 500);   // (a picture arriving)
+  const es = new EventSource("/api/stream");
+  es.onmessage = e => { try { render(last = JSON.parse(e.data)); } catch (err) { console.error(err); } };
+})();
+</script>
+</body>
+</html>

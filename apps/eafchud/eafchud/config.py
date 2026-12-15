@@ -31,6 +31,9 @@ DEFAULTS = {
     # follows Global; set there). "left" is the team on top of the score bug.
     "left": {"name": "", "short": "", "logo": "", "color": "", "player": ""},
     "right": {"name": "", "short": "", "logo": "", "color": "", "player": ""},
+    # The tournament and its stage (Global's Event and Stage): the bug's top line.
+    "event": "",
+    "stage": "",
     # HALF TIME: the teams have changed ends. The cams and the names under
     # them swap sides on the overlay; the score bug stays as it is.
     "half": False,

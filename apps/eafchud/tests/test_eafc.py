@@ -93,3 +93,46 @@ class AppTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OverlayTests(unittest.TestCase):
+    """The game HUD's own overlay (the bug and both cam boxes)."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.app = EafcApp(Config(os.path.join(self.dir, "config.json")))
+        self.app.engine.stop()
+        self.app.config.update({"left": {"name": "St. Clair Saints"}, "right": {"name": "Fuel"}})
+
+    def tearDown(self):
+        self.app.stop()
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def test_the_engine_is_offered_the_overlay_as_a_game_hud_graphic(self):
+        hud = self.app._engine_snapshot()["hud"]
+        self.assertEqual(hud["graphics"], [{"id": "hud", "name": "In-game HUD", "path": "/overlay", "kind": "overlay"}])
+
+    def test_overlay_page_is_served(self):
+        from eafchud.app import PAGES
+        from eafchud.config import web_file
+        self.assertEqual(PAGES["/overlay"], "overlay.html")
+        for f in ("overlay.html", "assets/cam_border.png", "assets/cam_border_mask.svg"):
+            self.assertTrue(web_file(f), f)
+
+    def test_event_and_stage_from_global(self):
+        g = {"left": {"name": "St. Clair Saints"}, "right": {"name": "Fuel"}, "event": "NACE", "stage": "Grand Finals"}
+        self.app._engine_apply_global(g, lambda url: (_ for _ in ()).throw(OSError("offline")))
+        cfg = self.app.config.get()
+        self.assertEqual((cfg["event"], cfg["stage"]), ("NACE", "Grand Finals"))
+
+    def test_cam_reports_are_logged_once(self):
+        from eafchud import log as logmod
+        self.app.cam_post("/api/cam/poll", {"id": "c1", "team": "Fuel", "label": "Cam", "wait": 0})
+        before = len(logmod.since(0))
+        for _ in range(3):
+            self.app.cam_post("/api/cam/report", {"id": "page", "cam": "c1", "box": "right", "state": "playing"})
+        lines = logmod.since(0)[before:]
+        self.assertEqual(len(lines), 1)
+        self.assertIn("Fuel's cam is playing in the right box", lines[0]["message"])
+        with self.assertRaises(ValueError):
+            self.app.cam_post("/api/cam/report", {"id": "page", "cam": "c1", "box": "middle", "state": "playing"})
