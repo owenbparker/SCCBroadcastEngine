@@ -19,7 +19,12 @@ score bug (Global left) starts on the left, and after HALF TIME it's on the
 right; the bug never changes. Its pages:
 
     /control              the control panel
-    /cam?box=left|right   one cam box's cam, filling the page (transparent with none)
+    /overlay              the game HUD: the whole EAFC overlay (the score bug and
+                          both cam boxes, with the players' cams), a 1920x1080
+                          browser source like the other game HUDs' overlays; the
+                          GFX Engine adds it as "In-game HUD (EA FC HUD)"
+    /cam?box=left|right   one cam box's cam, filling the page (transparent with
+                          none), for the EAFC Overlay graphic's web page layers
 """
 
 import json
@@ -45,8 +50,8 @@ mimetypes.add_type("image/svg+xml", ".svg")
 SOURCE = "EA FC HUD"
 SIDES = ("left", "right")
 PAGES = {"/": "/control", "/start": "/control", "/control": "control.html", "/cam": "cam.html",
-         "/overlay": "/control"}
-CAM_PATHS = ("/api/cam/poll", "/api/cam/send", "/api/cam/list")
+         "/overlay": "overlay.html"}
+CAM_PATHS = ("/api/cam/poll", "/api/cam/send", "/api/cam/list", "/api/cam/report")
 
 
 class EafcApp:
@@ -58,6 +63,7 @@ class EafcApp:
         self.version = 0
         self._cond = threading.Condition()
         self._cams_key = None
+        self._reports = {}   # (an overlay page's cam box -> what it last said: playing / why not)
         self.engine = EngineLink(SOURCE, "eafc", self._engine_snapshot, self._engine_apply_global,
                                  load=lambda: self.config.get().get("gfx_engine"),
                                  save=lambda d: self.config.update({"gfx_engine": d}), log=log,
@@ -194,7 +200,33 @@ class EafcApp:
                                               "name": names.get(c["id"], ""), "riot_id": names.get(c["id"], ""),
                                               "player": names.get(c["id"], ""), "side": self.side_of(c["team"], cfg) or ""}
                                              for c in self.cams.all_cams()]}
+        if path == "/api/cam/report":
+            self.cam_report(body)
+            return {"ok": True}
         raise KeyError(path)
+
+    def cam_report(self, body):
+        """An overlay page saying how a cam box is doing: "playing", or
+        "failed:<why>" when the cam's picture never arrived. Logged once each,
+        so the log says whether the players' cams reach the overlay."""
+        cam, box, state = str(body.get("cam") or "")[:64], str(body.get("box") or ""), str(body.get("state") or "")[:60]
+        if box not in SIDES or not cam or not state:
+            raise ValueError("Bad report")
+        key = (str(body.get("id") or "")[:64], box)
+        if self._reports.get(key) == (cam, state):
+            return
+        self._reports[key] = (cam, state)
+        del_old = list(self._reports)[:-40]
+        for k in del_old:
+            self._reports.pop(k, None)
+        team = next((p["team"] for p in self.cams.all_cams() if p["id"] == cam), "") or "a team"
+        if state == "playing":
+            log(f"Overlay: {team}'s cam is playing in the {box} box")
+        else:
+            why = state.split(":", 1)[1] if ":" in state else state
+            log(f"Overlay: no picture from {team}'s cam ({why or 'no connection'} after 10 s), trying again. "
+                "The player's PC and this PC must reach each other on the network (firewall: allow SCC Player Cam "
+                "and SCC Broadcast Engine)", "warn")
 
     # --- the SCC GFX Engine -----------------------------------------------------
 
@@ -217,7 +249,9 @@ class EafcApp:
             f[f"cam_{box}_has"] = "1" if cam else ""
             f[f"cam_{box}"] = f"{base}/cam?box={box}"
             f[f"cam_{box}_team"] = cfg[side]["name"]
-        hud = {"port": port, "network": bool(ip), "graphics": []}
+        # The game HUD's overlay (the bug and both cam boxes): added to the engine's graphics.
+        hud = {"port": port, "network": bool(ip),
+               "graphics": [{"id": "hud", "name": "In-game HUD", "path": "/overlay", "kind": "overlay"}]}
         return {"fields": f, "series": {}, "hud": hud}
 
     def _engine_apply_global(self, g, fetch):
@@ -244,7 +278,11 @@ class EafcApp:
             changes[side] = team
             if team["name"]:
                 done.append(f"{side}: {team['name']}")
+        # (the bug's top line: the tournament and its stage)
+        changes["event"] = str(g.get("event") or "")[:80]
+        changes["stage"] = str(g.get("stage") or "")[:80]
         if not done:
+            self.config.update({"event": changes["event"], "stage": changes["stage"]})
             raise ValueError("The engine's Global configuration has no teams yet")
         self.config.update(changes)
         self.changed()
@@ -460,5 +498,5 @@ def start(app):
     # (browser control switched on or off in SCC Broadcast Engine: listen on the network, or stop)
     app._browser_watch = remoteaccess.watch(lambda: app.server and app.server.restart(app.host()))
     log(f"EA FC HUD {app.updater.current} running - control panel http://localhost:{port}/control")
-    log(f"Cam boxes (the EAFC Overlay graphic shows them): http://localhost:{port}/cam?box=left and ?box=right")
+    log(f"Game HUD overlay (OBS browser source, 1920x1080): http://localhost:{port}/overlay")
     return app.server

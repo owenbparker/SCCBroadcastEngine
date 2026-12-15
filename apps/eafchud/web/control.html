@@ -125,8 +125,10 @@
     <p class="note warn" id="net-warn" hidden>Off: Player Cams on other PCs can't connect, and a GFX Engine on another PC can't show the cams.</p>
   </section>
   <section data-page="overview">
-    <h2>On the overlay</h2>
-    <p class="note" style="margin-top:0">The <b>EAFC Overlay</b> graphic in the GFX Engine shows the cams (its two cam boxes are web page layers, <code>{{EA FC HUD!cam_left}}</code> and <code>cam_right</code>), once this HUD is connected to the engine.</p>
+    <h2>Game HUD overlay</h2>
+    <p class="note" style="margin-top:0">The EA FC HUD draws the whole overlay itself, like the other game HUDs: the score bug and the two player cam boxes, with the players' cams straight from their Player Cams. Add it to OBS as a browser source (1920x1080), or take <b>In-game HUD (EA FC HUD)</b> in the GFX Engine (added to its graphics once this HUD is connected).</p>
+    <div class="out" style="margin-top:10px"><span>Overlay (browser source)</span><div class="row"><code id="url-overlay"></code><button data-copy="url-overlay">Copy</button></div></div>
+    <p class="note">The older <b>EAFC Overlay</b> graphic in the GFX Engine still works: its cam boxes are these pages (web page layers <code>{{EA FC HUD!cam_left}}</code> and <code>cam_right</code>).</p>
     <div class="out" style="margin-top:10px"><span>Left cam box</span><div class="row"><code id="url-box-left"></code><button data-copy="url-box-left">Copy</button></div></div>
     <div class="out"><span>Right cam box</span><div class="row"><code id="url-box-right"></code><button data-copy="url-box-right">Copy</button></div></div>
   </section>
@@ -223,6 +225,7 @@ function apply(s) {
   if (document.activeElement !== $("network")) $("network").checked = app.network;
   $("net-warn").hidden = app.network;
   $("url-lan").textContent = app.lan_url || `http://localhost:${app.port}`;
+  $("url-overlay").textContent = `http://localhost:${app.port}/overlay`;
   for (const b of SIDES) $("url-box-" + b).textContent = `${app.lan_url || "http://localhost:" + app.port}/cam?box=${b}`;
 }
 $("half").onclick = async () => { await post("/api/half", {}); apply(await (await fetch("/api/state")).json()); };
