@@ -1771,6 +1771,10 @@ class EnginePairingTests(unittest.TestCase):
         # The score changed in Global: followed.
         e.set_global({"right": {"score": 1}})
         self.assertTrue(self._wait(lambda: cfg["right"]["wins"] == 1))
+        # (the HUD has sent that score back before Global changes again: on a
+        # slow PC a change in between looked like a map won in the HUD)
+        sent = lambda: ((e.feeds.get("VALORANT HUD") or {}).get("series") or {}).get("right", {}).get("score")
+        self.assertTrue(self._wait(lambda: sent() == 1), sent())
         e.set_global({"right": {"score": 0}})
         self.assertTrue(self._wait(lambda: cfg["right"]["wins"] == 0))
         # The HUD's old teams come back: Global's are taken in again.
