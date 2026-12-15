@@ -29,7 +29,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from . import appearance, companion, discover, export, globalcfg, media, pack, share
+from . import appearance, companion, discover, export, globalcfg, mapbans, media, pack, share
 from .assets import Assets
 from .config import DATA_DIR, WEB_DIR, Settings, safe_join
 from .data import Sources
@@ -202,6 +202,9 @@ class Engine:
                                                [stats_names.get(f"{side.title()} player {i}", "") for i in range(1, 6)])
         for name, feed in self.feeds.items():
             snap["tables"][name] = feed["rows"]
+        # (always there, empty until the VALORANT HUD connects, so graphics can be built on it)
+        bans = next((f["map_bans"] for f in self.feeds.values() if f.get("map_bans")), None)
+        snap["tables"][mapbans.TABLE] = mapbans.rows(bans, g)
         snap["tables"]["HUDs"] = self.hud_rows()
         snap["rev"] = f"{snap['rev']}.{self.ws.rev}.{self.feeds_rev}.{int(self.stats.live())}.{self.teams.rev}"
         snap["now"] = time.time()   # (the outputs line their clocks up with it: the sponsors change together)
@@ -446,6 +449,15 @@ class Engine:
         self.feeds[name] = {"rows": rows, "from": client, "game": str(body.get("game") or ""), "at": time.time(),
                             "hud": self._hud_pages(name, body.get("hud"), client), "hud_id": hud_id,
                             "look_rev": fields.get("look_rev")}
+        # (VALORANT's map bans: the "VALORANT map bans" table, its map art at the HUD)
+        bans = mapbans.clean(body.get("map_bans"))
+        if bans:
+            hud = body.get("hud") if isinstance(body.get("hud"), dict) else {}
+            host = "localhost" if _is_local(client) else client
+            base = f"http://{host}:{int(hud['port'])}" if str(hud.get("port") or "").isdigit() else ""
+            self.feeds[name]["map_bans"] = {"map_bans": bans, "base": base}
+            if bans != ((old or {}).get("map_bans") or {}).get("map_bans") or base != ((old or {}).get("map_bans") or {}).get("base"):
+                self.feeds_rev += 1
         if self.feeds[name]["hud"] != (old or {}).get("hud"):
             self.feeds_rev += 1
             self._add_hud_graphics(name, self.feeds[name]["hud"])

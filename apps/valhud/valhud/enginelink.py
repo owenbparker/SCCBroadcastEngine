@@ -14,7 +14,9 @@ original, in hud-link/). A HUD makes one EngineLink with:
                   and optionally "hud": {"port", "network" (other PCs can
                   read the HUD), "graphics": [{"id", "name", "path", "kind"
                   ("board" / "overlay")}]}: its own pages, which the engine
-                  adds to its graphics (e.g. VALORANT's agent select)}
+                  adds to its graphics (e.g. VALORANT's agent select)},
+                  and optionally "map_bans" (VALORANT): its vetoes, which the
+                  engine shows as the "VALORANT map bans" table
     apply_global(g, fetch) -> a short summary of what changed: takes the
                   engine's global configuration (g["left"]["name"], "short",
                   "logo_url", "color"..., g["tournament_logo_url"],
@@ -457,6 +459,8 @@ class EngineLink:
             body = {"source": self.source, "game": self.game, "fields": snap.get("fields") or {},
                     "series": _scores_only(mine), "hud": snap.get("hud"),
                     "engine": self.engine_id, "hud_id": self.hud_id}
+            if snap.get("map_bans"):
+                body["map_bans"] = snap["map_bans"]
             if body == self._last_body and time.time() - self.sent_at < 4:
                 continue
             try:

@@ -14,7 +14,9 @@ original, in hud-link/). A HUD makes one EngineLink with:
                   and optionally "hud": {"port", "network" (other PCs can
                   read the HUD), "graphics": [{"id", "name", "path", "kind"
                   ("board" / "overlay")}]}: its own pages, which the engine
-                  adds to its graphics (e.g. VALORANT's agent select)}
+                  adds to its graphics (e.g. VALORANT's agent select)},
+                  and optionally "map_bans" (VALORANT): its vetoes, which the
+                  engine shows as the "VALORANT map bans" table
     apply_global(g, fetch) -> a short summary of what changed: takes the
                   engine's global configuration (g["left"]["name"], "short",
                   "logo_url", "color"..., g["tournament_logo_url"],
