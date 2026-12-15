@@ -1489,13 +1489,18 @@
     box._shown = text + "\u0000" + icon;
     const span = box.firstChild;
     if (layer.scroll > 0) {
-      // A ticker: the text twice in a row, sliding along forever.
+      // A ticker: the text over and over in a row, sliding along forever.
+      // Enough copies that the bar is always full: a short text in a wide
+      // bar needs more than two, or the end of the last copy slides into
+      // view and leaves the rest of the bar blank until it starts over.
       box.classList.add("gfx-scroll");
       span.textContent = "";
-      const a = tickerRun(layer, text), b = tickerRun(layer, text);
-      span.append(a, b);
+      const a = tickerRun(layer, text);
+      span.append(a, tickerRun(layer, text));
       requestAnimationFrame(() => {
         const w = a.offsetWidth || 1;
+        const need = Math.min(50, Math.ceil((box.clientWidth || W) / w) + 1);
+        for (let n = span.childElementCount; n < need; n++) span.append(tickerRun(layer, text));
         span.getAnimations().forEach(x => x.cancel());
         span.animate([{ transform: "translateX(0)" }, { transform: `translateX(${-w}px)` }],
           { duration: (w / layer.scroll) * 1000, iterations: Infinity });
