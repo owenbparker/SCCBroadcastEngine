@@ -783,7 +783,93 @@ class StandingsTests(unittest.TestCase):
         self.assertEqual(globalcfg.clean({"standings": {"count": 16}})["standings"]["count"], 16)
 
 
+class MapBansTableTests(unittest.TestCase):
+    """The VALORANT HUD's map bans as the "VALORANT map bans" table (a board
+    made in Composer reads them; the HUD's own Map bans page is untouched)."""
+
+    BO3 = [{"action": "ban", "team": "left", "map": "Summit"}, {"action": "ban", "team": "right", "map": "Lotus"},
+           {"action": "pick", "team": "left", "map": "Corrode", "side": "attack", "side_team": "right"},
+           {"action": "pick", "team": "right", "map": "Sunset", "side": "defence", "side_team": "left"},
+           {"action": "ban", "team": "left", "map": "Abyss"}, {"action": "ban", "team": "right", "map": ""},
+           {"action": "decider", "team": None, "map": "Bind", "side": "attack", "side_team": "left"}]
+
+    def test_rows(self):
+        from gfxengine import mapbans
+        g = {"best_of": 3, "left": {"name": "Team Ruin", "short": "RUIN", "logo": "assets/ruin.png", "color": "#f00"},
+             "right": {"name": "Team Bar", "short": "BAR", "logo": "", "color": "#00f"}}
+        feed = {"map_bans": mapbans.clean({"team_a": "left", "bo3": self.BO3, "bo1": []}), "base": "http://localhost:8788"}
+        r = dict(mapbans.rows(feed, g)[1:])
+        self.assertEqual((r["Format"], r["Team A"], r["Team B short"]), ("Bo3", "Team Ruin", "BAR"))
+        self.assertEqual((r["Step 1 map caps"], r["Step 1 label"], r["Step 1 team logo"]), ("SUMMIT", "BAN RUIN", "assets/ruin.png"))
+        self.assertEqual(r["Step 1 picture"], "http://localhost:8788/map-art/Summit")
+        self.assertEqual((r["Step 3 label"], r["Step 3 side"], r["Step 3 side team short"]), ("RUIN PICK", "ATTACK", "BAR"))
+        self.assertEqual((r["Step 6 label"], r["Step 6 map"], r["Step 6 shown"], r["Step 6 picture"]), ("BAN BAR", "", "", ""))
+        self.assertEqual((r["Decider map"], r["Decider label"], r["Map 3 map"], r["Map 1 map"]), ("Bind", "DECIDER", "Bind", "Corrode"))
+        self.assertEqual((r["Pick 2 team"], r["Ban 3 map"], r["Ban 5 map"]), ("Team Bar", "Abyss", ""))
+        # (a best of one shows the Bo1 veto: empty here)
+        self.assertEqual(dict(mapbans.rows(feed, dict(g, best_of=1))[1:])["Step 1 map"], "")
+        # Nothing sent yet: every field there, empty.
+        empty = dict(mapbans.rows(None, g)[1:])
+        self.assertEqual((empty["Step 7 label"], empty["Decider picture"]), ("", ""))
+        self.assertEqual(set(empty), set(r))
+        # Junk from the network is dropped.
+        junk = mapbans.clean({"bo3": [{"action": "x", "team": "up", "map": "<b>Bind</b>", "side": "?"}] * 9})
+        self.assertEqual(len(junk["bo3"]), 7)
+        self.assertEqual(junk["bo3"][0], {"action": "ban", "team": "", "map": "bBindb", "side": "", "side_team": ""})
+        self.assertIsNone(mapbans.clean("nope"))
+
+    def test_series_maps(self):
+        from gfxengine import mapbans
+        g = {"best_of": 3, "left": {"name": "Team Ruin", "short": "RUIN", "logo": "assets/ruin.png"},
+             "right": {"name": "Team Bar", "short": "BAR", "logo": "assets/bar.png"}}
+        raw = {"team_a": "left", "bo3": self.BO3, "current": 3,
+               "series": [{"name": "Corrode", "winner": "right", "score": {"left": 0, "right": 13}},
+                          {"name": "Sunset", "winner": "left", "score": {"left": 13, "right": 7}},
+                          {"name": "", "winner": "", "score": None}]}
+        r = dict(mapbans.rows({"map_bans": mapbans.clean(raw), "base": "http://pc:8788"}, g)[1:])
+        self.assertEqual((r["Series map 1 score"], r["Series map 1 label"], r["Series map 1 winner logo"]),
+                         ("0 - 13", "BAR WIN", "assets/bar.png"))
+        self.assertEqual((r["Series map 2 won"], r["Series map 2 next"], r["Series map 2 picture"]),
+                         ("1", "", "http://pc:8788/map-art/Sunset"))
+        # (not set on Series & maps yet: the veto's decider, up next)
+        self.assertEqual((r["Series map 3 caps"], r["Series map 3 label"], r["Series map 3 score"]), ("BIND", "NEXT", ""))
+        self.assertEqual((r["Series map 4"], r["Series map 5 label"]), ("", ""))
+
+    def test_from_the_hud(self):
+        from gfxengine import mapbans
+        from gfxengine.app import Engine
+        tmp = tempfile.mkdtemp()
+        try:
+            engine = Engine(Settings(os.path.join(tmp, "settings.json")), os.path.join(tmp, "workspaces"),
+                            starter=os.path.join(ROOT, "starter"), library_dir=os.path.join(tmp, "library"),
+                            legacy_dir=os.path.join(tmp, "none"))
+            if not engine.ws:
+                engine.create_workspace("Test")
+            self.assertIn(mapbans.TABLE, engine.data_snapshot()["tables"])
+            body = {"source": "VALORANT HUD", "game": "valorant", "fields": {}, "hud": {"port": 8778, "graphics": []},
+                    "map_bans": {"team_a": "right", "bo3": self.BO3, "bo1": []}}
+            engine.ingest(body, "127.0.0.1")
+            rows = dict(engine.data_snapshot()["tables"][mapbans.TABLE][1:])
+            self.assertEqual(rows["Step 2 picture"], "http://localhost:8778/map-art/Lotus")
+            self.assertEqual(rows["Pick 1 map"], "Corrode")
+            # A HUD on another PC: its address.
+            engine.feeds.clear()
+            engine.ingest(body, "10.230.1.5")
+            rows = dict(engine.data_snapshot()["tables"][mapbans.TABLE][1:])
+            self.assertEqual(rows["Step 2 picture"], "http://10.230.1.5:8778/map-art/Lotus")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 class TournamentTests(unittest.TestCase):
+    def test_team_initial(self):
+        from gfxengine import tournament
+        self.assertEqual([tournament.initial(n) for n in ("Team Shaun", "TEAM hybrid", "Winthrop", "", "  team  ezo")],
+                         ["S", "H", "W", "", "E"])
+        rows = dict(tournament.rows({"top": {"teams": ["Team Barrett", "", "Team Ruin"]}})[1:])
+        self.assertEqual((rows["Top R1 M1 team 1 initial"], rows["Top R1 M1 team 2 initial"], rows["Top R2 M1 team 1 initial"]),
+                         ("B", "", "B"))
+
     def test_knockout_winners_go_through(self):
         from gfxengine import tournament
         t = tournament.clean({"top": {"size": 8, "teams": ["A", "B", "C", "D", "E", "", "G", "H"],

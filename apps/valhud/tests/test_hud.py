@@ -524,6 +524,12 @@ class EngineLinkTests(unittest.TestCase):
                 self.assertIn(body["series"]["best_of"], (3, 5))   # (5 once it's followed Global)
                 self.assertIn("TEAM LEFT", body["fields"])
                 self.assertIn("LEFT P1 AGENT", body["fields"])
+                # (the Map Bans page's vetoes, for the engine's "VALORANT map bans" table)
+                self.assertEqual(len(body["map_bans"]["bo3"]), 7)
+                self.assertEqual(body["map_bans"]["bo3"][2]["action"], "pick")
+                self.assertEqual(body["map_bans"]["team_a"], "left")
+                self.assertEqual(body["map_bans"]["current"], 1)
+                self.assertIsInstance(body["map_bans"]["series"], list)
                 state = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{hud_port}/api/engine", timeout=5).read())
                 self.assertTrue(state["connected"])
 

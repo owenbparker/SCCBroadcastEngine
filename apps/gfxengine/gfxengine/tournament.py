@@ -20,7 +20,8 @@ Global and kept in the workspace's global configuration.
               going from 6 groups back to 4 hides E and F without losing them.
 
 The "Tournament" data table has every slot, e.g. {{Tournament!Top R1 M1 team 1}},
-{{Tournament!Top R1 M1 team 1 score}}, {{Tournament!Top champion}},
+{{Tournament!Top R1 M1 team 1 score}}, {{Tournament!Top R1 M1 team 1 initial}} (its
+first letter, "Team Shaun" -> "S"), {{Tournament!Top champion}},
 {{Tournament!Group A Winners team 2 logo}}, {{Tournament!Group A 1st}}, {{Tournament!Groups}} (4, 6 or 8);
 double elimination adds {{Tournament!Top L1 M1 team 1}}, {{Tournament!Top GF team 1}},
 {{Tournament!Top GF2 team 1}}, {{Tournament!Top format}} ("single" / "double")
@@ -32,6 +33,8 @@ match's "kind" ({{Tournament!Top R1 M1 kind}}) is "match", "bye" (one team and
 nobody against it: the bracket graphic leaves it out and the team waits in the
 next round) or "none" (nobody either side: left out too).
 """
+
+import re
 
 SIZES = (8, 16)
 FORMATS = ("single", "double")
@@ -80,6 +83,12 @@ def lower_keys(size):
 
 def all_keys():
     return match_keys(16) + lower_keys(16) + ["GF", "GF2"]
+
+
+def initial(name):
+    """A team's letter, for a bracket box with no logo: "Team Shaun" -> "S"."""
+    name = re.sub(r"^\s*team\s+", "", str(name or ""), flags=re.I)
+    return next((c.upper() for c in name if c.isalnum()), "")
 
 
 def default():
@@ -274,7 +283,7 @@ def rows(t, find=None):
     def team(label, name, score=None):
         info = (find(name) if find and name else None) or {}
         out.extend([[label, name], [label + " short", info.get("short") or name],
-                    [label + " logo", info.get("logo", "")]])
+                    [label + " logo", info.get("logo", "")], [label + " initial", initial(name)]])
         if score is not None:
             out.append([label + " score", score])
 
