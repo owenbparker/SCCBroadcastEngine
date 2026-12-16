@@ -211,8 +211,10 @@
     logoL: el("logo l", top, null, "img"), logoR: el("logo r", top, null, "img"),
     // (owen, 2026-11-25: the full bar's team boxes 80px wider each, for
     // longer names; the condensed bar is as it was)
-    triL: text("tung", top, 632, 18, 180, 22, "c", null, "tri"), subL: text("nar", top, 627, 45, 190, 10, "c", null, "sub"),
-    triR: text("tung", top, 1108, 18, 180, 22, "c", null, "tri"), subR: text("nar", top, 1103, 45, 190, 10, "c", null, "sub"),
+    // (owen's "New Top Bar Val" fig, 2026-12-16: the bar 523..1383, the
+    // names centred on 712.5 / 1190.5 between the logo and the divider)
+    triL: text("tung", top, 622.5, 18, 180, 22, "c", null, "tri"), subL: text("nar", top, 617.5, 45, 190, 10, "c", null, "sub"),
+    triR: text("tung", top, 1100.5, 18, 180, 22, "c", null, "tri"), subR: text("nar", top, 1095.5, 45, 190, 10, "c", null, "sub"),
     scoreL: text("nar", top, 860, 18, 60, 36, "c", null, "score"), scoreR: text("nar", top, 998, 18, 60, 36, "c", null, "score"),
     rnd: text("nar", top, 910, 11, 100, 10, "c", null, "rnd"),
     pipsL: el("pips v l", top), pipsR: el("pips v r", top)

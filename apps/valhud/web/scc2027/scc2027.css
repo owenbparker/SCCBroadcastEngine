@@ -41,21 +41,23 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
 .rubm > i { font-family: "S27 Rubik", sans-serif; font-weight: 500; transform: translateY(.03em); }
 
 /* ---------------------------------------------------------------- top bar */
-/* owen's "Main with Hole" (625..1295; 545..1375 since owen 2026-11-25, longer names) and "Condensed with Hole" (710..1211)
+/* owen's "Main with Hole" (625..1295; 545..1375 since owen 2026-11-25, longer names;
+   523..1383 since owen's "New Top Bar Val" fig, 2026-12-16: the left half 523..890,
+   the right 1030..1383, as drawn) and "Condensed with Hole" (710..1211)
    figs: two halves with a hole at 890..1030 where the game's own timer
    shows; the outline runs team colour -> white toward the middle. */
 #top { left: 0; top: 0; width: 1920px; height: 72px; pointer-events: none; }
 #top .half { top: 0; height: 72px; overflow: hidden; }
 /* timeouts at the bar's ends (owen's "New Extended Top Bar" fig, 2026-12-02):
    137 x 48 at y 12 against the bar (fig 488..625 / 1295..1432 on the 625..1295
-   bar; here against 545..1375, and the small bar's 710..1211), #111823, a 6px
+   bar; here against 523..1383, and the small bar's 710..1211), #111823, a 6px
    #373737 edge outside, a 1px line #373737 -> team colour toward the bar,
    TIMEOUTS in DIN 2014 Narrow Bold 20px, two dots (team colour = one left).
    Each sits in a clip box and slides out from under the bar. */
 #top .tos { top: 11px; width: 138px; height: 50px; overflow: hidden; z-index: -1;
   transition: left .5s cubic-bezier(.2, .8, .2, 1); }
-#top .tos.l { left: 407px; }
-#top .tos.r { left: 1375px; }
+#top .tos.l { left: 385px; }
+#top .tos.r { left: 1383px; }
 #top.cond .tos.l { left: 572px; }
 #top.cond .tos.r { left: 1211px; }
 #top .tos .in { top: 1px; width: 137px; height: 48px; background: var(--navy); visibility: hidden;
@@ -84,10 +86,10 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
    #EE5B58 are the left / right team colours): solid ends, the 1px outline
    going team colour -> white in the middle -> team colour, over the hole too.
    The ends are fixed 16px caps and the 1px lines between them stretch, so
-   the same art fits the longer live bar (544..1376) and slides with it to
+   the same art fits the longer live bar (522..1384) and slides with it to
    the small bar. The element is where the old straight lines were (.ol), so
    HUD Builder edits saved against the parts after it still find them. */
-#top .ol { top: 0; height: 72px; left: 544px; width: 832px; z-index: 1;
+#top .ol { top: 0; height: 72px; left: 522px; width: 862px; z-index: 1;
   background: linear-gradient(90deg, var(--left) 0 12px, transparent 12px calc(100% - 12px), var(--right) calc(100% - 12px)),
               linear-gradient(90deg, var(--left), #fff 50%, var(--right));
   -webkit-mask: url("assets/topbar-large-l.png") 0 0 / 16px 72px no-repeat,
@@ -101,8 +103,8 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
   -webkit-mask-image: url("assets/topbar-small-l.png"), url("assets/topbar-mid.png"), url("assets/topbar-small-r.png");
   mask-image: url("assets/topbar-small-l.png"), url("assets/topbar-mid.png"), url("assets/topbar-small-r.png"); }
 #top .ol.b { display: none; }   /* (spare: keeps the parts after it where saved edits expect them) */
-#top .half.l { left: 545px; width: 345px; border-radius: 10px 0 0 10px; }
-#top .half.r { left: 1030px; width: 345px; border-radius: 0 10px 10px 0; }
+#top .half.l { left: 523px; width: 367px; border-radius: 10px 0 0 10px; }
+#top .half.r { left: 1030px; width: 353px; border-radius: 0 10px 10px 0; }
 #top .half .fill { top: 1px; bottom: 1px; background: var(--navy); }
 #top .half.l .fill { left: 1px; right: 0; border-radius: 9px 0 0 9px; }
 #top .half.r .fill { left: 0; right: 1px; border-radius: 0 9px 9px 0; }
@@ -111,8 +113,8 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
 #top .div.l { left: 829px; }
 #top .div.r { left: 1089px; }
 #top .logo { top: 18px; width: 37px; height: 37px; object-fit: contain; }
-#top .logo.l { left: 577px; }
-#top .logo.r { left: 1306px; }
+#top .logo.l { left: 570px; }
+#top .logo.r { left: 1300px; }
 #top .tri { height: 22px; font-size: 32px; }
 #top .sub { height: 10px; font-size: 15px; }
 #top .score { font-size: 52px; }
@@ -164,9 +166,9 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
 #event { left: 1295px; top: 0; width: 405px; height: 25px; background: var(--navy); border: 1px solid #fff; border-right: 0;
   border-radius: 0 0 0 10.5px; }
 #event.solo { width: 435px; border-right: 1px solid #fff; border-radius: 0 0 10.5px 10.5px; }
-/* (owen, 2026-11-25: the full top bar is wider, to 1375, and runs over the
+/* (owen, 2026-11-25: the full top bar is wider, to 1383 since 2026-12-16, and runs over the
    strip's start; its words keep to the part that shows) */
-#event .t { left: 80px; width: 314px; top: 7px; height: 8px; font-size: 12px; }
+#event .t { left: 88px; width: 306px; top: 7px; height: 8px; font-size: 12px; }
 #event.solo .t { width: 344px; }
 #top.cond ~ #event .t { left: 0; width: 394px; }   /* (the condensed bar leaves it all showing) */
 #top.cond ~ #event.solo .t { width: 424px; }
@@ -191,26 +193,23 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
 #event { transition: opacity .45s ease, transform .6s cubic-bezier(.2, .8, .2, 1); }
 #event.tucked { opacity: 0; transform: translateX(400px); }
 /* the tournament info under the full top bar: a box hanging down from the
-   bar's score section (owen 2026-12-14, like a "PRESENTED BY" drop-down;
-   his pick C, score width, taller for the logo): 829..1090 x 71..129, its
-   sides on the score section's dividers. The event text in small spaced
-   caps on top, the GFX Engine's Global tournament logo (the wide one) under
-   it. #111823 with a 1px white line, bottom corners 8px. The box clips the
-   strip, which slides down out from under the bar's bottom line (the bar's
-   own outline stays drawn over its top row). No logo: the text alone in a
-   short box; no text: the logo alone. */
+   bar's score section (owen 2026-12-14, like a "PRESENTED BY" drop-down),
+   fixed at 829..1090 x 71..129 since owen's "New Top Bar Val" fig
+   (2026-12-16): its sides on the score section's dividers, #111823 with a
+   1px white line, bottom corners 9.5px, the event text in DIN 2014 Narrow
+   Bold 12px white centred 8px from its top, the GFX Engine's Global
+   tournament logo (the wide one) in the space under it. The same size with
+   or without a logo or text (no text: the logo alone, centred in the box).
+   The box clips the strip, which slides down out from under the bar's
+   bottom line (the bar's own outline stays drawn over its top row). */
 #tinfo { left: 829px; top: 71px; width: 261px; height: 58px; overflow: hidden; z-index: 4; pointer-events: none; }
 #tinfo .strip { left: 0; top: 0; width: 261px; height: 58px; background: var(--navy); border: 1px solid #fff;
-  border-radius: 0 0 8px 8px; transform: translateY(-100%); visibility: hidden;
+  border-radius: 0 0 9.5px 9.5px; transform: translateY(-100%); visibility: hidden;
   transition: transform .5s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .5s; }
 #tinfo.on .strip { transform: none; visibility: visible; transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
-#tinfo .t { left: 6px !important; width: 247px !important; top: 7px !important; font-size: 8px; letter-spacing: .35em;
-  color: rgba(255, 255, 255, .72); white-space: nowrap; overflow: hidden; }
-#tinfo .t > i { margin-right: -.35em; }   /* (the spacing after the last letter: still centred) */
-#tinfo .logo { position: absolute; left: 14px; top: 18px; width: 231px; height: 32px; object-fit: contain; }
-#tinfo.nologo, #tinfo.nologo .strip { height: 26px; }
-#tinfo.nologo .t { top: 9px !important; font-size: 10px; letter-spacing: .25em; color: #fff; }
-#tinfo.nologo .t > i { margin-right: -.25em; }
+#tinfo .t { left: 6px !important; width: 247px !important; top: 7px !important; height: 8px !important; font-size: 12px;
+  color: #fff; white-space: nowrap; overflow: hidden; }
+#tinfo .logo { position: absolute; left: 14px; top: 22px; width: 231px; height: 27px; object-fit: contain; }
 #tinfo.nologo .logo { display: none; }
 #tinfo.notext .t { display: none; }
 #tinfo.notext .logo { top: 8px; height: 40px; }
