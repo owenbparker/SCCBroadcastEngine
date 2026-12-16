@@ -26,7 +26,10 @@ DEFAULT = {
     "left": {"name": "", "short": "", "logo": "", "color": "#0b6b3a", "score": 0, "game": ""},
     "right": {"name": "", "short": "", "logo": "", "color": "#b8191c", "score": 0, "game": ""},
     "custom": [],    # [[label, value], ...]
-    "tournament_logo": "",
+    # The tournament's logos: the 1:1 one (tournament_logo) and the dynamic one
+    # (tournament_logo_wide: any shape, e.g. the mark with text beside it). Each
+    # graphic picks one; one not set shows the other (tournament_logos).
+    "tournament_logo": "", "tournament_logo_wide": "",
     # The game's logo: a picture set here, or none (the logo of the game being
     # played: the connected game HUD's, else the teams' game; see game_logo).
     "game_logo": "",
@@ -34,12 +37,20 @@ DEFAULT = {
     # counted from sponsor_epoch (when the list last changed) so every output
     # shows the same one at the same time.
     "sponsors": [], "sponsor_epoch": 0,
+    # The rows of sponsor logos at the foot of the full-page graphics (and the
+    # sponsor spots set to white): all white like the design's, or every logo
+    # in its own colours. Each sponsor can also keep its colours on its own.
+    "footer_white": True,
     "bgloop": {"on": True, "src": "", "color": "#2fa85a", "brightness": 1.6, "speed": 1},
     "ticker": [],    # its lines, shown one after another
     "tournament": tournament.default(),
     "schedule": schedule.default(),
     "standings": standings.default(),   # the Standings graphics' teams (see standings.py)
     "results": results.default(),       # past match results, for Recent Results (see results.py)
+    # Where Recent Results takes its matches: "manual" (the Past results typed in
+    # or imported on the Tournament page) or "recent" (the matches saved with
+    # "Save stats and export data", see matchstats.py).
+    "results_src": "manual",
     # The clock graphics show ({{clock}} and {{Global!Clock label}}): the time of
     # day, or a countdown to "until" for Starting Soon or Be Right Back.
     "clock": {"mode": "time", "until": "", "zone": "EST"},
@@ -66,7 +77,9 @@ DEFAULT = {
     "bug_loop": True,
     # ...and how far it's zoomed in (100 = as it is, 300 = three times as big).
     "bug_loop_zoom": 100,
-    "h2h": {"left": "auto", "right": "auto"},
+    # (and where its numbers come from: see matchup.clean_h2h)
+    "h2h": {"left": "auto", "right": "auto", "mode": "recent", "count": 0,
+            "manual": {"titles": ["", "", "", ""], "left": ["", "", "", ""], "right": ["", "", "", ""]}},
     # The caster lower third: how many boxes, the box's colour (primary), its
     # edge and shadow's (secondary) and the text's (none set: the secondary).
     "caster": {"count": 1, "primary": "#c2bdff", "secondary": "#001a1a"},
@@ -85,6 +98,10 @@ DEFAULT = {
     "outputs_on": [],
     # What the stats pages show for each team's players: their "headshot" or "champion".
     "pictures": {"team": {"left": "headshot", "right": "headshot"}, "player": {"left": "headshot", "right": "headshot"}},
+    # Which of each team's colours a graphic uses where it has a team's colour
+    # ({{Global!Left color}}...): {graphic id: {"left": "secondary"}}; a graphic
+    # (or side) not here uses the primary colour, the team's Colour.
+    "team_colours": {},
 }
 # The caster box in the design (x, y, w, h), and where the boxes go: their
 # bottom edge, the gap between them, and how big they are for 1-4 boxes.
@@ -165,11 +182,12 @@ DEFAULT_LOOP = "loops/scc-bg-loop.webm"   # (comes with the engine, in web/)
 # goes by: the HUDs' codes ("valorant", "lol", "cod"...) or the team list's.
 GAME_LOGOS = {"lol": "games/lol.svg", "valorant": "games/valorant.svg", "cod": "games/cod.png",
               "rl": "games/rocketleague.png", "smash": "games/smash.png", "overwatch": "games/overwatch.png",
-              "r6": "games/r6.png"}
+              "r6": "games/r6.png", "eafc": "games/eafc.png"}
 GAME_CODES = {"league": "lol", "leagueoflegends": "lol", "val": "valorant", "callofduty": "cod",
               "rocketleague": "rl", "ssbu": "smash", "smashultimate": "smash", "supersmashbrosultimate": "smash",
               "smashbros": "smash", "ow": "overwatch", "ow2": "overwatch", "overwatch2": "overwatch",
-              "rainbowsix": "r6", "siege": "r6", "rainbowsixsiege": "r6", "r6siege": "r6", "rainbow6": "r6"}
+              "rainbowsix": "r6", "siege": "r6", "rainbowsixsiege": "r6", "r6siege": "r6", "rainbow6": "r6",
+              "easportsfc": "eafc", "fc": "eafc", "fifa": "eafc", "eafc25": "eafc", "eafc26": "eafc", "fc25": "eafc", "fc26": "eafc"}
 
 
 def game_code(name):
@@ -231,7 +249,7 @@ def desk_rows(g, find, live_game=""):
                        score=t["score"] if same else 0)
     if pick["game"]:
         g["game_logo"] = GAME_LOGOS[pick["game"]]
-    return rows(g, live_game)
+    return rows(g, live_game, find)
 
 
 def _num(v, lo, hi, default):
@@ -239,6 +257,13 @@ def _num(v, lo, hi, default):
         return max(lo, min(hi, float(v)))
     except (TypeError, ValueError):
         return default
+
+
+def tournament_logos(g):
+    """The (1:1, wide) tournament logos graphics show: each one that isn't
+    set is the other, so a tournament with one logo shows it everywhere."""
+    square, wide = g.get("tournament_logo") or "", g.get("tournament_logo_wide") or ""
+    return square or wide, wide or square
 
 
 def clean(g):
@@ -263,11 +288,13 @@ def clean(g):
     out["custom"] = [[str(r[0])[:80], str(r[1])[:500]] for r in (g.get("custom") or [])
                      if isinstance(r, (list, tuple)) and len(r) >= 2 and str(r[0]).strip()]
     out["tournament_logo"] = str(g.get("tournament_logo") or "")[:300]
+    out["tournament_logo_wide"] = str(g.get("tournament_logo_wide") or "")[:300]
     out["game_logo"] = str(g.get("game_logo") or "")[:300]
     # (white: drawn all white in the rows of sponsor logos, like the design's)
     out["sponsors"] = [{"logo": str(sp.get("logo"))[:300], "secs": _num(sp.get("secs"), 1, 600, 10), "white": sp.get("white", True) is not False}
                        for sp in (g.get("sponsors") or []) if isinstance(sp, dict) and sp.get("logo")][:40]
     out["sponsor_epoch"] = _num(g.get("sponsor_epoch"), 0, 1e11, 0)
+    out["footer_white"] = g.get("footer_white", True) is not False
     loop = dict(DEFAULT["bgloop"], **(g.get("bgloop") or {}))
     out["bgloop"] = {"on": bool(loop.get("on")), "src": str(loop.get("src") or "")[:300],
                      "color": str(loop.get("color") or DEFAULT["bgloop"]["color"])[:30],
@@ -277,6 +304,7 @@ def clean(g):
     out["schedule"] = schedule.clean(g.get("schedule"))
     out["standings"] = standings.clean(g.get("standings"))
     out["results"] = results.clean(g.get("results"))
+    out["results_src"] = "recent" if g.get("results_src") == "recent" else "manual"
     out["spotlight"] = matchup.clean_spotlight(g.get("spotlight"))
     out["cam_side"] = "right" if g.get("cam_side") == "right" else "left"
     out["cam_player"] = str(g.get("cam_player") or "").strip()[:120]
@@ -305,6 +333,13 @@ def clean(g):
         pics = {"team": pics, "player": pics}
     out["pictures"] = {page: {side: "champion" if (pics.get(page) or {}).get(side) == "champion" else "headshot"
                               for side in ("left", "right")} for page in ("team", "player")}
+    tc = g.get("team_colours") if isinstance(g.get("team_colours"), dict) else {}
+    out["team_colours"] = {}
+    for cid, sides in list(tc.items())[:500]:
+        picked = {sd: "secondary" for sd in ("left", "right")
+                  if isinstance(sides, dict) and sides.get(sd) == "secondary"}
+        if picked and isinstance(cid, str) and cid:
+            out["team_colours"][cid[:60]] = picked
     out["outputs_on"] = [str(i)[:40] for i in (g.get("outputs_on") or []) if isinstance(i, str)][:200]
     out["caster"] = {"count": count if count in CASTER_SCALE else 1,
                      "primary": colour(caster.get("primary"), DEFAULT["caster"]["primary"]),
@@ -403,9 +438,10 @@ def game_number(g):
     return g.get("game") or str(int(g["left"]["score"]) + int(g["right"]["score"]) + 1)
 
 
-def rows(g, live_game=""):
+def rows(g, live_game="", find=None):
     """The "Global" data source's table: label | value (live_game: the game
-    the connected game HUD plays, for the game logo)."""
+    the connected game HUD plays, for the game logo; find(name, game): the
+    team list's team, for each side's overlay name and secondary colour)."""
     g = clean(g)
     out = [["Field", "Value"], ["Event", g["event"]], ["Stage", g["stage"]], ["Best of", str(g["best_of"])],
            ["Game", game_number(g)]]
@@ -414,6 +450,12 @@ def rows(g, live_game=""):
         S = side.title()
         out += [[f"{S} name", t["name"]], [f"{S} short", t["short"]], [f"{S} logo", t["logo"]],
                 [f"{S} color", t["color"]], [f"{S} score", str(t["score"])], [f"{S} game", t["game"]]]
+        # The name the broadcast overlays show (the team list's overlay name:
+        # "Ole Miss" for The University of Mississippi; else the name) and the
+        # team's secondary colour (else its colour), from the Teams tab.
+        team = (find(t["name"], t["game"]) if find and t["name"] else None) or {}
+        out += [[f"{S} overlay name", team.get("overlay") or t["name"]],
+                [f"{S} secondary color", team.get("color2") or t["color"]]]
         # (the boxes for games won: "1" once the team has won n games)
         lines = name_lines(t["name"])
         out += [[f"{S} name {k}", v] for k, v in zip(("small over", "big low", "big high", "small under"), lines)]
@@ -422,7 +464,8 @@ def rows(g, live_game=""):
     out += [[f"Game box {n}", "1" if n <= (int(g["best_of"]) + 1) // 2 else ""] for n in range(1, 5)]
     loop = g["bgloop"]
     sp = g["sponsors"]
-    out += [["Tournament logo", g["tournament_logo"]], ["Game logo", game_logo(g, live_game)],
+    square, wide = tournament_logos(g)
+    out += [["Tournament logo", square], ["Tournament logo wide", wide], ["Game logo", game_logo(g, live_game)],
             ["Sponsor logo", sp[0]["logo"] if sp else ""], ["Sponsors", str(len(sp))],
             ["BG loop", (loop["src"] or DEFAULT_LOOP) if loop["on"] else ""], ["BG loop colour", loop["color"]],
             ["BG loop brightness", str(loop["brightness"])], ["BG loop speed", str(loop["speed"])],
@@ -445,8 +488,17 @@ def rows(g, live_game=""):
     return out
 
 
+def team_colour_rows(g):
+    """The "Team colours" table: each graphic set to a team's secondary colour
+    (graphic id | left | right: "secondary" or "primary"). The graphics read it
+    for {{Global!Left color}}, {{Desk!Right color}}... (see runtime.js)."""
+    g = clean(g)
+    return [["Graphic", "Left", "Right"]] + [[cid, sides.get("left", "primary"), sides.get("right", "primary")]
+                                             for cid, sides in g["team_colours"].items()]
+
+
 def sponsor_rows(g):
     """The "Sponsors" table the sponsor spots rotate through: logo | seconds | from (s) | white in rows."""
     g = clean(g)
-    return [["Logo", "Seconds", "Epoch", "White"]] + [[s["logo"], str(s["secs"]), str(g["sponsor_epoch"]), "1" if s["white"] else ""]
+    return [["Logo", "Seconds", "Epoch", "White"]] + [[s["logo"], str(s["secs"]), str(g["sponsor_epoch"]), "1" if s["white"] and g["footer_white"] else ""]
                                                       for s in g["sponsors"]]

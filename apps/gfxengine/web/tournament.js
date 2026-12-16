@@ -138,6 +138,21 @@
         p.photo ? h("button", { class: "ghost small", title: "Remove the headshot", onclick: () => { p.photo = ""; teamChanged(); renderTeamEditor(); } }, "⌫") : null,
         h("button", { class: "ghost small", title: "Remove the player", onclick: () => { players.splice(i, 1); teamChanged(); renderTeamEditor(); } }, "✕")));
   }
+  // The team's colour and its secondary colour (blank: the colour). Each
+  // graphic picks which one it shows (its Team colours setting in Control).
+  function colourPair(t) {
+    const hex = v => /^#[0-9a-f]{6}$/i.test(v || "");
+    const second = h("input", { type: "color", value: hex(t.color2) ? t.color2 : hex(t.color) ? t.color : "#333333", "data-k": "color2",
+      oninput: e => { t.color2 = e.target.value; teamChanged(); clear.hidden = false; note.textContent = ""; } });
+    const note = h("span", { class: "muted small" }, hex(t.color2) ? "" : "Same as Colour");
+    const clear = h("button", { class: "ghost small", hidden: !hex(t.color2), title: "No secondary colour: graphics set to Secondary use the Colour",
+      onclick: e => { e.preventDefault(); t.color2 = ""; teamChanged(); renderTeamEditor(); } }, "✕");
+    return h("div", { class: "t-colours" },
+      h("label", {}, "Colour", h("input", { type: "color", value: hex(t.color) ? t.color : "#333333",
+        oninput: e => { t.color = e.target.value; if (!hex(t.color2)) second.value = t.color; teamChanged(); } })),
+      h("label", { title: "The team's second colour. Graphics pick Primary or Secondary for each team in Control (Team colours). Blank: the Colour." },
+        "Secondary colour", h("div", { class: "row-gap" }, second, clear, note)));
+  }
   function renderTeamEditor() {
     const box = $("#t-edit");
     const t = teams[sel];
@@ -146,6 +161,7 @@
     const useAs = side => api("/api/global", { global: { [side]: Object.assign({ name: t.name, short: t.short, logo: t.logo, game: t.game || "" }, t.color ? { color: t.color } : {}) } })
       .then(() => toast(`${t.name} is the ${side} team`));
     const head = h("div", { class: "t-head-title" }, h("b", {}, t.name || "New team"), h("span", { class: "muted" }, t.short ? ` / ${t.short}` : ""),
+      t.overlay ? h("span", { class: "muted", title: "Overlay name: what the broadcast overlays show" }, ` · on air: ${t.overlay}`) : null,
       h("div", { class: "muted small" }, t.game || "No game set"));
     box.replaceChildren(
       h("div", { class: "t-top" },
@@ -164,9 +180,14 @@
             oninput: e => { t.name = e.target.value; head.querySelector("b").textContent = t.name || "New team"; teamChanged(); } })),
           h("label", {}, "Short name", h("input", { value: t.short, maxlength: 12, placeholder: "e.g. SCC",
             oninput: e => { t.short = e.target.value; teamChanged(); } })),
+          // The name on the broadcast overlays (the game HUDs' top bars and score
+          // bugs, {{Global!Left overlay name}}): a shorter one than the school's
+          // full name. Blank: the overlays show the name.
+          h("label", { title: "A shorter name for the broadcast overlays (the game HUDs, scorebugs). Every other graphic shows the full name. Blank: the overlays show the name." },
+            "Overlay name", h("input", { value: t.overlay || "", maxlength: 60, placeholder: t.name ? `Blank: ${t.name}` : "e.g. Ole Miss", "data-k": "overlay",
+              oninput: e => { t.overlay = e.target.value; teamChanged(); } })),
           h("label", {}, "Game", gameSelect(t)),
-          h("label", {}, "Colour", h("input", { type: "color", value: /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : "#333333",
-            oninput: e => { t.color = e.target.value; teamChanged(); } })))),
+          colourPair(t))),
       h("section", { class: "t-sect" },
         h("div", { class: "t-sect-head" }, h("h4", {}, "Team logo"), h("p", { class: "muted small" }, "Click or drop the logo. A big PNG looks sharpest.")),
         h("div", { class: "row-gap t-logo-row" }, dropZone("logo-drop big", t.logo, "Click or drop the logo", f => uploadTeamLogo(t, f)),
@@ -193,7 +214,7 @@
   }
   $("#t-add").addEventListener("click", () => {
     find.value = "";
-    teams.unshift({ name: "", short: "", logo: "", color: "", game: gameFilter.value || "", players: [] });
+    teams.unshift({ name: "", short: "", logo: "", color: "", game: gameFilter.value || "", overlay: "", color2: "", players: [] });
     sel = 0;
     renderTeams();
     $("#t-edit input[data-k=name]").focus();
@@ -541,17 +562,18 @@
     if (cur && confirm(`Delete the tournament "${cur.name}"? Its brackets, standings and schedule go with it.`))
       tnDo("/api/tournaments/delete", { id: cur.id }, "Tournament deleted");
   });
-  (function logoDrop() {
-    const el = $("#tn-logo");
+  // (its 1:1 logo and its wide one)
+  for (const el of [$("#tn-logo"), $("#tn-logo-wide")]) {
+    const wide = el.dataset.kind === "wide";
     const input = h("input", { type: "file", accept: "image/*", hidden: true,
       onchange: e => { const f = e.target.files[0]; e.target.value = ""; if (f) up(f); } });
     el.after(input);
-    const up = async f => { const cur = tnCur(); if (cur) { await postFile(`/api/tournaments/logo?id=${encodeURIComponent(cur.id)}`, f); toast("Tournament logo saved"); } };
+    const up = async f => { const cur = tnCur(); if (cur) { await postFile(`/api/tournaments/logo?id=${encodeURIComponent(cur.id)}${wide ? "&kind=wide" : ""}`, f); toast(`${wide ? "Wide" : "1:1"} tournament logo saved`); } };
     el.addEventListener("click", () => input.click());
     el.addEventListener("dragover", e => { e.preventDefault(); e.stopPropagation(); el.classList.add("over"); });
     el.addEventListener("dragleave", () => el.classList.remove("over"));
     el.addEventListener("drop", e => { e.preventDefault(); e.stopPropagation(); el.classList.remove("over"); const f = e.dataTransfer.files[0]; if (f) up(f); });
-  })();
+  }
   function renderSaved() {
     const info = tnInfo(), cur = tnCur(), sel = $("#tn-pick");
     const sig = JSON.stringify(info.tournaments.map(x => [x.id, x.name]));
@@ -562,9 +584,11 @@
     if (document.activeElement !== sel) sel.value = info.active;
     const name = $("#tn-rename");
     if (document.activeElement !== name && cur) name.value = cur.name;
-    const logo = cur ? pic(cur.logo) : "";
-    $("#tn-logo").classList.toggle("has", !!logo);
-    $("#tn-logo").style.backgroundImage = logo ? `url("${logo}")` : "";
+    for (const [id, key] of [["#tn-logo", "logo_square"], ["#tn-logo-wide", "logo_wide"]]) {
+      const logo = cur ? pic(cur[key] ?? (key === "logo_square" ? cur.logo : "")) : "";
+      $(id).classList.toggle("has", !!logo);
+      $(id).style.backgroundImage = logo ? `url("${logo}")` : "";
+    }
     $("#tn-del").disabled = info.tournaments.length < 2;
     if (tnActive !== null && tnActive !== info.active) {
       // (another tournament: its brackets and standings replace what was being edited here)

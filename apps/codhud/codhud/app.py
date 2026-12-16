@@ -23,7 +23,7 @@ from .cams import CamHub, cam_links
 from .config import DATA_DIR, DEFAULTS, LOGO_DIR, WEB_DIR
 from hudbuilder import embed as hud_builder
 from hudbuilder import hudedit   # (HUD Builder > Game HUDs: changes saved over this HUD's pages)
-from .enginelink import EngineLink, _get, _post, save_logo_bytes
+from .enginelink import EngineLink, _get, _post, for_hud, save_logo_bytes, take_tournament_logos, tournament_logo_of
 from .log import log, since
 from .names import same_player
 from .scanner import Hub, Scanner
@@ -126,7 +126,8 @@ class HudApp:
         self._applied = {"left_logo_url": self._applied.get("right_logo_url"),
                          "right_logo_url": self._applied.get("left_logo_url"),
                          "sponsors": self._applied.get("sponsors"),
-                         "tournament_logo_url": self._applied.get("tournament_logo_url")}
+                         "tournament_logo_url": self._applied.get("tournament_logo_url"),
+                         "tournament_logo_wide_url": self._applied.get("tournament_logo_wide_url")}
         self.roster = {"left": self.roster.get("right"), "right": self.roster.get("left")}
         self.changed_match({"left": m["right"], "right": m["left"]})
         # Map bans: Team A and the maps' scores stay with their teams.
@@ -237,6 +238,26 @@ class HudApp:
             p["hidden"] = (p.get("riot_id") or "").lower() in hidden
         return pubs
 
+    def cam_names(self):
+        """The players' in-game names Player Cam lists for a player to tap
+        their own instead of typing it: each team's roster in-game names
+        (from the GFX Engine's Teams), then any other name read off the
+        scoreboard. [{"name", "team": the team's name}]."""
+        match = self.config.get()["match"]
+        out, seen = [], set()
+
+        def add(name, side):
+            name = str(name or "").strip()
+            if name and ign_key(name) not in seen:
+                seen.add(ign_key(name))
+                out.append({"name": name, "team": (match.get(side) or {}).get("name") or side})
+        for side in ("left", "right"):
+            for m in (self.roster.get(side) or {}).get("members") or []:
+                add(m.get("ign"), side)
+        for p in self.players():
+            add(p["name"], p["team"])
+        return out[:24]
+
     def links(self, players=None):
         """The cam links (VDO.Ninja etc.) typed on the Webcams page, matched to players."""
         cc = self.config.get()["cams"]
@@ -284,6 +305,7 @@ class HudApp:
                 result["player"] = next((p["player"] for p in self.publishers() if p["id"] == body.get("id")), None)
                 if result["player"]:
                     result["player"]["team_name"] = self.config.get()["match"][result["player"]["team"]]["name"]
+            result["names"] = self.cam_names()
             return result
         if path == "/api/cam/send":
             self.cams.send(str(body.get("to") or ""), str(body.get("from") or ""), body.get("data"), client)
@@ -448,16 +470,12 @@ class HudApp:
             self.config.set("overlay.global_accent", accent)
             done.append(f"primary colour {accent}")
         # The tournament logo, under the map picks and bans until the maps are in.
-        turl = g.get("tournament_logo_url") or ""
-        if turl and (force or turl != self._applied.get("tournament_logo_url")):
-            try:
-                name = save_logo_bytes(LOGO_DIR, "engine-tournament", fetch(turl))
-                self._applied["tournament_logo_url"] = turl
-                if f"logos/{name}" != (cfg.get("map_bans") or {}).get("tournament_logo"):
-                    self.config.set("map_bans.tournament_logo", f"logos/{name}")
-                    done.append("tournament logo")
-            except Exception as e:
-                log(f"Couldn't fetch the tournament logo from the GFX Engine: {e}", "warn")
+        # (the 1:1 one and the wide one: each graphic shows the one picked for it)
+        tl = take_tournament_logos(g, fetch, LOGO_DIR, self._applied, cfg.get("map_bans") or {}, force, log)
+        for k, v in tl.items():
+            self.config.set(f"map_bans.{k}", v)
+        if tl:
+            done.append("tournament logo")
         sponsors = [sp for sp in g.get("sponsors") or [] if sp.get("logo_url")]
         key = json.dumps([[sp["logo_url"], sp.get("secs")] for sp in sponsors])
         if force or key != self._applied.get("sponsors"):
@@ -499,7 +517,7 @@ class HudApp:
             if not self.config.get()["global"].get("follow", True) or time.time() - self._local_change < 4:
                 continue
             try:
-                g = json.loads(_get(e.url + "/api/global", 5)).get("global") or {}
+                g = for_hud(json.loads(_get(e.url + "/api/global", 5)).get("global") or {})
                 summary = self._engine_apply_global(g, lambda u: _get(u, 10), force=False)
             except Exception:
                 continue   # (the engine's away: the link's status says so)

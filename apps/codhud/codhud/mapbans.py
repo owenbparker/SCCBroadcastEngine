@@ -28,6 +28,7 @@ import os
 import re
 
 from .config import DATA_DIR, WEB_DIR
+from .enginelink import tournament_logo_of
 
 MODES = {"hp": "Hardpoint", "snd": "Search & Destroy", "hij": "Hijack"}
 
@@ -205,7 +206,7 @@ def view(cfg, bo, primary="#D50537"):
                                                    none=bans[side][m] is None) for m in MODES]}
                      for side in (a, b)],
             "modes": [{"id": m, "name": mode_name(cfg, m)} for m in MODES],
-            "primary": primary, "tournament_logo": (cfg.get("map_bans") or {}).get("tournament_logo") or ""}
+            "primary": primary, "tournament_logo": tournament_logo_of(cfg.get("map_bans"), (cfg.get("tournament_logo_kinds") or {}).get("mapbans"))}
 
 
 def panel(cfg):

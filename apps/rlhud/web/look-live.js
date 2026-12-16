@@ -36,7 +36,8 @@
     const sp = (cfg.sponsors || []).filter(Boolean);
     if (sp.length) g.set("Sponsor logo", pic(sp[0]));
     const out = { [RL]: rl, Global: [["Field", "Value"]].concat([...g].map(([k, v]) => [k, v])) };
-    if (sp.length) out.Sponsors = [["Logo", "Seconds", "Epoch", "White"]].concat(sp.map(x => [pic(x), String(+cfg.sponsor_seconds || 8), "0", "1"]));
+    if (sp.length) out.Sponsors = [["Logo", "Seconds", "Epoch", "White"]].concat(sp.map(x => [pic(x), String(+cfg.sponsor_seconds || 8), "0",
+      (cfg.sponsor_colour || []).includes(x) ? "" : "1"]));   // (white unless the engine says it keeps its colours)
     return out;
   }
 

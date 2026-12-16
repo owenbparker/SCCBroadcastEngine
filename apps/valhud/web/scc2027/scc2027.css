@@ -137,11 +137,14 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
 .pips > b.won { background: var(--c); }
 /* the planted spike: the Default 2026 HUD's icon, box and take-in (slides
    up into the box, over the game's own timer, where it sat in that HUD), flashing as it runs down */
-#bomb { left: 914px; top: 6px; width: 95px; height: 65px; overflow: hidden; background: #111823; z-index: 6;
+#bomb { left: 914px; top: 4px; width: 95px; height: 65px; background: #111823; z-index: 6;
   opacity: 0; visibility: hidden; transition: opacity .15s ease, visibility 0s linear .5s; }
 #bomb.on { opacity: 1; visibility: visible; transition: opacity .15s ease; }
-#bomb .icon { left: 12px; top: -1px; width: 70px; height: 70px; background: url("assets/spike-default.png") center / 70px 70px no-repeat;
-  transform: translateY(86px); transition: transform .5s ease;
+/* the icon is detached from the box (owen 2026-12-16): its own 72px window over
+   the whole bar height, 65 x 65 (5px smaller), the spike's ink centred on the bar */
+#bomb .clip { left: 0; top: -4px; width: 95px; height: 72px; overflow: hidden; }
+#bomb .icon { left: 15px; top: 3px; width: 65px; height: 65px; background: url("assets/spike-default.png") center / 65px 65px no-repeat;
+  transform: translateY(80px); transition: transform .5s ease;
   filter: brightness(.142) sepia(1) hue-rotate(316deg) saturate(700%) brightness(200%) contrast(1); }
 #bomb.on .icon { transform: translateY(0); }
 #bomb .icon.dim { filter: brightness(.142) sepia(1) hue-rotate(316deg) saturate(700%) brightness(125%) contrast(1); }
@@ -187,17 +190,30 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
    strip now stops at the box's line instead of running into it) */
 #event { transition: opacity .45s ease, transform .6s cubic-bezier(.2, .8, .2, 1); }
 #event.tucked { opacity: 0; transform: translateX(400px); }
-/* the tournament info under the full top bar (owen's "New Extended Top Bar"
-   fig, 2026-12-02): 724..1197 x 71..94, #111823 with a 1px white line
-   inside, bottom corners 9.5px, DIN 2014 Narrow Bold 12px centred. The box
-   clips the strip, which slides down out from under the bar's bottom line
-   (the bar's own outline stays drawn over its top row). */
-#tinfo { left: 724px; top: 71px; width: 473px; height: 23px; overflow: hidden; z-index: 4; pointer-events: none; }
-#tinfo .strip { left: 0; top: 0; width: 473px; height: 23px; background: var(--navy); border: 1px solid #fff;
-  border-radius: 0 0 9.5px 9.5px; transform: translateY(-100%); visibility: hidden;
+/* the tournament info under the full top bar: a box hanging down from the
+   bar's score section (owen 2026-12-14, like a "PRESENTED BY" drop-down;
+   his pick C, score width, taller for the logo): 829..1090 x 71..129, its
+   sides on the score section's dividers. The event text in small spaced
+   caps on top, the GFX Engine's Global tournament logo (the wide one) under
+   it. #111823 with a 1px white line, bottom corners 8px. The box clips the
+   strip, which slides down out from under the bar's bottom line (the bar's
+   own outline stays drawn over its top row). No logo: the text alone in a
+   short box; no text: the logo alone. */
+#tinfo { left: 829px; top: 71px; width: 261px; height: 58px; overflow: hidden; z-index: 4; pointer-events: none; }
+#tinfo .strip { left: 0; top: 0; width: 261px; height: 58px; background: var(--navy); border: 1px solid #fff;
+  border-radius: 0 0 8px 8px; transform: translateY(-100%); visibility: hidden;
   transition: transform .5s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .5s; }
 #tinfo.on .strip { transform: none; visibility: visible; transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
-#tinfo .t { font-size: 12px; }
+#tinfo .t { left: 6px !important; width: 247px !important; top: 7px !important; font-size: 8px; letter-spacing: .35em;
+  color: rgba(255, 255, 255, .72); white-space: nowrap; overflow: hidden; }
+#tinfo .t > i { margin-right: -.35em; }   /* (the spacing after the last letter: still centred) */
+#tinfo .logo { position: absolute; left: 14px; top: 18px; width: 231px; height: 32px; object-fit: contain; }
+#tinfo.nologo, #tinfo.nologo .strip { height: 26px; }
+#tinfo.nologo .t { top: 9px !important; font-size: 10px; letter-spacing: .25em; color: #fff; }
+#tinfo.nologo .t > i { margin-right: -.25em; }
+#tinfo.nologo .logo { display: none; }
+#tinfo.notext .t { display: none; }
+#tinfo.notext .logo { top: 8px; height: 40px; }
 #board.away { transform: translateY(470px); }
 #board.away-quick { transition: none; }
 

@@ -6,7 +6,7 @@ import time
 import unittest
 import urllib.request
 
-from lolhud.cams import CamHub, find_players, normalise, pick_focus
+from lolhud.cams import CamHub, find_players, normalise, pick_focus, seat_by_riot_id
 from lolhud.config import DEFAULTS
 from lolhud.state import build_state
 
@@ -87,6 +87,15 @@ class HubTests(unittest.TestCase):
         hub.swap_sides()
         self.assertEqual(hub.poll("cam2", seat="left-2", wait=0)["seat"], "right-2")
         self.assertIn("right-2", hub.publishers())
+
+    def test_seat_found_by_riot_id(self):
+        roster = {"left": [{"name": n} for n in ("Top1", "Jungle1", "Mid1", "Bot1", "Sup1")],
+                  "right": [{"name": n} for n in ("Top2", "Jüngle2", "", "Bot2", "Sup2")]}
+        self.assertEqual(seat_by_riot_id("Mid1#NA1", roster), "left-3")
+        self.assertEqual(seat_by_riot_id("jungle2#euw", roster), "right-2")
+        self.assertIsNone(seat_by_riot_id("Nobody#NA1", roster))
+        self.assertIsNone(seat_by_riot_id("#NA1", roster))
+        self.assertIsNone(seat_by_riot_id("Mid1#NA1", {}))
 
     def test_who_is_on_camera(self):
         hub = CamHub()

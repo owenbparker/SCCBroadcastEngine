@@ -29,7 +29,7 @@ DEFAULTS = {
     "https_port": None,
     "allow_network": False,
     # Rocket League's Stats API: read the game on this PC (GFX), at this address.
-    "stats_api": {"read": False, "host": "127.0.0.1", "port": 49123},
+    "stats_api": {"read": False, "host": "127.0.0.1", "port": 49123, "web_port": 49124},
     # Observer client: the GFX PC whose HUD to show and send the game to.
     "observer_url": "",
     "overlay_screen": 0,
@@ -58,6 +58,8 @@ DEFAULTS = {
     # Sponsor logos under the blue team's boost list, in turn (paths like
     # "sponsors/x.png"), each for this many seconds.
     "sponsors": [],
+    # Those of them the GFX Engine says keep their colours where the design draws them white.
+    "sponsor_colour": [],
     "sponsor_seconds": 8,
     "show": {"players": True, "sponsors": True, "target": True, "boost": True, "events": True, "goal_cams": True, "replay_cams": True},
     # Player cams: SCC Player Cam (Rocket League, by in-game name), or a link
@@ -80,6 +82,9 @@ DEFAULTS = {
     # and "cut" when it covers the picture (ms; None = halfway), where the HUD
     # swaps to the replay graphics. See rlhud/replaystinger.py.
     "replay_stinger": {"src": "", "name": "", "cut": None, "on": True},
+    # Stats to CSV (rlhud/csvexport.py): the players' stats written as the game
+    # sends them, into this folder ("" = Documents\\SCC Rocket League stats).
+    "csv_export": {"on": True, "folder": ""},
     # The SCC GFX Engine this HUD sends its game and series to (see rlhud/enginelink.py).
     "gfx_engine": {"url": "", "name": "", "connected": False},
 }

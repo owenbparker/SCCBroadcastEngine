@@ -379,7 +379,7 @@ $("#update-back").addEventListener("click", e => {
   $("#fields-send").addEventListener("click", () => { if (selected) api("/api/send", { id: selected }); });
 
   const GLOBAL_PICTURES = [["{{Global!Left logo}}", "Left team's logo"], ["{{Global!Right logo}}", "Right team's logo"],
-    ["{{Global!Tournament logo}}", "Tournament logo"], ["{{Sponsors}}", "Sponsors (in turn)"]];
+    ["{{Global!Tournament logo}}", "Tournament logo (1:1)"], ["{{Global!Tournament logo wide}}", "Tournament logo (wide)"], ["{{Sponsors}}", "Sponsors (in turn)"]];
   function assetOptions(kind, current) {
     const kinds = kind === "image" ? ["image"] : kind === "video" ? ["video", "image"] : kind === "lottie" ? ["lottie"] : [kind];
     const opts = App.assets.filter(a => kinds.includes(a.kind));
@@ -416,16 +416,23 @@ $("#update-back").addEventListener("click", e => {
     const caster = comp.layers.some(l => /Global!Caster/i.test(l.move || ""));
     const textColours = comp.layers.some(l => /\{\{\s*Global!Text (primary|secondary)\s*\}\}/i.test(l.color || ""));
     const pics = comp.layers.some(l => /\{\{\s*Stats!.*(headshot|champion)\}\}/i.test(l.src || ""));
+    // (a graphic with a team's colour in it: Primary or Secondary for each team)
+    const teamCol = comp.layers.some(l => l.type === "gameflow" || /\{\{\s*(Global|Desk)\s*!\s*(Left|Right) colou?r\s*\}\}/i.test(JSON.stringify(l)));
     const uses = re => comp.layers.some(l => re.test((l.text || "") + (l.src || "") + (l.show || "")));
     const bugLoop = uses(/\{\{\s*Global!Bug loop\s*\}\}/i);
-    // (the EAFC overlay's one-player-a-side names and camera border have their own switch, not the Head Chicklet's picker)
-    const spot = uses(/\{\{\s*Spotlight!(?!(Left|Right) solo|Cam )/i), camSide = uses(/\{\{\s*Spotlight!Cam /i), h2h = uses(/\{\{\s*Head to head!/i), past = uses(/\{\{\s*Results!/i);
+    // (the tournament logo: the 1:1 one or the wide one, per graphic)
+    const tlogos = comp.layers.filter(l => /\{\{\s*Global!Tournament logo(\s+wide)?\s*\}\}/i.test(l.src || ""));
+    const tlogo = !tlogos.length ? "" : tlogos.every(l => /Tournament logo\s+wide/i.test(l.src)) ? "wide" : "square";
+    const eafc = uses(/\{\{\s*EA FC HUD!/i);   // (the EAFC overlay's player cams: HALF TIME)
+    // (the EAFC overlay's one-player-a-side names and cam boxes have their own controls, not the Head Chicklet's picker)
+    const spot = uses(/\{\{\s*Spotlight!(?!(Left|Right) solo|Cam |Pitch )/i), camSide = uses(/\{\{\s*Spotlight!Cam /i), h2h = uses(/\{\{\s*Head to head!/i), past = uses(/\{\{\s*Results!/i);
     // (Player stats has its own setting: its picture is the MVP's)
     const picsPage = comp.layers.some(l => /\{\{\s*Stats!MVP (headshot|champion)\}\}/i.test(l.src || "")) ? "player" : "team";
-    const extras = () => [comp.hud ? hudField(s, comp) : null, caster ? casterField(s) : null, roster ? rosterField(s, opponent, past) : null, desk ? deskField(s) : null, spot ? spotlightField(s) : null, camSide ? camSideField(s) : null, bugLoop ? bugLoopField(s) : null, h2h ? h2hField(s) : null, mvp ? mvpField(s) : null, pics ? picturesField(s, picsPage) : null, clock ? clockField(s) : null, timer ? timerField(s) : null, bracket ? sizeField(s) : null, sched ? countField(s) : null, standing ? standingsField(s) : null, textColours ? textColoursField(s) : null].filter(Boolean);
-    const sig = JSON.stringify([comp.id, fields.map(f => [f.field, f.type]), App.assetsRev, bracket, sched, standing, clock, timer, roster, mvp, caster, pics, picsPage, textColours, spot, camSide, h2h, past, bugLoop, desk,
+    const extras = () => [comp.hud ? hudField(s, comp) : null, caster ? casterField(s) : null, roster ? rosterField(s, opponent, past) : null, desk ? deskField(s) : null, spot ? spotlightField(s) : null, camSide ? camSideField(s) : null, eafc ? eafcField(s) : null, bugLoop ? bugLoopField(s) : null, tlogo ? tlogoField(s, comp, tlogo) : null, h2h ? h2hField(s) : null, mvp ? mvpField(s) : null, pics ? picturesField(s, picsPage) : null, teamCol ? teamColourField(s, comp) : null, clock ? clockField(s) : null, timer ? timerField(s) : null, bracket ? sizeField(s) : null, sched ? countField(s) : null, standing ? standingsField(s) : null, textColours ? textColoursField(s) : null].filter(Boolean);
+    const sig = JSON.stringify([comp.id, fields.map(f => [f.field, f.type]), App.assetsRev, bracket, sched, standing, clock, timer, roster, mvp, caster, pics, picsPage, teamCol, textColours, spot, camSide, h2h, past, bugLoop, desk, tlogo,
       Object.keys(s.data.feeds || {}), (s.data.tables.Global || []).map(r => r[0]),
-      comp.hud ? JSON.stringify(s.data.feeds[comp.hud.split("/")[0]] && s.data.feeds[comp.hud.split("/")[0]].unreachable) : ""]);
+      comp.hud ? JSON.stringify(s.data.feeds[comp.hud.split("/")[0]] && s.data.feeds[comp.hud.split("/")[0]].unreachable) : "",
+      eafc ? JSON.stringify([s.data.tables["EA FC HUD"] || [], (s.data.feeds || {})["EA FC HUD"] || null].map(x => x && x.age !== undefined ? x.from : x)) : ""]);
     if (!force && box.dataset.sig === sig) {
       markSize(box, s);
       // Same fields: only bring in values changed elsewhere (not the one being typed in).
@@ -447,7 +454,7 @@ $("#update-back").addEventListener("click", e => {
     const same = box.dataset.comp === comp.id;
     box.dataset.comp = comp.id;
     if (!fields.length) {
-      keepScroll(box, () => box.replaceChildren(...(bracket || sched || clock || timer || roster || desk || mvp || caster || pics || textColours || spot || h2h || bugLoop || comp.hud ? extras() : [h("div", { class: "empty" }, "This graphic has no fields. In Composer, pick a layer and give it a field name to change it from here.")])), same);
+      keepScroll(box, () => box.replaceChildren(...(bracket || sched || clock || timer || roster || desk || mvp || caster || pics || textColours || spot || h2h || bugLoop || tlogo || comp.hud ? extras() : [h("div", { class: "empty" }, "This graphic has no fields. In Composer, pick a layer and give it a field name to change it from here.")])), same);
       return;
     }
     keepScroll(box, () => { box.replaceChildren(...fields.map(l => {
@@ -540,6 +547,12 @@ $("#update-back").addEventListener("click", e => {
         const v = e.target.value, t = teamPicked(v);
         api("/api/global", { global: t ? { roster: "team", roster_team: t } : { roster: v } });
       } }),
+      ...(past ? [h("label", {}, "Results", h("span", { class: "kind" }, "global")),
+        h("div", { class: "row-gap" },
+          h("div", { class: "seg", "data-k": "results-src" },
+            h("button", { "data-v": "manual", onclick: () => api("/api/global", { global: { results_src: "manual" } }) }, "Fill in data manually"),
+            h("button", { "data-v": "recent", onclick: () => api("/api/global", { global: { results_src: "recent" } }) }, "Recent match data")),
+          h("button", { class: "small", title: "Keeps this match's stats on this PC (for Head to Head and Recent Results) and downloads them as CSV + JSON", onclick: () => window.saveMatchStats() }, "Save stats and export data"))] : []),
       h("div", { class: "resolved", "data-k": "roster-note" }));
     markSize(el, s);
     return el;
@@ -632,6 +645,25 @@ $("#update-back").addEventListener("click", e => {
     return h("div", { class: "field" }, h("label", {}, "Game HUD", h("span", { class: "kind" }, hud)),
       h("div", { class: "resolved" }, note));
   }
+  // The tournament logo this graphic shows: the 1:1 one, or the wide (dynamic)
+  // one for a wide spot. Saved in the graphic, so it keeps it.
+  function tlogoField(s, comp, kind) {
+    const g = s.global || {};
+    const both = g.tournament_logo && g.tournament_logo_wide;
+    const note = !g.tournament_logo && !g.tournament_logo_wide ? "No tournament logo yet: add one in Global (or on the Tournament page)."
+      : both ? "1:1 for square spots; Wide for logos with text beside them. Fitted inside the box, never stretched."
+      : `Only the ${g.tournament_logo ? "1:1" : "wide"} logo is set, so both show it. Add the other in Global.`;
+    const sel = h("select", { "data-k": "tlogo", onchange: async e => {
+      const r = await api("/api/comp/tlogo", { id: comp.id, kind: e.target.value });
+      if (r && r.comp) { const i = App.state.project.compositions.findIndex(c => c.id === comp.id); if (i >= 0) App.state.project.compositions[i] = r.comp; }
+      toast(e.target.value === "wide" ? "Shows the wide tournament logo" : "Shows the 1:1 tournament logo");
+    } }, h("option", { value: "square" }, "1:1 (square)"), h("option", { value: "wide" }, "Wide (dynamic)"));
+    sel.value = kind;
+    const el = h("div", { class: "field tlogo-field" },
+      h("label", {}, "Tournament logo", h("span", { class: "kind" }, "global")), sel, h("div", { class: "resolved" }, note));
+    markSize(el, s);
+    return el;
+  }
   // The stats pages: each team's players shown with their headshot or their
   // champion / agent. Team stats and Player stats each have their own (in
   // Global, so it changes on air too).
@@ -644,6 +676,21 @@ $("#update-back").addEventListener("click", e => {
       h("label", {}, "Player pictures", h("span", { class: "kind" }, page === "player" ? "player stats" : "team stats")),
       h("div", { class: "row-gap" }, pick("left"), pick("right")),
       h("div", { class: "resolved" }, "Headshots come from the Teams tab; champions (League), agents (VALORANT) and heroes (Overwatch) from the game. Only " + (page === "player" ? "Player stats" : "Team stats") + " follows this."));
+    markSize(el, s);
+    return el;
+  }
+  // A graphic with the teams' colours in it: each team's Colour (primary) or
+  // its Secondary colour (both from the Teams tab), for this graphic only.
+  function teamColourField(s, comp) {
+    const set = (side, v) => api("/api/global", { global: { team_colours: { [comp.id]: { [side]: v } } } });
+    const pick = side => h("label", { class: "swatch" }, h("span", { class: "tcol-dot", "data-k": "tcol-dot-" + side }),
+      h("span", { "data-k": "tcol-name-" + side }, side === "left" ? "Left team" : "Right team"),
+      h("select", { "data-k": "tcol-" + side, onchange: e => set(side, e.target.value) },
+        h("option", { value: "primary" }, "Primary colour"), h("option", { value: "secondary" }, "Secondary colour")));
+    const el = h("div", { class: "field caster-field team-colour-field", "data-comp": comp.id },
+      h("label", {}, "Team colours", h("span", { class: "kind" }, "this graphic")),
+      h("div", { class: "row-gap" }, pick("left"), pick("right")),
+      h("div", { class: "resolved" }, "Each team's Colour or Secondary colour from the Teams tab (no secondary colour: the Colour). Only this graphic follows this."));
     markSize(el, s);
     return el;
   }
@@ -677,6 +724,39 @@ $("#update-back").addEventListener("click", e => {
     markSize(el, s);
     return el;
   }
+  // The EAFC overlay's player cams (the EA FC HUD): HALF TIME swaps the two
+  // cam boxes and the names under them (the score bug stays), straight on the HUD.
+  function eafcField(s) {
+    const feed = (s.data.feeds || {})["EA FC HUD"];
+    const f = Object.fromEntries(((s.data.tables || {})["EA FC HUD"] || []).slice(1));
+    const half = !!f.half && f.half !== "0";
+    const end = box => {
+      const team = f[`cam_${box}_team`] || (box === "left" ? "Left team" : "Right team");
+      return `${team}: ${f[`cam_${box}_has`] ? "cam on" : "no cam (box hidden)"}`;
+    };
+    const hudBase = () => {
+      const host = /^(127\.|localhost$|::1$)/.test(feed.from) ? location.hostname : feed.from;
+      return `http://${host}:8789`;
+    };
+    const press = async () => {
+      try {
+        const r = await fetch(hudBase() + "/api/half", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: !half }) });
+        const d = await r.json();
+        if (d.error) throw new Error(d.error);
+      } catch (e) { alert("Couldn't reach the EA FC HUD: " + e.message); }
+    };
+    const el = h("div", { class: "field eafc-field" },
+      h("label", {}, "Player cams", h("span", { class: "kind" }, "EA FC HUD")),
+      feed ? h("div", { class: "row-gap" },
+        h("button", { class: half ? "primary" : "", "data-k": "eafc-half", onclick: press,
+          title: "The teams have changed ends: the cams and the names under them swap sides (press again to swap back). The score bug stays." },
+          half ? "HALF TIME ✓" : "HALF TIME"),
+        h("span", { class: "muted small" }, half ? "2nd half" : "1st half")) : null,
+      h("div", { class: "resolved" }, !feed ? "Shows the players' cams once the EA FC HUD is on and connected to this engine (Games > EA SPORTS FC)."
+        : `Left box: ${end("left")}. Right box: ${end("right")}.`));
+    markSize(el, s);
+    return el;
+  }
   // The Back in bug's background: the live background loop, or the design's own picture (Global's).
   const zoomSave = debounce(v => api("/api/global", { global: { bug_loop_zoom: v } }), 120);
   function bugLoopField(s) {
@@ -695,14 +775,32 @@ $("#update-back").addEventListener("click", e => {
     return el;
   }
   // The Head to Head board's two players: each team's top player by the game's stats, or one picked.
+  // Their numbers: "Recent match data" (this game, or the last N saved matches) or "Fill in data manually".
   function h2hField(s) {
     const set = (side, v) => api("/api/global", { global: { h2h: { [side]: v } } });
+    const manual = () => JSON.parse(JSON.stringify((App.state.global.h2h || {}).manual || { titles: ["", "", "", ""], left: ["", "", "", ""], right: ["", "", "", ""] }));
+    const saveManual = debounce(m => set("manual", m), 350);
+    const cell = (k, i, ph) => h("input", { "data-k": `h2h-m-${k}-${i}`, placeholder: ph, oninput: e => {
+      const m = manual(); m[k][i] = e.target.value; App.state.global.h2h.manual = m; saveManual(m); } });
     const el = h("div", { class: "field h2h-field" },
       h("label", {}, "Players", h("span", { class: "kind" }, "teams")),
       h("div", { class: "row-gap" },
         h("select", { "data-k": "h2h-left", onchange: e => set("left", e.target.value) }),
         h("span", { class: "muted small" }, "vs"),
         h("select", { "data-k": "h2h-right", onchange: e => set("right", e.target.value) })),
+      h("label", {}, "Data", h("span", { class: "kind" }, "global")),
+      h("div", { class: "seg", "data-k": "h2h-mode" },
+        h("button", { "data-v": "manual", onclick: () => set("mode", "manual") }, "Fill in data manually"),
+        h("button", { "data-v": "recent", onclick: () => set("mode", "recent") }, "Recent match data")),
+      h("div", { class: "row-gap", "data-k": "h2h-recent" },
+        h("span", { class: "muted small" }, "From"),
+        h("select", { "data-k": "h2h-count", onchange: e => {
+          if (e.target.value === "custom") { const n = parseInt(prompt("How many of the latest matches?", "8"), 10); if (n > 0) set("count", n); else e.target.value = String(+((App.state.global.h2h || {}).count) || 0); return; }
+          set("count", +e.target.value); } }),
+        h("button", { class: "small", title: "Keeps this match's stats on this PC (for Head to Head and Recent Results) and downloads them as CSV + JSON", onclick: () => window.saveMatchStats() }, "Save stats and export data")),
+      h("div", { class: "h2h-manual", "data-k": "h2h-manual" },
+        h("span", { class: "muted small" }, "Title"), h("span", { class: "muted small", "data-k": "h2h-m-lname" }, "Left"), h("span", { class: "muted small", "data-k": "h2h-m-rname" }, "Right"),
+        ...[0, 1, 2, 3].flatMap(i => [cell("titles", i, ""), cell("left", i, "0"), cell("right", i, "0")])),
       h("div", { class: "resolved", "data-k": "h2h-note" }));
     markSize(el, s);
     return el;
@@ -785,7 +883,11 @@ $("#update-back").addEventListener("click", e => {
     }
     if (ro && ro.closest(".roster-field").dataset.results) {
       const res = Object.fromEntries((s.data.tables.Results || []).slice(1));
-      el.querySelector("[data-k=roster-note]").textContent += ` ${res.Count || 0} past result${res.Count === "1" ? "" : "s"} for ${res.Team || "this team"} on the Tournament page (the latest 4 show).`;
+      const recent = s.global.results_src === "recent";
+      for (const b of el.querySelectorAll("[data-k=results-src] button")) b.classList.toggle("on", b.dataset.v === (recent ? "recent" : "manual"));
+      el.querySelector("[data-k=roster-note]").textContent += recent
+        ? ` ${res.Count || 0} saved match${res.Count === "1" ? "" : "es"} for ${res.Team || "this team"} on this PC (the latest 4 show, newest first). Press Save stats and export data after each match.`
+        : ` ${res.Count || 0} past result${res.Count === "1" ? "" : "s"} for ${res.Team || "this team"} typed in on the Tournament page (the latest 4 show).`;
     }
     const camSel = el.querySelector("[data-k=cam-side]");
     if (camSel) {
@@ -841,10 +943,34 @@ $("#update-back").addEventListener("click", e => {
       fill(sel, opts, pick);
     }
     if (el.querySelector("[data-k=h2h-note]")) {
+      const hg = s.global.h2h || {}, mode = hg.mode === "manual" ? "manual" : "recent", count = +hg.count || 0;
+      const saved = (s.data.matches || {}).count || 0;
+      for (const b of el.querySelectorAll("[data-k=h2h-mode] button")) b.classList.toggle("on", b.dataset.v === mode);
+      el.querySelector("[data-k=h2h-recent]").hidden = mode !== "recent";
+      el.querySelector("[data-k=h2h-manual]").hidden = mode !== "manual";
+      const cs = el.querySelector("[data-k=h2h-count]");
+      const opts = [[0, "This game (live)"], [3, "Last 3 matches"], [5, "Last 5 matches"], [10, "Last 10 matches"], [15, "Last 15 matches"],
+                    [20, "Last 20 matches"], [30, "Last 30 matches"], [-1, `Every saved match`]];
+      if (!opts.some(o => o[0] === count)) opts.splice(opts.length - 1, 0, [count, `Last ${count} matches`]);
+      fill(cs, [...opts.map(([v, t]) => [String(v), t]), ["custom", "Other number…"]], String(count));
+      const m = hg.manual || {};
+      for (const k of ["titles", "left", "right"]) for (let i = 0; i < 4; i++) {
+        const inp = el.querySelector(`[data-k=h2h-m-${k}-${i}]`);
+        if (inp && document.activeElement !== inp) inp.value = ((m[k] || [])[i]) || "";
+        if (k === "titles" && inp) inp.placeholder = hh[`Row ${i + 1} title`] || "";
+      }
+      el.querySelector("[data-k=h2h-m-lname]").textContent = hh["Left name"] || teamName("left");
+      el.querySelector("[data-k=h2h-m-rname]").textContent = hh["Right name"] || teamName("right");
       const titles = [1, 2, 3, 4].map(i => hh[`Row ${i} title`]).filter(Boolean).join(", ");
-      el.querySelector("[data-k=h2h-note]").textContent = hh.Status
-        ? `Their ${titles} from the game's stats. The top player is the one with the most ${hh["Row 4 title"] || "ACS"}.`
-        : `No game's stats yet: connect a game HUD (${titles} show as 0 until then).`;
+      const rec = hh.Meetings && hh.Meetings !== "0" ? ` Saved meetings: ${hh["Left series wins"]}-${hh["Right series wins"]}.` : "";
+      el.querySelector("[data-k=h2h-note]").textContent = mode === "manual"
+        ? "Type each player's four numbers (and a title to change a row's). Empty boxes show 0."
+        : count !== 0
+          ? (saved ? `Each player's ${titles}, averaged over their ${count < 0 ? "saved matches" : `last ${count} saved matches`} on this PC (${hh["Left name"] || "left"}: ${hh["Left games"] || 0} game${hh["Left games"] === "1" ? "" : "s"}, ${hh["Right name"] || "right"}: ${hh["Right games"] || 0}).${rec}`
+                   : "No saved matches on this PC yet: press Save stats and export data after a match.")
+          : hh.Status
+            ? `Their ${titles} from the game's stats. The top player is the one with the most ${hh["Row 4 title"] || "ACS"}.${rec}`
+            : `No game's stats yet: connect a game HUD (${titles} show as 0 until then).`;
     }
     const cs = s.global.caster || { count: 1, primary: "#c2bdff", secondary: "#001a1a" };
     for (const [k, v] of [["caster-count", String(cs.count)], ["caster-primary", cs.primary], ["caster-secondary", cs.secondary],
@@ -852,6 +978,19 @@ $("#update-back").addEventListener("click", e => {
                           ["text-primary", (s.global.text || {}).primary || "#ffffff"], ["text-secondary", (s.global.text || {}).secondary || "#ffc52a"]]) {
       const inp = el.querySelector(`[data-k=${k}]`);
       if (inp && document.activeElement !== inp) inp.value = v;
+    }
+    const tcf = el.matches && el.matches(".team-colour-field") ? el : el.querySelector(".team-colour-field");
+    if (tcf) {
+      const picked = (s.global.team_colours || {})[tcf.dataset.comp] || {};
+      const G = Object.fromEntries((s.data.tables.Global || []).slice(1));
+      for (const side of ["left", "right"]) {
+        const sel = tcf.querySelector(`[data-k=tcol-${side}]`), S = side === "left" ? "Left" : "Right";
+        if (sel && document.activeElement !== sel) sel.value = picked[side] === "secondary" ? "secondary" : "primary";
+        const nm = tcf.querySelector(`[data-k=tcol-name-${side}]`);
+        if (nm) nm.textContent = (s.global[side] || {}).name || `${S} team`;
+        const dot = tcf.querySelector(`[data-k=tcol-dot-${side}]`);
+        if (dot && sel) dot.style.background = (sel.value === "secondary" ? G[S + " secondary color"] : G[S + " color"]) || "transparent";
+      }
     }
     for (const side of ["left", "right"]) {
       const sel = el.querySelector(`[data-k=pic-${side}]`);

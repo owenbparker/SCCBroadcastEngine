@@ -38,6 +38,10 @@ DEFAULTS = {
     "match": "Grand Finals",
     # The logo in the middle of the scoreboard ("logos/x.png"); none shows the Smash Class logo.
     "tournament_logo": "",
+    # The GFX Engine's wide tournament logo (logos with text beside them), and
+    # which one the scoreboard shows: "square" (1:1) or "wide" (the 1:1 one if there's none).
+    "tournament_logo_wide": "",
+    "tournament_logo_kinds": {"scoreboard": "square"},
     # Its size (percent of the design's logo box) and how far it's moved up or down (pixels).
     "logo_size": 100,
     "logo_y": 0,

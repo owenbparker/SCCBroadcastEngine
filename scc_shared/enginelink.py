@@ -15,10 +15,15 @@ answers it. A HUD makes one EngineLink with:
                   and optionally "hud": {"port", "network" (other PCs can
                   read the HUD), "graphics": [{"id", "name", "path", "kind"
                   ("board" / "overlay")}]}: its own pages, which the engine
-                  adds to its graphics (e.g. VALORANT's agent select)}
+                  adds to its graphics (e.g. VALORANT's agent select)},
+                  and optionally "map_bans" (VALORANT): its vetoes, which the
+                  engine shows as the "VALORANT map bans" table
     apply_global(g, fetch) -> a short summary of what changed: takes the
                   engine's global configuration (g["left"]["name"], "short",
-                  "logo_url", "color"..., g["tournament_logo_url"],
+                  "logo_url", "color"..., g["tournament_logo_url"] (the 1:1 logo),
+                  g["tournament_logo_wide_url"] (the wide one; each is the other
+                  when only one is set; an older engine has only tournament_logo_url:
+                  tournament_logo_url(g, "wide") falls back to it),
                   g["sponsors"]: [{"logo_url", "secs", "white"}]); fetch(url)
                   -> bytes for the logos (see save_sponsors())
     load() / save(dict)   where the chosen engine is remembered
@@ -47,6 +52,7 @@ engine keeps one copy of each HUD and turns a second one away.
 """
 
 import concurrent.futures
+import hashlib
 import ipaddress
 import json
 import socket
@@ -369,7 +375,7 @@ class EngineLink:
         if self.engine_id and reply.get("id") and reply["id"] != self.engine_id:
             raise self._paired_error({"code": "wrong_engine"})
         self._adopt(reply.get("id"))
-        g = reply.get("global") or {}
+        g = for_hud(reply.get("global") or {})
         summary = self.apply_global(g, lambda u: _get(u, 10))
         self.log(f"Took the global configuration from {self.name}: {summary}")
         self._last_body = None
@@ -406,9 +412,12 @@ class EngineLink:
             left, right = ({k: (g.get(s) or {}).get(k) for k in keys if k in (g.get(s) or {})} for s in ("left", "right"))
             _post(self.url + "/api/global", {"global": {"left": right, "right": left}, "engine": self.engine_id}, 5, key=self.key)
             # (the rosters go with the teams: the engine finds them by name)
-            rl, rr = ({"players": (g.get(s) or {}).get("players") or []} for s in ("left", "right"))
+            # (and the overlay names and second colours, which the engine finds by name too)
+            rl, rr = ({"players": (g.get(s) or {}).get("players") or [],
+                       **{k: (g.get(s) or {}).get(k) for k in ("overlay", "color2") if k in (g.get(s) or {})}}
+                      for s in ("left", "right"))
             swapped = dict(g, left=dict(g.get("left") or {}, **right, **rr), right=dict(g.get("right") or {}, **left, **rl))
-            self._followed, self._followed_at = _global_key(swapped), time.time()   # (already swapped here)
+            self._followed, self._followed_at = _global_key(for_hud(swapped)), time.time()   # (already swapped here)
             self.log(f"Swapped the sides in {self.name}'s Global configuration too")
             self._last_body = None
             self._wake.set()
@@ -426,6 +435,7 @@ class EngineLink:
         an old match's teams came back), at most every RECHECK seconds for that."""
         if not self.follow or not isinstance(g, dict) or self._following:
             return
+        g = for_hud(g)
         key = _global_key(g)
         names = [str((g.get(s) or {}).get("name") or "") for s in ("left", "right")]
         have = [str((mine.get(s) or {}).get("name") or "") if isinstance(mine.get(s), dict) else None
@@ -503,6 +513,8 @@ class EngineLink:
                     "engine": self.engine_id, "hud_id": self.hud_id, "run": self.run_id, "protocol": PROTOCOL}
             if "gameflow" in snap:      # (CoD: Hardpoint / Hijack's score over time)
                 body["gameflow"] = snap["gameflow"]
+            if snap.get("map_bans"):    # (VALORANT: the Map Bans page's vetoes)
+                body["map_bans"] = snap["map_bans"]
             if body == self._last_body and time.time() - self.sent_at < 4:
                 continue
             try:
@@ -583,6 +595,22 @@ def _scores_only(series):
     return out
 
 
+def for_hud(g):
+    """The engine's Global configuration as a HUD shows it: each team's name is
+    the name for the broadcast overlays (the Teams tab's "Overlay name": "Ole
+    Miss" for The University of Mississippi), its full name kept as
+    "full_name". A team with no overlay name (or an older engine) keeps its
+    name. Taking it in twice changes nothing."""
+    if not isinstance(g, dict):
+        return g
+    out = dict(g)
+    for side in ("left", "right"):
+        t = g.get(side)
+        if isinstance(t, dict) and t.get("overlay"):
+            out[side] = dict(t, full_name=t.get("full_name") or t.get("name") or "", name=t["overlay"])
+    return out
+
+
 def _global_key(g):
     """What of the engine's Global configuration a HUD takes in: each team's
     (name, short, logo, colour, series score), the tournament logo, the
@@ -592,8 +620,51 @@ def _global_key(g):
     photos = lambda s: json.dumps([[p.get("ign"), p.get("photo")] for p in (g.get(s) or {}).get("players") or []
                                    if isinstance(p, dict)])
     return (team("left"), team("right"), str(g.get("tournament_logo") or ""),
+            str(g.get("tournament_logo_wide") or ""),
             json.dumps([[sp.get("logo"), sp.get("secs")] for sp in g.get("sponsors") or [] if isinstance(sp, dict)]),
             str(g.get("best_of") or ""), photos("left"), photos("right"))
+
+
+def take_tournament_logos(g, fetch, folder, applied, have, force=False, log=None):
+    """The engine's 1:1 and wide tournament logos downloaded into folder (as
+    engine-tournament-<hash>.<ext> and engine-tournament-wide-<hash>.<ext>). applied: what
+    was last taken ({url key: url}), changed here; have: the HUD's own
+    {"tournament_logo", "tournament_logo_wide"}. Returns {key: "logos/<file>"}
+    for those that changed. An older engine sends no wide logo: none is taken
+    (the HUD's graphics then show the 1:1 one: tournament_logo_of)."""
+    out = {}
+    for key, ukey, base in (("tournament_logo", "tournament_logo_url", "engine-tournament"),
+                            ("tournament_logo_wide", "tournament_logo_wide_url", "engine-tournament-wide")):
+        url = g.get(ukey) or ""
+        if not url or not (force or url != applied.get(ukey)):
+            continue
+        try:
+            blob = fetch(url)
+            # (named by its bytes: a new logo is a new file, so the pages don't show the old one from their cache)
+            rel = "logos/" + save_logo_bytes(folder, f"{base}-{hashlib.sha1(blob).hexdigest()[:6]}", blob)
+            applied[ukey] = url
+            if rel != (have or {}).get(key):
+                out[key] = rel
+        except Exception as e:
+            if log:
+                log(f"Couldn't fetch the tournament logo{' (wide)' if 'wide' in key else ''} from the GFX Engine: {e}", "warn")
+    return out
+
+
+def tournament_logo_of(have, kind):
+    """The tournament logo a HUD graphic shows: kind "wide" is the wide logo
+    (the 1:1 one if there's none), anything else the 1:1 one."""
+    have = have or {}
+    return (have.get("tournament_logo_wide") if kind == "wide" else "") or have.get("tournament_logo") or ""
+
+
+def tournament_logo_url(g, kind):
+    """The engine's tournament logo picture a HUD shows: kind "wide" is the
+    wide (dynamic) logo, anything else the 1:1 one. An older engine has no
+    wide one: its 1:1 one."""
+    if kind == "wide" and g.get("tournament_logo_wide_url"):
+        return g["tournament_logo_wide_url"]
+    return g.get("tournament_logo_url") or ""
 
 
 def _swapped(old, new):
@@ -601,10 +672,13 @@ def _swapped(old, new):
     return old[0] != old[1] and new[0] == old[1] and new[1] == old[0] and any(old[0][:2]) and any(old[1][:2])
 
 
-def save_sponsors(g, fetch, folder, prefix, log=None):
+def save_sponsors(g, fetch, folder, prefix, log=None, colour=None):
     """The engine's sponsors (g["sponsors"]: {"logo_url", "secs"...}) downloaded
     into folder. Returns their paths (prefix + file name), in order, and the
-    seconds each shows (the first one's), or ([], None) when it has none."""
+    seconds each shows (the first one's), or ([], None) when it has none.
+    colour (a list): gets the paths of those the engine says keep their own
+    colours (its "white": False: the sponsor's own tick, or Global's "White
+    logos in footers" off) where a HUD would draw them white."""
     import os
     import urllib.parse
     paths = []
@@ -613,6 +687,8 @@ def save_sponsors(g, fetch, folder, prefix, log=None):
         base = os.path.splitext(os.path.basename(urllib.parse.unquote(sp["logo_url"].split("?")[0])))[0]
         try:
             paths.append(prefix + save_logo_bytes(folder, f"engine-{i}-{base}", fetch(sp["logo_url"])))
+            if colour is not None and sp.get("white", True) is False:
+                colour.append(paths[-1])
         except Exception as e:
             if log:
                 log(f"Couldn't fetch the sponsor {base} from the GFX Engine: {e}", "warn")

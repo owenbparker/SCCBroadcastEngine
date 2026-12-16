@@ -12,8 +12,8 @@
 
 (function cameras() {
   const ME = "ccr" + Math.random().toString(16).slice(2, 15);
-  const PORTS = { lol: 8777, valorant: 8778, cod: 8780, rl: 8781 };
-  const GAME_NAMES = { lol: "League HUD", valorant: "VALORANT HUD", cod: "CoD HUD", rl: "Rocket League HUD" };
+  const PORTS = { lol: 8777, valorant: 8778, cod: 8780, rl: 8781, eafc: 8789 };
+  const GAME_NAMES = { lol: "League HUD", valorant: "VALORANT HUD", cod: "CoD HUD", rl: "Rocket League HUD", eafc: "EA FC HUD" };
   const hubs = {};   // HUD address -> { base, game, note, polling }
   const cams = {};   // "address|id" -> { hub, id, info, pc, video, tile, state, asked }
   let selected = null, active = false, listTimer = 0;

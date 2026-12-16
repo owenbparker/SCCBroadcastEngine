@@ -385,7 +385,8 @@
     ["Logos", [
       ["Left team logo", "image", pictureOf("{{Global!Left logo}}", 240, 240)],
       ["Right team logo", "image", pictureOf("{{Global!Right logo}}", 240, 240)],
-      ["Tournament logo", "image", pictureOf("{{Global!Tournament logo}}", 260, 260)],
+      ["Tournament logo (1:1)", "image", pictureOf("{{Global!Tournament logo}}", 260, 260)],
+      ["Tournament logo (wide)", "image", pictureOf("{{Global!Tournament logo wide}}", 520, 160)],
       ["Sponsors (in turn)", "image", Object.assign(pictureOf("{{Sponsors}}", 320, 120), { timer: false })]]],
     ["Teams", [
       ["Left team name", "text", textOf("{{Global!Left name}}")],
@@ -537,12 +538,28 @@
   try { const bg = localStorage.getItem("gfx-canvas-bg"); if (bg) { $("#canvas-bg").value = bg; } } catch (e) { /* */ }
   canvas.className = "canvas " + $("#canvas-bg").value;
 
+  // A layer whose "Show when" isn't met right now is drawn here anyway (to be
+  // worked on) but is hidden on air: shown faded with a dashed outline, so it
+  // doesn't look like it should be on the output (owen 2026-12-15: map card
+  // logos showed here, not on air, as their map had no winner yet).
+  function markOffAir() {
+    if (!root || !comp) return;
+    for (const L of root.children) {
+      const l = L.dataset && L.dataset.id && layerById(L.dataset.id);
+      const off = !!(l && l.when && (Array.isArray(l.when) ? l.when : [l.when]).some(r => r && r.value) && !GFX.wanted(l));
+      L.classList.toggle("gfx-offair", off);
+      if (off) L.title = "Hidden on air now: its Show when isn't met"; else if (L.title) L.removeAttribute("title");
+    }
+  }
+  setInterval(markOffAir, 1000);
+
   function draw() {
     if (root) { GFX.destroy(root); root.remove(); root = null; }
     $("#canvas-name").textContent = comp ? comp.name : "";
     if (!comp) return;
     root = GFX.buildComp(comp, {}, { showHidden: true, muted: true });
     stage.appendChild(root);
+    markOffAir();
     drawSelection();
     settle();
   }
@@ -550,6 +567,7 @@
     if (!comp) return;
     if (!root) return draw();
     GFX.updateComp(root, comp, {});
+    markOffAir();
     $("#canvas-name").textContent = comp.name;
     drawSelection();
     settle();
@@ -1025,7 +1043,7 @@
     const list = App.assets.filter(a => kinds.includes(a.kind));
     // Pictures and the loop can follow the global configuration.
     const linked = kind === "image" ? [["{{Global!Left logo}}", "Left team's logo"], ["{{Global!Right logo}}", "Right team's logo"],
-      ["{{Global!Tournament logo}}", "Tournament logo"], ["{{Sponsors}}", "Sponsors (in turn)"]]
+      ["{{Global!Tournament logo}}", "Tournament logo (1:1)"], ["{{Global!Tournament logo wide}}", "Tournament logo (wide)"], ["{{Sponsors}}", "Sponsors (in turn)"]]
       : kind === "video" ? [["{{Global!BG loop}}", "Background loop"]] : [];
     // A box to type in or pick from: the global configuration, every picture the
     // engine has (the lineup's headshots, team logos, flags, agents...), the
@@ -1189,8 +1207,11 @@
             snapshot(); if (e.target.checked) l.tint = "{{Global!BG loop colour}}"; else delete l.tint; changed({ props: true }); } }),
           "Take the background loop's colour") : null,
         l.type === "image" && !l.tint && !l.recolor ? h("label", { class: "toggle", title: "Its gold (bars, lines, frames) and dark green panels are drawn in the graphics' primary and secondary colours, set in Global. Untick to keep them as designed" },
-          h("input", { type: "checkbox", checked: l.accent !== false, onchange: e => {
-            snapshot(); if (e.target.checked) delete l.accent; else l.accent = false; changed({ props: true }); } }),
+          h("input", { type: "checkbox", checked: GFX.followsAccent(l), onchange: e => {
+            snapshot(); delete l.accent;
+            // (a logo keeps its own colours unless ticked; anything else follows unless unticked)
+            if (e.target.checked !== GFX.followsAccent(l)) l.accent = e.target.checked;
+            changed({ props: true }); } }),
           "Follows the graphics colours") : null,
         l.type === "image" && l.tint && l.tint !== "{{Global!BG loop colour}}" ? bind(l, "tint", "text", { label: "Colour", placeholder: "(none)" }) : null,
         l.type === "image" && /\{\{/.test(l.src || "") ? lab("When Global has none", assetSelect("image", l.placeholder || "", v => { snapshot(); l.placeholder = v; changed({ props: true }); })) : null,

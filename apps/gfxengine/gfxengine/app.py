@@ -31,7 +31,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from . import adobefonts, appearance, sysfonts, companion, discover, export, globalcfg, media, pack, share, wsshare
+from . import adobefonts, appearance, sysfonts, companion, discover, export, globalcfg, mapbans, media, pack, share, wsshare
 from scc_shared import perf
 from scc_shared.enginelink import PROTOCOL as LINK_PROTOCOL
 from .assets import Assets
@@ -45,7 +45,7 @@ from .gameflow import GameFlow
 from .stats import GAMES, Stats, read as read_stats, rows as stats_rows
 from .teams import Teams, flag, ign_key, player_named, roster_rows
 from .teams import mains as team_mains
-from . import data as data_mod, matchup, results, schedule, standings, tournament, tournaments
+from . import data as data_mod, matchstats, matchup, results, schedule, standings, tournament, tournaments
 from .updater import Updater, clean_up_old_update
 from .workspaces import Workspaces
 
@@ -73,6 +73,7 @@ FEED_HOLD = 12
 FEED_QUIET = 6   # (a HUD sends at least every 4 s: one quiet this long has stopped)
 # The game HUDs a Composer graphic can be added to (as their overlay): game -> the HUD's name.
 HUD_LOOK_GAMES = {"rl": "Rocket League HUD"}
+EAFC_FEED = "EA FC HUD"   # (its source name: see apps/eafchud)
 
 
 class Paired(ValueError):
@@ -159,6 +160,8 @@ class Engine:
         self.system_fonts = sysfonts.shared(self.library_dir)
         threading.Thread(target=self.system_fonts.fonts, daemon=True).start()   # (read once, in the background)
         self.jobs = Jobs()
+        # (saved match stats: this PC's, every workspace's - see matchstats.py)
+        self.matches = matchstats.MatchStore(os.path.join(DATA_DIR, "match-stats"))
         self.updater = Updater()
         self.server = None
         self.assets_rev = 0
@@ -292,6 +295,10 @@ class Engine:
             team = self.teams.find(g[side]["name"], g[side]["game"]) or {}
             g[side]["players"] = [{"name": p.get("name", ""), "ign": p.get("ign", ""), "photo": p.get("photo", "")}
                                   for p in team.get("players") or []]
+            # (the name the HUDs show on air: the team list's overlay name, else
+            # the name; and the team's secondary colour, else its colour)
+            g[side]["overlay"] = team.get("overlay") or g[side]["name"]
+            g[side]["color2"] = team.get("color2") or g[side]["color"]
         return g
 
     def live_game(self):
@@ -303,10 +310,11 @@ class Engine:
         """The tables graphics read: the data sources, "Global", and what game HUDs send."""
         snap = self.sources.snapshot()
         g = self.global_config()
-        snap["tables"]["Global"] = globalcfg.rows(g, self.live_game())
+        snap["tables"]["Global"] = globalcfg.rows(g, self.live_game(), self.teams.find)
         self._colour_global_loop(snap["tables"]["Global"])
         snap["tables"]["Global"].append(["Tournament name", tournaments.active_name(self.ws.snapshot().get("tournaments"))])
         snap["tables"]["Sponsors"] = globalcfg.sponsor_rows(g)
+        snap["tables"]["Team colours"] = globalcfg.team_colour_rows(g)
         try:
             snap["tables"]["Stats"] = self.stats.rows(
                 {side: g[side]["name"] for side in ("left", "right")}, g["player_stats"],
@@ -342,22 +350,30 @@ class Engine:
         snap["tables"]["Opponent"] = roster_rows(self.teams.find(g[opp]["name"], g[opp]["game"]), opp, names(opp))
         # The Recent Results graphic: the past results of the team the player graphics show.
         title = " ".join(x for x in (g["event"], "RESULTS") if x)
-        snap["tables"]["Results"] = results.rows(g["results"], name, lambda n: self.teams.find(n, game), title)
+        saved = self.matches.all()
+        past = matchstats.results_list(saved) if g["results_src"] == "recent" else g["results"]
+        snap["tables"]["Results"] = results.rows(past, name, lambda n: self.teams.find(n, game), title, g["results_src"])
         team_of = lambda s_: self.teams.find(g[s_]["name"], g[s_]["game"])   # noqa: E731
-        snap["tables"]["Spotlight"] = matchup.spotlight_rows(g, team_of, flag)
+        # (the EA FC HUD: the names its players typed in their Player Cams, and HALF TIME)
+        eafc = dict(r for r in ((self.feeds.get(EAFC_FEED) or {}).get("rows") or [])[1:] if len(r) == 2)
+        snap["tables"]["Spotlight"] = matchup.spotlight_rows(g, team_of, flag, eafc)
         try:
-            snap["tables"]["Head to head"] = matchup.h2h_rows(g, self.stats.data, team_of, player_named)
+            snap["tables"]["Head to head"] = matchup.h2h_rows(g, self.stats.data, team_of, player_named, saved)
         except Exception as e:   # (like the stats: never the whole engine)
             log(f"Couldn't work out the head to head: {e!r}")
-            snap["tables"]["Head to head"] = matchup.h2h_rows(g, None, team_of, player_named)
+            snap["tables"]["Head to head"] = matchup.h2h_rows(g, None, team_of, player_named, [])
         # Tonight's run of show (SCC Broadcast Engine's, on the left of Control).
         snap["tables"]["Run of show"] = self.run_of_show[1]
         snap["tables"]["Game flow"] = self.gameflow.rows()
         for name, feed in self.feeds.items():
             snap["tables"][name] = feed["rows"]
+        # (always there, empty until the VALORANT HUD connects, so graphics can be built on it)
+        bans = next((f["map_bans"] for f in self.feeds.values() if f.get("map_bans")), None)
+        snap["tables"][mapbans.TABLE] = mapbans.rows(bans, g)
         snap["tables"]["HUDs"] = self.hud_rows()
-        snap["rev"] = f"{snap['rev']}.{self.ws.rev}.{self.feeds_rev}.{int(self.stats.live())}.{self.teams.rev}"
+        snap["rev"] = f"{snap['rev']}.{self.ws.rev}.{self.feeds_rev}.{int(self.stats.live())}.{self.teams.rev}.{self.matches.rev}"
         snap["now"] = time.time()   # (the outputs line their clocks up with it: the sponsors change together)
+        snap["matches"] = {"count": len(saved), "rev": self.matches.rev}
         snap["stats"] = {"live": self.stats.live(), "kept": bool(self.stats.data),
                          "from": (self.stats.data or {}).get("source", ""), "at": (self.stats.data or {}).get("at", 0)}
         snap["feeds"] = {name: {"from": f["from"], "game": f["game"], "age": round(time.time() - f["at"], 1),
@@ -479,6 +495,10 @@ class Engine:
                     for page, sides in v.items():   # ({"team": {"left": "champion"}}: just that one)
                         if isinstance(sides, dict):
                             g[k].setdefault(page, {}).update(sides)
+                elif k == "team_colours" and isinstance(v, dict):
+                    for cid, sides in v.items():   # ({"<graphic id>": {"left": "secondary"}}: just that one)
+                        if isinstance(sides, dict):
+                            g[k].setdefault(cid, {}).update(sides)
                 elif k in ("left", "right", "bgloop", "caster", "pictures", "text", "h2h", "desk") and isinstance(v, dict):
                     g[k].update(v)
                 else:
@@ -594,14 +614,16 @@ class Engine:
             self.ws.set_global(self.global_config(), t)
         return self.tournaments_info()
 
-    def tournament_logo(self, tid, filename, blob):
-        """A saved tournament's logo (the open one's is Global's tournament logo)."""
+    def tournament_logo(self, tid, filename, blob, wide=False):
+        """A saved tournament's 1:1 logo, or its wide one (the open one's are
+        Global's tournament logos)."""
+        key = "tournament_logo_wide" if wide else "tournament_logo"
         with self.ws.lock:
             t = self._tournaments()
             if not tournaments.find(t, tid):
                 raise KeyError("No such tournament")
             if tid == t["active"]:
-                self.save_global_logo("tournament", filename, blob)
+                self.save_global_logo("tournament_wide" if wide else "tournament", filename, blob)
                 return self.tournaments_info()
         ext = os.path.splitext(filename or "")[1].lower()
         if ext not in (".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif"):
@@ -615,7 +637,7 @@ class Engine:
             t = self._tournaments()
             x = tournaments.find(t, tid)
             if x:
-                x["data"]["tournament_logo"] = rel
+                x["data"][key] = rel
                 x["updated"] = time.time()
                 self.ws.set_global(self.global_config(), t)
         return self.tournaments_info()
@@ -631,10 +653,10 @@ class Engine:
 
     def save_global_logo(self, side, filename, blob):
         """A picture for Global: a team's logo ("left", "right"), the tournament's
-        logo ("tournament"), the game's logo ("game"), one more sponsor ("sponsor") or the background loop
+        1:1 logo ("tournament") or wide logo ("tournament_wide"), the game's logo ("game"), one more sponsor ("sponsor") or the background loop
         ("bgloop", a video)."""
-        if side not in ("left", "right", "tournament", "game", "sponsor", "bgloop"):
-            raise ValueError("left, right, tournament, game, sponsor or bgloop")
+        if side not in ("left", "right", "tournament", "tournament_wide", "game", "sponsor", "bgloop"):
+            raise ValueError("left, right, tournament, tournament_wide, game, sponsor or bgloop")
         ext = os.path.splitext(filename or "")[1].lower()
         if side == "bgloop":
             if ext not in (".mp4", ".webm", ".mov", ".m4v", ".avi", ".mkv", ".mxf"):
@@ -671,6 +693,8 @@ class Engine:
         self.assets_rev += 1
         if side == "tournament":
             return self.set_global({"tournament_logo": rel})
+        if side == "tournament_wide":
+            return self.set_global({"tournament_logo_wide": rel})
         if side == "game":
             return self.set_global({"game_logo": rel})
         if side == "sponsor":
@@ -792,6 +816,15 @@ class Engine:
         self.feeds[name] = {"rows": rows, "from": client, "game": str(body.get("game") or ""), "at": time.time(),
                             "hud": self._hud_pages(name, body.get("hud"), client), "hud_id": hud_id,
                             "look_rev": fields.get("look_rev"), "protocol": protocol, "run": run}
+        # (VALORANT's map bans: the "VALORANT map bans" table, its map art at the HUD)
+        bans = mapbans.clean(body.get("map_bans"))
+        if bans:
+            hud = body.get("hud") if isinstance(body.get("hud"), dict) else {}
+            host = "localhost" if _is_local(client) else client
+            base = f"http://{host}:{int(hud['port'])}" if str(hud.get("port") or "").isdigit() else ""
+            self.feeds[name]["map_bans"] = {"map_bans": bans, "base": base}
+            if bans != ((old or {}).get("map_bans") or {}).get("map_bans") or base != ((old or {}).get("map_bans") or {}).get("base"):
+                self.feeds_rev += 1
         if self.feeds[name]["hud"] != (old or {}).get("hud"):
             self.feeds_rev += 1
             self._add_hud_graphics(name, self.feeds[name]["hud"])
@@ -1109,6 +1142,24 @@ class Engine:
         return [c["name"] for c in comps]
 
     # --- changes that touch several parts ----------------------------------
+
+    def save_match(self):
+        """ "Save stats and export data": the match as it is now, kept on this PC."""
+        g = self.global_config()
+        feeds = {name: {"game": f.get("game", ""), "rows": f.get("rows") or []} for name, f in list(self.feeds.items())}
+        if not self.stats.data and not feeds and not (g["left"]["name"] or g["right"]["name"]):
+            raise ValueError("Nothing to save yet: set the teams on Global, or connect a game HUD for its stats")
+        rec = self.matches.save(g, copy.deepcopy(self.stats.data), feeds, self.ws.get().get("name", ""),
+                                tournaments.active_name(self.ws.snapshot().get("tournaments")))
+        log(f"Saved the match stats: {rec['left']['name']} vs {rec['right']['name']} (map {rec['map']})")
+        self.feeds_rev += 1
+        self.changed()
+        return matchstats.summary(rec)
+
+    def delete_match(self, rid):
+        self.matches.delete(rid)
+        self.feeds_rev += 1
+        self.changed()
 
     def clear_stats(self):
         self.stats.clear()
@@ -1452,10 +1503,14 @@ def make_handler(engine):
                     for p in g[side]["players"]:
                         p["photo_url"] = (f"http://{host}/{quote(p['photo'])}" if p["photo"] and not re.match(r"https?://", p["photo"])
                                           else p["photo"])
-                logo = g["tournament_logo"]
-                g["tournament_logo_url"] = (f"http://{host}/{quote(logo)}" if logo and not re.match(r"https?://", logo)
-                                            else logo)
+                # (the 1:1 and the wide logo, each the other when only one is set;
+                # each HUD shows the one its "Tournament logo" choice says)
+                square, wide = globalcfg.tournament_logos(g)
+                for key, logo in (("tournament_logo_url", square), ("tournament_logo_wide_url", wide)):
+                    g[key] = (f"http://{host}/{quote(logo)}" if logo and not re.match(r"https?://", logo) else logo)
                 for sp in g["sponsors"]:
+                    # (white in HUDs' sponsor boxes too: the sponsor's own tick and Global's "White logos in footers")
+                    sp["white"] = sp.get("white", True) is not False and g.get("footer_white", True) is not False
                     sp["logo_url"] = sp["logo"] if re.match(r"https?://", sp["logo"]) else f"http://{host}/{quote(sp['logo'])}"
                 return self._json({"global": g, "workspace": engine.ws.get()["name"], "engine": engine.name(), "id": engine.id})
             if path == "/api/pack":
@@ -1479,6 +1534,19 @@ def make_handler(engine):
                     except KeyError as e:
                         return self._json({"error": e.args[0]}, 404)
                 return self._json({"look": engine.hud_look(game), "id": engine.id})
+            if path == "/api/matches":
+                return self._json({"matches": [matchstats.summary(r) for r in reversed(engine.matches.all())],
+                                   "folder": engine.matches.folder})
+            if path == "/api/matches/export":
+                # One saved match (id=...) or many (ids=a,b / all): matches.csv, players.csv, matches.json in a zip.
+                ids = [i for i in ",".join(q.get("ids") or q.get("id") or []).split(",") if i]
+                recs = [r for r in engine.matches.all() if not ids or r["id"] in ids]
+                if not recs:
+                    return self._json({"error": "No saved match stats yet"}, 404)
+                name = matchstats.export_name(recs)
+                plain = name.encode("ascii", "ignore").decode().strip() or "match stats"
+                return self._send(matchstats.export_zip(recs), "application/zip", headers={
+                    "Content-Disposition": f"attachment; filename=\"{plain}.zip\"; filename*=UTF-8''{quote(name)}.zip"})
             if path == "/api/hud-looks":
                 return self._json({"huds": engine.hud_looks()})
             if path == "/api/export":
@@ -1609,7 +1677,8 @@ def make_handler(engine):
                     if length > 30 << 20:
                         raise ValueError("That file is too big (30 MB at most)")
                     name = unquote(self.headers.get("X-Filename") or (q.get("name") or [""])[0])
-                    return self._json(engine.tournament_logo((q.get("id") or [""])[0], name, self.rfile.read(length)))
+                    return self._json(engine.tournament_logo((q.get("id") or [""])[0], name, self.rfile.read(length),
+                                                             (q.get("kind") or [""])[0] == "wide"))
                 if path in ("/api/workspaces/picture", "/api/global/logo"):
                     # (the picture's bytes are the body)
                     name = unquote(self.headers.get("X-Filename") or (q.get("name") or [""])[0])
@@ -1632,6 +1701,9 @@ def make_handler(engine):
                     result = {"comp": ws.add_comp(comp, after=body.get("after"))}
                 elif path == "/api/comp/save":
                     result = {"comp": ws.put_comp(body["comp"])}
+                elif path == "/api/comp/tlogo":
+                    # (Control's "Tournament logo" choice: the graphic's tournament logos 1:1 or wide)
+                    result = {"comp": ws.set_tournament_logo(body["id"], body.get("kind") == "wide")}
                 elif path == "/api/comp/duplicate":
                     result = {"comp": ws.duplicate_comp(body["id"])}
                 elif path == "/api/comp/casters":
@@ -1719,6 +1791,14 @@ def make_handler(engine):
                     result = engine.roster_links(body.get("game"), body.get("fields"))
                 elif path == "/api/stats/clear":
                     engine.clear_stats()
+                elif path == "/api/matches/save":
+                    result = {"saved": engine.save_match()}
+                elif path == "/api/matches/delete":
+                    engine.delete_match(str(body.get("id") or ""))
+                elif path == "/api/matches/restore":
+                    result = {"restored": engine.matches.restore_all()}
+                    engine.feeds_rev += 1
+                    engine.changed()
                 elif path == "/api/gameflow/clear":
                     engine.gameflow.clear()
                     engine.feeds_rev += 1

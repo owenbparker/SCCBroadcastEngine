@@ -111,6 +111,20 @@
   .riot-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
   .riot-row button { background: #d13639; color: #fff; font-weight: 600; }
   .riot-row button:hover { background: #e2474a; }
+  .riot-row.rl-row button { background: #1BA9F5; color: #00131f; }
+  .riot-row.rl-row button:hover { background: #45bbf8; }
+  .riot-row.rl-row button[hidden] { display: none; }
+  .riot-row.lol-row button { background: #c89b3c; color: #1a1200; }
+  .riot-row.lol-row button:hover { background: #d8ad52; }
+  .riot-row.lol-row button[hidden] { display: none; }
+  .name-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .name-chips:empty { display: none; }
+  .name-chips .lead { width: 100%; font-size: 12px; color: var(--muted); }
+  .name-chips button { border: 1px solid var(--line); background: var(--well); border-radius: 999px; padding: 5px 11px; font-size: 12.5px; }
+  .name-chips button:hover { border-color: rgba(255,255,255,.3); }
+  .name-chips button.on { background: var(--pill); color: #000; font-weight: 600; }
+  .name-chips button small { color: var(--muted); margin-left: 6px; }
+  .name-chips button.on small { color: #3a3a3c; }
   .status { font-size: 12px; color: var(--muted); }
   .status.ok { color: var(--green); }
   .status.bad { color: #ffcf66; }
@@ -186,11 +200,16 @@
     <div class="bd">
       <div class="segc lol-only" id="team"><button data-side="left">Left team</button><button data-side="right">Right team</button></div>
       <div class="segc lol-only" id="role"></div>
+      <div class="riot-row lol-row lol-only app-only"><button id="lol-find" class="btn sm" type="button" hidden>Find my seat by Riot ID</button>
+        <span class="status" id="lol-status"></span></div>
       <input id="riot-id" class="val-only" spellcheck="false" autocomplete="off" placeholder="Name#TAG" aria-label="Riot ID">
       <div class="riot-row val-only app-only"><button id="riot-sign-in" class="btn sm" type="button">Sign in with Riot</button>
         <span class="status" id="riot-status"></span></div>
       <input id="cod-name" class="cod-only" spellcheck="false" autocomplete="off" placeholder="Your name in Call of Duty" aria-label="In-game name">
+      <div class="name-chips cod-only" id="cod-names"></div>
       <input id="rl-name" class="rl-only" spellcheck="false" autocomplete="off" placeholder="Your name in Rocket League (Epic / Steam)" aria-label="In-game name">
+      <div class="riot-row rl-row rl-only app-only"><button id="rl-find" class="btn sm" type="button" hidden>Find from Rocket League</button>
+        <span class="status" id="rl-status"></span></div>
     </div>
   </section>
   <section class="step" id="step-cam">
@@ -234,6 +253,10 @@ const byName = () => GAME === "val" || GAME === "cod" || GAME === "rl";
 const NAME_KEY = { val: "camRiotId", cod: "camCodName", rl: "camRlName" };
 let GAME = APP ? "" : "lol";
 let riotId = stored("camRiotId") || "", matched = null;   // (in Call of Duty: their in-game name)
+// (League: the Riot ID the HUD finds the player's seat by; see findLolRiotId)
+let lolRiot = stored("camLolRiotId") || "";
+let lolAuto = stored("camLolManual") !== "1";
+let byRiot = false;
 const viewers = {};  // overlay id -> RTCPeerConnection
 
 // --- staying light on the player's PC ------------------------------------------
@@ -287,7 +310,7 @@ let peek = false;    // the preview, asked for while everything's set up
 
 function seatSummary() {
   if (byName()) return riotId;
-  if (!seat) return "";
+  if (!seat) return lolAuto && lolRiot ? `${lolRiot} · seat picked when the game starts` : "";
   const [side, slot] = seat.split("-");
   const t = teams && teams[side];
   const player = t && t.players && t.players[slot - 1];
@@ -332,6 +355,13 @@ function drawState() {
 }
 
 function pickSeat(side, slot) {
+  if (lolAuto && lolRiot) {
+    // Picked by hand: that seat stands ("Find my seat by Riot ID" goes back).
+    lolAuto = false;
+    store("camLolManual", "1");
+    $("lol-find").hidden = false;
+    lolStatus("Seat picked by hand.");
+  }
   seat = `${side}-${slot || (seat.split("-")[1] || 1)}`;
   claim = true;
   store("camSeat", seat);
@@ -735,8 +765,10 @@ function wake() { if (wakeUp) wakeUp(); }
 
 function handleVal(r) {
   online = true;
+  if (GAME === "cod") drawCodNames(r.names || []);
   matched = r.player || null;
-  status(!r.riot_id ? (GAME === "cod" || GAME === "rl" ? "Enter your in-game name to connect." : "Enter your Riot ID (Name#TAG) to connect.")
+  status(!r.riot_id ? (GAME === "rl" && APP && rlAuto ? "Open Rocket League: your in-game name fills in by itself (or type it)."
+                       : GAME === "cod" || GAME === "rl" ? "Enter your in-game name to connect." : "Enter your Riot ID (Name#TAG) to connect.")
          : matched ? `On the HUD at ${base} as ${matched.name} (${matched.team_name || matched.team})`
          : `Connected to the HUD at ${base} as ${r.riot_id}. Your cam shows once you're in the match.`, r.riot_id ? "ok" : "");
   for (const m of r.messages) {
@@ -754,7 +786,11 @@ function handle(r) {
   online = true;
   teams = r.teams;
   if (r.seat !== undefined && r.seat !== null && r.seat !== seat) { seat = r.seat; store("camSeat", seat); }
-  status(seat ? `Connected to the HUD at ${base}` : "Connected. Pick your team and role.", "ok");
+  byRiot = !!r.by_riot_id;
+  if (byRiot) lolStatus(`In your seat as ${lolRiot}`, "ok");
+  else if (lolAuto && lolRiot) lolStatus(`Signed in as ${lolRiot}. Your seat is picked once the game starts.`);
+  status(seat ? `Connected to the HUD at ${base}` : lolAuto && lolRiot ? `Connected as ${lolRiot}. Your seat is picked once the game starts.`
+         : "Connected. Pick your team and role.", "ok");
   for (const m of r.messages) {
     if (m.type === "offer") answer(m).catch(() => {});
     else if (m.type === "camctl") queueControl(m);
@@ -775,8 +811,10 @@ async function loop() {
     try {
       // A poll cut short by a change of seat or address still gets handled.
       const body = byName()
-        ? { id: ME, riot_id: riotId, label: cameraLabel(), wait: online ? 20 : 0 }
-        : { id: ME, seat, claim, label: cameraLabel(), wait: online && !claim ? 20 : 0 };
+        ? { id: ME, riot_id: riotId, label: cameraLabel(), wait: online ? 20 : 0,
+            ...(GAME === "rl" && rlAccount ? { account: rlAccount } : {}) }
+        : { id: ME, seat, claim, label: cameraLabel(), wait: online && !claim ? 20 : 0,
+            ...(lolAuto && lolRiot ? { riot_id: lolRiot } : {}) };
       const pending = post("/api/cam/poll", body).then(handle);
       const woken = new Promise(res => (wakeUp = () => res("woken")));
       await Promise.race([pending, woken]);
@@ -833,6 +871,7 @@ async function start() {
   }
   openCamera(stored("camDevice"));
   loop();
+  if (APP) findNames();
   if (APP) (async function updates() {
     let busy = false;
     try {
@@ -930,25 +969,142 @@ function riotStatus(text, kind) { $("riot-status").textContent = text || ""; $("
 // Client on this PC (opening the Riot Client to sign in when needed).
 // --- Call of Duty: the player's in-game name -----------------------------------
 $("cod-name").value = stored("camCodName") || "";
-$("cod-name").addEventListener("change", e => {
-  const clean = e.target.value.trim().replace(/\s*#.*$/, "").slice(0, 32);
-  e.target.value = clean;
+function setCodName(text) {
+  const clean = (text || "").trim().replace(/\s*#.*$/, "").slice(0, 32);
+  $("cod-name").value = clean;
   riotId = clean;
   store("camCodName", clean || undefined);
+  codNamesKey = "";
   online = false;
   wake();
-});
+}
+$("cod-name").addEventListener("change", e => setCodName(e.target.value));
 
 // --- Rocket League: the player's in-game name ---------------------------------
+// In the app the name fills in by itself: while Rocket League is open, this
+// PC's Epic / Steam account is looked up (/api/rl/account, which never touches
+// the game itself) until it's found, then the search stops. The account id
+// ("Epic|...|0", as the game's Stats API writes it) goes to the HUD too, so
+// the cam matches the player even when the name is spelt differently.
+// Typing a name takes over; "Find from Rocket League" goes back to finding it.
+let rlAccount = stored("camRlAccount") || "";
+let rlAuto = stored("camRlManual") !== "1";
+let rlFound = false;
 $("rl-name").value = stored("camRlName") || "";
-$("rl-name").addEventListener("change", e => {
-  const clean = e.target.value.trim().replace(/\s+/g, " ").slice(0, 32);
-  e.target.value = clean;
-  riotId = clean;
+function rlStatus(text, kind) { $("rl-status").textContent = text || ""; $("rl-status").className = "status " + (kind || ""); }
+function setRlName(name, account) {
+  const clean = (name || "").trim().replace(/\s+/g, " ").slice(0, 32);
+  $("rl-name").value = clean;
+  const changed = clean !== riotId || (account || "") !== rlAccount;
+  rlAccount = account || "";
   store("camRlName", clean || undefined);
-  online = false;
-  wake();
+  store("camRlAccount", rlAccount || undefined);
+  if (GAME === "rl") riotId = clean;
+  if (changed && GAME === "rl") { online = false; wake(); }
+}
+$("rl-name").addEventListener("change", e => {
+  rlAuto = false;
+  store("camRlManual", "1");
+  setRlName(e.target.value, "");
+  $("rl-find").hidden = false;
+  rlStatus("Typed by hand.");
 });
+$("rl-find").onclick = () => {
+  rlAuto = true;
+  rlFound = false;
+  store("camRlManual", undefined);
+  $("rl-find").hidden = true;
+  rlStatus("Looking for Rocket League…");
+  findRlName();
+};
+$("rl-find").hidden = rlAuto;
+if (!rlAuto && $("rl-name").value) rlStatus("Typed by hand.");
+async function findRlName() {
+  if (!APP || GAME !== "rl" || !rlAuto || rlFound) return;
+  let a;
+  try { a = await (await fetch("/api/rl/account")).json(); } catch (e) { return; }
+  if (!rlAuto || GAME !== "rl") return;
+  if (a.found) {
+    rlFound = true;   // (found: stop looking until the app's next start)
+    setRlName(a.name, a.account);
+    rlStatus(`Found in Rocket League (${a.platform})`, "ok");
+  } else rlStatus(a.why || "", a.running ? "bad" : "");
+}
+
+// --- VALORANT: in the app, the Riot ID fills in by itself from the Riot
+// Client when the box is empty (the same as pressing "Sign in with Riot",
+// without opening its window).
+async function findRiotId() {
+  if (!APP || GAME !== "val" || riotId) return;
+  try {
+    const a = await (await fetch("/api/riot/account")).json();
+    if (a.riot_id && GAME === "val" && !riotId) { setRiotId(a.riot_id); riotStatus(`Signed in as ${a.riot_id}`, "ok"); }
+  } catch (e) {}
+}
+
+// --- League: the seat from the player's Riot ID -------------------------------
+// In the app, the Riot ID signed in to the Riot Client here goes to the HUD,
+// which puts the cam in that player's seat once the game starts (and keeps
+// it there through a team swap). Picking a seat by hand takes over.
+function lolStatus(text, kind) { $("lol-status").textContent = text || ""; $("lol-status").className = "status " + (kind || ""); }
+$("lol-find").hidden = lolAuto;
+$("lol-find").onclick = () => {
+  lolAuto = true;
+  lolRiot = "";
+  store("camLolManual", undefined);
+  $("lol-find").hidden = true;
+  lolStatus("Checking the Riot Client…");
+  findLolRiotId();
+};
+async function findLolRiotId() {
+  if (!APP || GAME !== "lol" || !lolAuto || lolRiot) return;
+  try {
+    const a = await (await fetch("/api/riot/account")).json();
+    if (!lolAuto || lolRiot || GAME !== "lol") return;
+    if (a.riot_id) {
+      lolRiot = a.riot_id;
+      store("camLolRiotId", lolRiot);
+      lolStatus(`Signed in as ${lolRiot}. Your seat is picked once the game starts.`);
+      online = false;
+      wake();
+    } else lolStatus("Open the Riot Client (or League) and your seat is found by itself, or pick it below.");
+  } catch (e) {}
+}
+
+// --- Call of Duty: tap your name ----------------------------------------------
+// The HUD lists the players' in-game names (each team's roster, then names
+// read off the scoreboard): tap your own instead of typing it. When this PC's
+// Steam name is one of them, it's picked by itself.
+let localNames = null, codNamesKey = "";
+function drawCodNames(names) {
+  if (!riotId && APP && localNames && localNames.length) {
+    const mine = names.find(n => localNames.some(l => norm(l) === norm(n.name)));
+    if (mine) return setCodName(mine.name);
+  }
+  const key = JSON.stringify(names) + "|" + riotId;
+  if (key === codNamesKey) return;
+  codNamesKey = key;
+  const box = $("cod-names");
+  box.innerHTML = names.length ? `<span class="lead">Tap your name:</span>` + names.map((n, i) =>
+    `<button type="button" data-i="${i}" class="${norm(n.name) === norm(riotId) ? "on" : ""}">${esc(n.name)}<small>${esc(n.team)}</small></button>`).join("") : "";
+  for (const b of box.querySelectorAll("button")) b.onclick = () => setCodName(names[b.dataset.i].name);
+}
+const norm = t => String(t || "").normalize("NFKD").replace(/[^a-z0-9]/gi, "").toLowerCase();
+async function findLocalNames() {
+  if (!APP || localNames) return;
+  try { localNames = (await (await fetch("/api/local-names")).json()).names || []; } catch (e) { localNames = []; }
+}
+
+// Looks every few seconds while it's needed, and not at all once it's found.
+async function findNames() {
+  for (;;) {
+    await findRlName();
+    await findRiotId();
+    await findLolRiotId();
+    await findLocalNames();
+    await sleep(4000);
+  }
+}
 
 $("riot-sign-in").onclick = async () => {
   const account = async () => (await fetch("/api/riot/account")).json();

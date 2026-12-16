@@ -58,5 +58,11 @@
     "branch": "claude/project-thread-kdm2u4",
     "commit": "b299fa116a3b9177de5b474e041a2a88fbdf038c",
     "note": "last copy from the old repository; apps/ is the code since 2026-11-15"
+  },
+  "eafchud": {
+    "repo": "owenbparker/SCCBroadcastEngine",
+    "branch": "main",
+    "commit": "",
+    "note": "made in SCC Broadcast Engine (2026-12-14), from the Smash HUD; no repository of its own"
   }
 }

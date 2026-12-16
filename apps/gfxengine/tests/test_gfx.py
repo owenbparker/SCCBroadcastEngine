@@ -524,6 +524,17 @@ class GlobalTests(unittest.TestCase):
         self.assertEqual(rows["BG loop"], globalcfg.DEFAULT_LOOP)
         self.assertEqual(dict(globalcfg.rows(dict(new, bgloop={"on": False}))[1:])["BG loop"], "")
 
+    def test_footer_logos_white_switch(self):
+        from gfxengine import globalcfg
+        sp = [{"logo": "a.png", "secs": 5}, {"logo": "b.png", "secs": 5, "white": False}]
+        g = globalcfg.clean({"sponsors": sp})
+        self.assertTrue(g["footer_white"])                                 # white by default, as before
+        self.assertEqual([r[3] for r in globalcfg.sponsor_rows(g)[1:]], ["1", ""])
+        off = globalcfg.clean(dict(g, footer_white=False))
+        self.assertFalse(off["footer_white"])
+        self.assertEqual([r[3] for r in globalcfg.sponsor_rows(off)[1:]], ["", ""])   # every logo in its colours
+        self.assertEqual([s["white"] for s in off["sponsors"]], [True, False])         # each sponsor's own tick kept
+
 
 class TimerTests(unittest.TestCase):
     def test_start_pause_reset_and_count_down(self):
@@ -772,7 +783,93 @@ class StandingsTests(unittest.TestCase):
         self.assertEqual(globalcfg.clean({"standings": {"count": 16}})["standings"]["count"], 16)
 
 
+class MapBansTableTests(unittest.TestCase):
+    """The VALORANT HUD's map bans as the "VALORANT map bans" table (a board
+    made in Composer reads them; the HUD's own Map bans page is untouched)."""
+
+    BO3 = [{"action": "ban", "team": "left", "map": "Summit"}, {"action": "ban", "team": "right", "map": "Lotus"},
+           {"action": "pick", "team": "left", "map": "Corrode", "side": "attack", "side_team": "right"},
+           {"action": "pick", "team": "right", "map": "Sunset", "side": "defence", "side_team": "left"},
+           {"action": "ban", "team": "left", "map": "Abyss"}, {"action": "ban", "team": "right", "map": ""},
+           {"action": "decider", "team": None, "map": "Bind", "side": "attack", "side_team": "left"}]
+
+    def test_rows(self):
+        from gfxengine import mapbans
+        g = {"best_of": 3, "left": {"name": "Team Ruin", "short": "RUIN", "logo": "assets/ruin.png", "color": "#f00"},
+             "right": {"name": "Team Bar", "short": "BAR", "logo": "", "color": "#00f"}}
+        feed = {"map_bans": mapbans.clean({"team_a": "left", "bo3": self.BO3, "bo1": []}), "base": "http://localhost:8788"}
+        r = dict(mapbans.rows(feed, g)[1:])
+        self.assertEqual((r["Format"], r["Team A"], r["Team B short"]), ("Bo3", "Team Ruin", "BAR"))
+        self.assertEqual((r["Step 1 map caps"], r["Step 1 label"], r["Step 1 team logo"]), ("SUMMIT", "BAN RUIN", "assets/ruin.png"))
+        self.assertEqual(r["Step 1 picture"], "http://localhost:8788/map-art/Summit")
+        self.assertEqual((r["Step 3 label"], r["Step 3 side"], r["Step 3 side team short"]), ("RUIN PICK", "ATTACK", "BAR"))
+        self.assertEqual((r["Step 6 label"], r["Step 6 map"], r["Step 6 shown"], r["Step 6 picture"]), ("BAN BAR", "", "", ""))
+        self.assertEqual((r["Decider map"], r["Decider label"], r["Map 3 map"], r["Map 1 map"]), ("Bind", "DECIDER", "Bind", "Corrode"))
+        self.assertEqual((r["Pick 2 team"], r["Ban 3 map"], r["Ban 5 map"]), ("Team Bar", "Abyss", ""))
+        # (a best of one shows the Bo1 veto: empty here)
+        self.assertEqual(dict(mapbans.rows(feed, dict(g, best_of=1))[1:])["Step 1 map"], "")
+        # Nothing sent yet: every field there, empty.
+        empty = dict(mapbans.rows(None, g)[1:])
+        self.assertEqual((empty["Step 7 label"], empty["Decider picture"]), ("", ""))
+        self.assertEqual(set(empty), set(r))
+        # Junk from the network is dropped.
+        junk = mapbans.clean({"bo3": [{"action": "x", "team": "up", "map": "<b>Bind</b>", "side": "?"}] * 9})
+        self.assertEqual(len(junk["bo3"]), 7)
+        self.assertEqual(junk["bo3"][0], {"action": "ban", "team": "", "map": "bBindb", "side": "", "side_team": ""})
+        self.assertIsNone(mapbans.clean("nope"))
+
+    def test_series_maps(self):
+        from gfxengine import mapbans
+        g = {"best_of": 3, "left": {"name": "Team Ruin", "short": "RUIN", "logo": "assets/ruin.png"},
+             "right": {"name": "Team Bar", "short": "BAR", "logo": "assets/bar.png"}}
+        raw = {"team_a": "left", "bo3": self.BO3, "current": 3,
+               "series": [{"name": "Corrode", "winner": "right", "score": {"left": 0, "right": 13}},
+                          {"name": "Sunset", "winner": "left", "score": {"left": 13, "right": 7}},
+                          {"name": "", "winner": "", "score": None}]}
+        r = dict(mapbans.rows({"map_bans": mapbans.clean(raw), "base": "http://pc:8788"}, g)[1:])
+        self.assertEqual((r["Series map 1 score"], r["Series map 1 label"], r["Series map 1 winner logo"]),
+                         ("0 - 13", "BAR WIN", "assets/bar.png"))
+        self.assertEqual((r["Series map 2 won"], r["Series map 2 next"], r["Series map 2 picture"]),
+                         ("1", "", "http://pc:8788/map-art/Sunset"))
+        # (not set on Series & maps yet: the veto's decider, up next)
+        self.assertEqual((r["Series map 3 caps"], r["Series map 3 label"], r["Series map 3 score"]), ("BIND", "NEXT", ""))
+        self.assertEqual((r["Series map 4"], r["Series map 5 label"]), ("", ""))
+
+    def test_from_the_hud(self):
+        from gfxengine import mapbans
+        from gfxengine.app import Engine
+        tmp = tempfile.mkdtemp()
+        try:
+            engine = Engine(Settings(os.path.join(tmp, "settings.json")), os.path.join(tmp, "workspaces"),
+                            starter=os.path.join(ROOT, "starter"), library_dir=os.path.join(tmp, "library"),
+                            legacy_dir=os.path.join(tmp, "none"))
+            if not engine.ws:
+                engine.create_workspace("Test")
+            self.assertIn(mapbans.TABLE, engine.data_snapshot()["tables"])
+            body = {"source": "VALORANT HUD", "game": "valorant", "fields": {}, "hud": {"port": 8778, "graphics": []},
+                    "map_bans": {"team_a": "right", "bo3": self.BO3, "bo1": []}}
+            engine.ingest(body, "127.0.0.1")
+            rows = dict(engine.data_snapshot()["tables"][mapbans.TABLE][1:])
+            self.assertEqual(rows["Step 2 picture"], "http://localhost:8778/map-art/Lotus")
+            self.assertEqual(rows["Pick 1 map"], "Corrode")
+            # A HUD on another PC: its address.
+            engine.feeds.clear()
+            engine.ingest(body, "10.230.1.5")
+            rows = dict(engine.data_snapshot()["tables"][mapbans.TABLE][1:])
+            self.assertEqual(rows["Step 2 picture"], "http://10.230.1.5:8778/map-art/Lotus")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 class TournamentTests(unittest.TestCase):
+    def test_team_initial(self):
+        from gfxengine import tournament
+        self.assertEqual([tournament.initial(n) for n in ("Team Shaun", "TEAM hybrid", "Winthrop", "", "  team  ezo")],
+                         ["S", "H", "W", "", "E"])
+        rows = dict(tournament.rows({"top": {"teams": ["Team Barrett", "", "Team Ruin"]}})[1:])
+        self.assertEqual((rows["Top R1 M1 team 1 initial"], rows["Top R1 M1 team 2 initial"], rows["Top R2 M1 team 1 initial"]),
+                         ("B", "", "B"))
+
     def test_knockout_winners_go_through(self):
         from gfxengine import tournament
         t = tournament.clean({"top": {"size": 8, "teams": ["A", "B", "C", "D", "E", "", "G", "H"],
@@ -921,6 +1018,54 @@ class SavedTournamentTests(unittest.TestCase):
         self.addCleanup(engine.beacon.stop)
         return engine
 
+    def test_tournament_logos_square_and_wide(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        engine = self._engine(tmp)
+        png = io.BytesIO()
+        Image.new("RGBA", (40, 10), (255, 0, 0, 255)).save(png, "PNG")
+        rows = lambda: dict(r[:2] for r in engine.data_snapshot()["tables"]["Global"])
+        # Only a wide logo: both rows show it (the 1:1 one stands in, and the other way round).
+        engine.save_global_logo("tournament_wide", "wide.png", png.getvalue())
+        wide = engine.global_config()["tournament_logo_wide"]
+        self.assertTrue(wide.startswith("assets/logos/"))
+        self.assertEqual(engine.global_config()["tournament_logo"], "")
+        self.assertEqual((rows()["Tournament logo"], rows()["Tournament logo wide"]), (wide, wide))
+        # Both: each its own.
+        engine.save_global_logo("tournament", "square.png", png.getvalue())
+        square = engine.global_config()["tournament_logo"]
+        self.assertEqual((rows()["Tournament logo"], rows()["Tournament logo wide"]), (square, wide))
+        # The open tournament keeps both; a new one starts with neither; switching back brings them back.
+        first = engine.tournaments_info()["active"]
+        t = next(x for x in engine.tournaments_info()["tournaments"] if x["id"] == first)
+        self.assertEqual((t["logo_square"], t["logo_wide"]), (square, wide))
+        engine.new_tournament("Other")
+        g = engine.global_config()
+        self.assertEqual((g["tournament_logo"], g["tournament_logo_wide"]), ("", ""))
+        # (a logo for a tournament that isn't open: its own data only)
+        info = engine.tournament_logo(first, "w2.png", png.getvalue(), wide=True)
+        w2 = next(x for x in info["tournaments"] if x["id"] == first)["logo_wide"]
+        self.assertNotEqual(w2, wide)
+        self.assertEqual(engine.global_config()["tournament_logo_wide"], "")
+        engine.open_tournament(first)
+        g = engine.global_config()
+        self.assertEqual((g["tournament_logo"], g["tournament_logo_wide"]), (square, w2))
+        # A graphic's tournament logo: 1:1 <-> wide, the rest of the layer as it was.
+        comp = engine.ws.add_comp({"name": "T", "layers": [
+            {"id": "a", "type": "image", "src": "{{Global!Tournament logo}}"},
+            {"id": "b", "type": "image", "src": "{{Global!Left logo}}"}]})
+        from gfxengine.project import tournament_logo_kind
+        self.assertEqual(tournament_logo_kind(engine.ws.comp(comp["id"])), "square")
+        c = engine.ws.set_tournament_logo(comp["id"], True)
+        self.assertEqual([l["src"] for l in c["layers"]], ["{{Global!Tournament logo wide}}", "{{Global!Left logo}}"])
+        self.assertEqual(tournament_logo_kind(c), "wide")
+        c = engine.ws.set_tournament_logo(comp["id"], False)
+        self.assertEqual(c["layers"][0]["src"], "{{Global!Tournament logo}}")
+        # Saved with the workspace.
+        engine.ws.close()
+        g = self._engine(tmp).global_config()
+        self.assertEqual((g["tournament_logo"], g["tournament_logo_wide"]), (square, w2))
+
     def test_old_workspace_becomes_a_tournament_and_switching_swaps_the_data(self):
         tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, tmp, True)
@@ -1013,7 +1158,7 @@ class TeamsTests(unittest.TestCase):
             n = teams.import_csv("Team,Abbreviation,Logo,Color\nSt. Clair Saints,SCC,saints.png,0b6b3a\nGeorge Mason,GMU,https://x/gmu.png,#123456\n,,,\n")
             self.assertEqual(n, 2)
             self.assertEqual(teams.find("scc"), {"name": "St. Clair Saints", "short": "SCC", "logo": "library/teams/saints.png", "color": "#0b6b3a",
-                                                  "game": "", "players": []})
+                                                  "game": "", "overlay": "", "color2": "", "players": []})
             self.assertEqual(teams.find("george mason")["logo"], "https://x/gmu.png")
             teams.import_csv("Name,Short name\nSt. Clair Saints,SAINTS\n")      # updates, keeps the rest
             again = Teams(tmp)                                                   # (read back from the CSV)
@@ -1712,6 +1857,10 @@ class EnginePairingTests(unittest.TestCase):
         # The score changed in Global: followed.
         e.set_global({"right": {"score": 1}})
         self.assertTrue(self._wait(lambda: cfg["right"]["wins"] == 1))
+        # (the HUD has sent that score back before Global changes again: on a
+        # slow PC a change in between looked like a map won in the HUD)
+        sent = lambda: ((e.feeds.get("VALORANT HUD") or {}).get("series") or {}).get("right", {}).get("score")
+        self.assertTrue(self._wait(lambda: sent() == 1), sent())
         e.set_global({"right": {"score": 0}})
         self.assertTrue(self._wait(lambda: cfg["right"]["wins"] == 0))
         # The HUD's old teams come back: Global's are taken in again.
@@ -2065,6 +2214,18 @@ class PastResultsTests(unittest.TestCase):
 
 
 class MatchupTests(unittest.TestCase):
+    def test_eafc_typed_names_and_half_time(self):
+        """The EA FC HUD's typed names win over the roster; HALF TIME swaps the pitch ends' names only."""
+        from gfxengine import globalcfg, matchup
+        g = globalcfg.clean({"left": {"name": "SCC"}, "right": {"name": "FUEL"}})
+        teams = {"left": {"name": "SCC", "players": [{"name": "Hyper", "ign": "", "country": "", "photo": ""}]}, "right": {"name": "FUEL", "players": []}}
+        rows = lambda eafc: dict(matchup.spotlight_rows(g, teams.get, lambda c: "", eafc)[1:])
+        sp = rows(None)
+        self.assertEqual((sp["Left solo"], sp["Right solo"], sp["Pitch left name"], sp["Pitch right name"]), ("Hyper", "FUEL", "Hyper", "FUEL"))
+        sp = rows({"right_typed": "Max", "half": "1"})
+        self.assertEqual((sp["Left solo"], sp["Right solo"]), ("Hyper", "Max"))
+        self.assertEqual((sp["Pitch left name"], sp["Pitch right name"]), ("Max", "Hyper"))
+
     def test_spotlight_and_head_to_head(self):
         from gfxengine import globalcfg, matchup, stats
         g = globalcfg.clean({"left": {"name": "SCC", "short": "SCC"}, "right": {"name": "FAL"}, "spotlight": "right 2",

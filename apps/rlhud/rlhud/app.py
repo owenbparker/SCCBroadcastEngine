@@ -8,6 +8,8 @@ import os
 import re
 import socket
 import ssl
+import subprocess
+import sys
 import threading
 import time
 import urllib.request
@@ -17,6 +19,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 from scc_shared import remoteaccess   # (browser control from another device)
 from . import appearance, look, statsapi, startpick
 from .cams import CamHub, cam_links
+from .csvexport import CsvExport
 from .config import DATA_DIR, LOGO_DIR, SIDE_COLOURS, SPONSOR_DIR, WEB_DIR, is_side_colour, web_file
 from .replaystinger import ReplayStinger
 from hudbuilder import embed as hud_builder
@@ -54,8 +57,10 @@ class HudApp:
         self.last_source = None
         self.ingest_at = 0.0
         cfg = config.get()
-        self.stats = statsapi.StatsClient(self.on_stats, cfg["stats_api"]["host"], cfg["stats_api"]["port"])
+        self.stats = statsapi.StatsClient(self.on_stats, cfg["stats_api"]["host"], cfg["stats_api"]["port"],
+                                          cfg["stats_api"].get("web_port", statsapi.DEFAULT_WEB_PORT))
         self._stats_started = False
+        self._ini_status, self._ini_at = None, 0.0
         self._outbox, self._out_lock = [], threading.Lock()
         self._stop = threading.Event()
         self._cond = threading.Condition()
@@ -77,6 +82,8 @@ class HudApp:
         swap = lambda: threading.Thread(target=self.swap_sides, daemon=True, name="auto-swap").start()
         self.series = SeriesWatch(self.config, swap, log, changed=self.changed,
                                   global_teams=lambda: self.engine.engine_global if self.engine.connected else None)
+        # The players' stats into CSV files, as the game sends them (rlhud/csvexport.py).
+        self.csv = CsvExport(self.config, os.path.dirname(os.path.abspath(config.path)), log)
         if demo:
             self.set_demo(True)
 
@@ -103,6 +110,10 @@ class HudApp:
                 self.series.feed(event, data, self.state)
             except Exception as e:
                 log(f"Couldn't read the sides / series from the game: {e}", "warn")
+            try:
+                self.csv.feed(event, data, self.state)
+            except Exception as e:   # (never stops the HUD)
+                log(f"Stats to CSV: {e}", "warn")
         with self._cond:
             self._cond.notify_all()
 
@@ -120,14 +131,15 @@ class HudApp:
 
     def _apply_reading(self):
         cfg = self.config.get()["stats_api"]
-        self.stats.set_address(cfg["host"], int(cfg["port"]))
+        web_port = cfg.get("web_port", statsapi.DEFAULT_WEB_PORT)
+        self.stats.set_address(cfg["host"], int(cfg["port"]), web_port)
         if cfg["read"] and not self._stats_started:
             self._stats_started = True
             self.stats.start()
             log("Reading Rocket League (Stats API) on this PC")
         elif not cfg["read"] and self._stats_started:
             self.stats.stop()
-            self.stats = statsapi.StatsClient(self.on_stats, cfg["host"], int(cfg["port"]))
+            self.stats = statsapi.StatsClient(self.on_stats, cfg["host"], int(cfg["port"]), web_port)
             self._stats_started = False
             log("Stopped reading Rocket League on this PC")
 
@@ -190,9 +202,20 @@ class HudApp:
                 "https_port": https, "https_url": f"https://{lan}:{https}" if lan and https else None,
                 "look": self.look.info(),
                 "network": bool(cfg.get("allow_network")), "demo": bool(self.demo), "source": source,
-                "stats": dict(self.stats.info(), read=cfg["stats_api"]["read"], files=statsapi.config_files()),
-                "update": self.updater.info(), "data_dir": DATA_DIR,
+                "stats": dict(self.stats.info(), read=cfg["stats_api"]["read"], **self.ini_status()),
+                "update": self.updater.info(), "data_dir": DATA_DIR, "csv": self.csv.info(),
                 "overlay_window": self.overlay_window.info() if self.overlay_window else {"available": False}}
+
+    def ini_status(self, fresh=False):
+        """Rocket League's Stats API settings files and what they say (looked at every few seconds)."""
+        if fresh or not self._ini_status or time.time() - self._ini_at > 5:
+            try:
+                st = statsapi.ini_status()
+            except Exception as e:   # never stops the HUD
+                st = {"files": [], "off": [], "ok": False, "ini_error": str(e)}
+            self._ini_status, self._ini_at = st, time.time()
+        st = self._ini_status
+        return {"files": [f["path"] for f in st["files"]], "ini": st["files"], "ini_off": st["off"], "ini_ok": st["ok"]}
 
     def snapshot(self):
         game = self.state.snapshot()
@@ -235,7 +258,8 @@ class HudApp:
         out = []
         for team in (0, 1):
             for slot, p in enumerate([p for p in game["players"] if p["team"] == team], 1):
-                out.append({"team": team, "slot": slot, "name": p["name"], "also": [names.get(p["name"]) or ""]})
+                out.append({"team": team, "slot": slot, "name": p["name"], "also": [names.get(p["name"]) or ""],
+                            "id": p.get("id") or ""})
         return out
 
     def cams_state(self, game=None):
@@ -269,7 +293,8 @@ class HudApp:
     def cam_post(self, path, body, client=None):
         """Webcam messages (also from other PCs on the network)."""
         if path == "/api/cam/poll":
-            result = self.cams.poll(str(body.get("id") or ""), body.get("riot_id"), body.get("label"), body.get("wait", 20))
+            result = self.cams.poll(str(body.get("id") or ""), body.get("riot_id"), body.get("label"), body.get("wait", 20),
+                                    account=body.get("account"))
             if result.get("riot_id"):
                 result["player"] = next((p["player"] for p in self.cams.publishers(self.cam_players())
                                          if p["id"] == body.get("id")), None)
@@ -394,9 +419,11 @@ class HudApp:
                 changes[side] = team
                 done.append(f"{side}: {team.get('name') or team.get('tricode') or 'logo'}")
         # Its sponsors, in the HUD's sponsor rotation.
-        sponsors, secs = save_sponsors(g, fetch, SPONSOR_DIR, "sponsors/", log)
+        colour = []
+        sponsors, secs = save_sponsors(g, fetch, SPONSOR_DIR, "sponsors/", log, colour)
         if sponsors:
             changes["sponsors"] = sponsors
+            changes["sponsor_colour"] = colour   # (kept in their colours, not white)
             if secs:
                 changes["sponsor_seconds"] = secs
             done.append(f"{len(sponsors)} sponsor{'s' if len(sponsors) != 1 else ''}")
@@ -472,6 +499,14 @@ class HudApp:
         if self.server:
             self.server.restart(self.host())
         log("Other PCs on your network can now read the HUD" if on else "HUD is now only reachable from this PC")
+
+
+def open_folder(path):
+    os.makedirs(path, exist_ok=True)
+    if sys.platform == "win32":
+        os.startfile(path)  # noqa: only exists on Windows
+    else:
+        subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", path])
 
 
 def logos():
@@ -712,15 +747,39 @@ def make_handler(app):
                     app.swap_sides()
                 elif path == "/api/clear-stats":
                     app.state.clear()
+                    app.csv.forget_match()
                     log("Match stats cleared by hand")
                     app.changed()
+                elif path == "/api/csv":
+                    # Stats to CSV: {"on": bool, "folder": "C:\\..."} ("" = the default folder)
+                    changes = {}
+                    if "on" in body:
+                        changes["on"] = bool(body["on"])
+                    if "folder" in body:
+                        folder = str(body.get("folder") or "").strip().strip('"')
+                        if folder:
+                            folder = os.path.abspath(os.path.expanduser(folder))
+                            os.makedirs(folder, exist_ok=True)
+                        changes["folder"] = folder
+                    app.config.update({"csv_export": changes})
+                    log("Stats to CSV " + ("on, into " + app.csv.folder() if app.csv.settings()["on"] else "off"))
+                elif path == "/api/csv/open":
+                    open_folder(app.csv.folder())
                 elif path == "/api/reader":
                     app.set_reading(body.get("enabled"))
                 elif path == "/api/statsapi/enable":
-                    done = statsapi.enable()
+                    done, failed = statsapi.enable()
+                    app.ini_status(fresh=True)
+                    if failed:
+                        for f in failed:
+                            log("Couldn't turn on the Stats API in " + f, "error")
                     if not done:
-                        raise ValueError("Rocket League's settings folder wasn't found on this PC. Is Rocket League installed?")
+                        raise ValueError("Rocket League's settings folder wasn't found on this PC. Is Rocket League installed?"
+                                         if not failed else "Couldn't change Rocket League's settings:\n" + "\n".join(failed))
                     log("Turned on Rocket League's Stats API in " + ", ".join(done) + " (restart Rocket League)")
+                    if failed:
+                        return self._json({"ok": True, "done": done, "failed": failed,
+                                           "warning": "Some settings files couldn't be changed:\n" + "\n".join(failed)})
                 elif path == "/api/demo":
                     app.set_demo(bool(body.get("on")))
                 elif path == "/api/role":

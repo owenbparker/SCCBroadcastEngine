@@ -230,6 +230,8 @@ App.on(s => {
           h("button", { class: "ghost small", "data-k": "logo-clear", onclick: () => { g[side].logo = ""; change({ [side]: { logo: "" } }); render(true); } }, "Remove logo")),
         h("label", {}, "From the team list", h("select", { class: "t-pick", "data-k": "pick", onchange: e => pickTeam(side, e.target.value) })),
         h("label", {}, "Name", input("name", { placeholder: side === "left" ? "e.g. St. Clair Saints" : "e.g. George Mason", list: "team-names" })),
+        // (the team list's overlay name and secondary colour, set on the Teams tab)
+        h("div", { class: "muted small", "data-k": "overlay-note" }),
         h("div", { class: "colour-row" },
           h("label", { style: { flex: 1 } }, "Short name", input("short", { placeholder: "e.g. SCC", maxlength: 8 })),
           h("label", {}, "Colour", input("color", { type: "color" }))),
@@ -351,20 +353,25 @@ App.on(s => {
   const pic = p => !p ? "" : /^https?:/.test(p) ? p : "/" + encodeURI(p);
 
   // The tournament's logo.
-  dropZone($("#g-tourney"), "image/*", false, async ([f]) => {
-    g = (await postFile("/api/global/logo?side=tournament", f)).global; render(true); toast("Tournament logo saved");
-  });
-  $("#g-tourney-clear").addEventListener("click", () => { g.tournament_logo = ""; api("/api/global", { global: { tournament_logo: "" } }); render(true); });
+  // (the 1:1 one and the wide one: each graphic picks which it shows)
+  for (const [id, side, key, what] of [["#g-tourney", "tournament", "tournament_logo", "1:1"], ["#g-tourney-wide", "tournament_wide", "tournament_logo_wide", "Wide"]]) {
+    dropZone($(id), "image/*", false, async ([f]) => {
+      g = (await postFile(`/api/global/logo?side=${side}`, f)).global; render(true); toast(`${what} tournament logo saved`);
+    });
+    $(id + "-clear").addEventListener("click", () => { g[key] = ""; api("/api/global", { global: { [key]: "" } }); render(true); });
+  }
   // The game's logo: one set here, else the game being played's (shown faded).
   dropZone($("#g-gamelogo"), "image/*", false, async ([f]) => {
     g = (await postFile("/api/global/logo?side=game", f)).global; render(true); toast("Game logo saved");
   });
   $("#g-gamelogo-clear").addEventListener("click", () => { g.game_logo = ""; api("/api/global", { global: { game_logo: "" } }); render(true); });
   function renderBrand(s) {
-    const d = $("#g-tourney"), logo = pic(g.tournament_logo);
-    d.classList.toggle("has", !!logo);
-    d.style.backgroundImage = logo ? `url("${logo}")` : "";
-    $("#g-tourney-clear").hidden = !logo;
+    for (const [id, key] of [["#g-tourney", "tournament_logo"], ["#g-tourney-wide", "tournament_logo_wide"]]) {
+      const d = $(id), logo = pic(g[key]);
+      d.classList.toggle("has", !!logo);
+      d.style.backgroundImage = logo ? `url("${logo}")` : "";
+      $(id + "-clear").hidden = !logo;
+    }
     const row = ((s && s.data && s.data.tables.Global) || []).find(r => r[0] === "Game logo");
     const own = pic(g.game_logo), auto = !own && row && row[1] ? pic(row[1]) : "";
     const gd = $("#g-gamelogo");
@@ -390,9 +397,17 @@ App.on(s => {
     api("/api/global", { global: { sponsors: g.sponsors } });
     renderSponsors(true);
   }
+  // One switch for every footer row of logos: white (as designed) or own colours.
+  $("#g-footer-white").addEventListener("change", async e => {
+    g.footer_white = e.target.checked;
+    renderSponsors(true);
+    g = (await api("/api/global", { global: { footer_white: g.footer_white } })).global || g;
+    toast(g.footer_white ? "Footer logos white" : "Footer logos in their own colours");
+  });
   function renderSponsors(force) {
     const list = $("#g-sponsor-list");
-    const sig = JSON.stringify(g.sponsors.map(x => x.logo));
+    $("#g-footer-white").checked = g.footer_white !== false;
+    const sig = JSON.stringify([g.footer_white !== false, g.sponsors.map(x => x.logo)]);
     if (force || list.dataset.sig !== sig) {
       list.dataset.sig = sig;
       list.replaceChildren(...(g.sponsors.length ? g.sponsors.map((sp, i) => h("div", { class: "sponsor", "data-i": i },
@@ -400,8 +415,9 @@ App.on(s => {
         h("div", {},
           h("div", { class: "secs" }, "On for", h("input", { type: "number", min: 1, max: 600, value: sp.secs,
             onchange: e => { sp.secs = Math.max(1, +e.target.value || 10); saveSponsors(); } }), "seconds"),
-          h("label", { class: "white", title: "In the rows of sponsor logos at the foot of a graphic: all white like the design's, or in its own colours" },
-            h("input", { type: "checkbox", checked: sp.white !== false, onchange: e => { sp.white = e.target.checked; saveSponsors(); } }), "White in footer rows"),
+          h("label", { class: "white", title: g.footer_white === false ? "Footer logos are all in their own colours (White logos in footers is off)"
+              : "In the rows of sponsor logos at the foot of a graphic: all white like the design's, or in its own colours" },
+            h("input", { type: "checkbox", checked: sp.white !== false, disabled: g.footer_white === false, onchange: e => { sp.white = e.target.checked; saveSponsors(); } }), "White in footer rows"),
           h("div", { class: "now" })),
         h("div", { class: "acts" },
           h("button", { class: "ghost small", title: "Earlier", onclick: () => moveSponsor(i, -1) }, "↑"),
@@ -544,6 +560,14 @@ App.on(s => {
         if (document.activeElement !== input && input.value !== String(t[input.dataset.k] ?? "")) input.value = t[input.dataset.k] || (input.type === "color" ? "#000000" : "");
       }
       card.querySelector("[data-k=tag]").style.background = t.color;
+      const tm = (s.teams || []).find(x => x.name && x.name.toLowerCase() === (t.name || "").trim().toLowerCase() && (!t.game || (x.game || "").toLowerCase() === t.game.toLowerCase()))
+        || (s.teams || []).find(x => x.name && x.name.toLowerCase() === (t.name || "").trim().toLowerCase());
+      const note = card.querySelector("[data-k=overlay-note]");
+      const bits = [];
+      if (tm && tm.overlay) bits.push(`On the overlays: ${tm.overlay}`);
+      if (tm && tm.color2) bits.push("secondary colour " + tm.color2);
+      note.textContent = bits.length ? bits.join(" · ") + " (Teams tab)" : "";
+      note.hidden = !bits.length;
       const drop = card.querySelector(".logo-drop");
       const logo = t.logo ? (/^https?:/.test(t.logo) ? t.logo : "/" + encodeURI(t.logo)) : "";
       drop.classList.toggle("has", !!logo);

@@ -196,13 +196,14 @@
         <button id="logo-clear">Use the Smash Class logo</button>
       </div>
     </div>
+    <label>Logo shown</label><select id="logo-kind"><option value="square">1:1 (square)</option><option value="wide">Wide (dynamic)</option></select>
     <label>Size <span id="logo-size-v" style="float:right;color:var(--text)"></span></label>
     <input type="range" id="logo-size" min="30" max="250" step="5">
     <label>Up / down <span id="logo-y-v" style="float:right;color:var(--text)"></span></label>
     <input type="range" id="logo-y" min="-60" max="120" step="1">
     <button id="logo-reset" style="margin-top:8px">Reset size and position</button>
     <input type="file" id="logo-file" accept="image/*" hidden>
-    <p class="note">In the middle of the scoreboard. Drop a logo on the box, or choose one. GFX Engine's Use Global Information brings its tournament logo too.</p>
+    <p class="note">In the middle of the scoreboard. Drop a logo on the box, or choose one. GFX Engine's Use Global Information brings its tournament logos too: its 1:1 one and its wide one (logos with text beside them); pick which one shows.</p>
   </section>
   <section class="wide" data-page="tournament">
     <h2>Sponsors</h2>
@@ -354,6 +355,7 @@ function apply(s) {
   const logo = sb.logo || "assets/logo.png";
   if ($("logo-img").getAttribute("src") !== logo) $("logo-img").src = logo;
   $("logo-clear").disabled = !cfg.tournament_logo;
+  setIfIdle($("logo-kind"), (cfg.tournament_logo_kinds || {}).scoreboard || "square");
   setIfIdle($("logo-size"), cfg.logo_size);
   setIfIdle($("logo-y"), cfg.logo_y);
   $("logo-size-v").textContent = $("logo-size").value + "%";
@@ -480,6 +482,7 @@ for (const [id, key, unit] of [["logo-size", "logo_size", "%"], ["logo-y", "logo
   later(e.target, () => config({ [key]: Number(e.target.value) }), 120);
 };
 $("logo-reset").onclick = () => config({ logo_size: 100, logo_y: 0 });
+$("logo-kind").onchange = e => config({ tournament_logo_kinds: { scoreboard: e.target.value } });
 $("logo-box").ondragover = e => { e.preventDefault(); $("logo-box").classList.add("over"); };
 $("logo-box").ondragleave = () => $("logo-box").classList.remove("over");
 $("logo-box").ondrop = e => { e.preventDefault(); $("logo-box").classList.remove("over"); setLogo(e.dataTransfer.files[0]); };

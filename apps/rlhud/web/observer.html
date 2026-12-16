@@ -115,7 +115,9 @@ function apply(s) {
   $("spectate-status").textContent = !st.read
     ? "When Rocket League (spectating) runs on this PC, send its match to the GFX PC's HUD."
     : st.connected ? `Connected to Rocket League (${st.messages} messages, last ${st.age}s ago); sending to the GFX PC.`
-    : `Waiting for Rocket League's Stats API on port ${st.port}. Turn it on below (once), then restart Rocket League.`;
+    : `Waiting for Rocket League's Stats API (ports ${st.port}${st.web_port ? ` / ${st.web_port}` : ""})${st.error ? `: ${st.error}` : ""}.`
+      + (st.ini_off && st.ini_off.length ? ` The Stats API is off in ${st.ini_off.join(", ")}.` : "")
+      + " Turn it on below, then close and restart Rocket League.";
   const ow = s.app.overlay_window;
   $("show").disabled = !ow.available;
   $("show").classList.toggle("on", !!ow.open);
@@ -198,7 +200,7 @@ $("enable-api").onclick = async () => {
   const r = await fetch("/api/statsapi/enable", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
   const d = await r.json();
   if (d.error) alert(d.error);
-  else alert("Rocket League's Stats API is on. Restart Rocket League for it to take effect.");
+  else alert((d.warning ? d.warning + "\n\n" : "") + "Rocket League's Stats API is on. Close Rocket League completely and start it again for it to take effect.");
 };
 $("url").addEventListener("input", () => { clearTimeout(checkTimer); checkTimer = setTimeout(check, 600); });
 $("url").addEventListener("change", () => post("/api/config", { observer_url: $("url").value.trim() }));

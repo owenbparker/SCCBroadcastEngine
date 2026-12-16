@@ -1,5 +1,5 @@
 # Builds SCC Broadcast Engine (SCCBroadcastEngine.exe) on Windows and publishes
-# it as a GitHub release (v2.0.<run number - V2_FROM>; v1.0.<run number> before v2.0) with SCCBroadcastEngine-windows.zip
+# it as a GitHub release (v2.1.N, see "Pick the version"; v2.0.<run number - V2_FROM> and v1.0.<run number> before) with SCCBroadcastEngine-windows.zip
 # and SCC-Broadcast-Engine-Setup.exe (an installer that downloads the latest
 # release when it runs). The app checks the latest release on launch and
 # offers to update itself: the engine, every game HUD, HUD Builder and
@@ -33,7 +33,7 @@ jobs:
   build:
     runs-on: windows-latest
     env:
-      # (VERSION, v2.0.N, is set by the first step: N counts runs from V2_FROM, the run that released v2.0.0)
+      # (VERSION, v2.1.N, is set by the first step; V2_FROM: the run that released v2.0.0, for v2.0.N test builds)
       V2_FROM: 325
       # Only main makes a normal (stable) release, the one installed apps update to.
       # Any other branch publishes a test build: a GitHub pre-release, which the
@@ -42,12 +42,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Pick the version (v2.0.N)
+      - name: Pick the version (v2.1.N)
+        # v2.1.N since owen's "label the version 2.1" (2026-12-14): N is one
+        # more than the newest v2.1.* release (stable or test build), so the
+        # first stable one is v2.1.0. Until that's out, a test build from a
+        # branch stays on v2.0.<run - V2_FROM> as before (it must not take v2.1.0).
         shell: pwsh
         run: |
-          $n = [Math]::Max(0, [int]"${{ github.run_number }}" - [int]$env:V2_FROM)
-          "VERSION=v2.0.$n" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          Write-Output "Version v2.0.$n"
+          $minor = "v2.1"
+          $rels = gh release list -R "${{ github.repository }}" --limit 300 --json tagName,isPrerelease | ConvertFrom-Json
+          if ($LASTEXITCODE) { exit 1 }
+          $mine = @($rels | Where-Object { $_.tagName -match "^$([regex]::Escape($minor))\.\d+$" })
+          $stable = @($mine | Where-Object { -not $_.isPrerelease })
+          if ($env:CHANNEL -eq 'test' -and $stable.Count -eq 0) {
+            $n = [Math]::Max(0, [int]"${{ github.run_number }}" - [int]$env:V2_FROM)
+            $version = "v2.0.$n"
+          } else {
+            $n = 0
+            foreach ($r in $mine) { $p = [int]($r.tagName.Split('.')[-1]); if ($p -ge $n) { $n = $p + 1 } }
+            $version = "$minor.$n"
+          }
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Output "Version $version"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - uses: actions/setup-python@v5
         with:
