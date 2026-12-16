@@ -237,8 +237,10 @@
   ui.top.pipsR.style.setProperty("--c", COL.right);
   // The planted spike: the Default 2026 HUD's spike icon, slid up into the
   // bar's hole (over the game's own) and flashing faster as it runs down.
+  // The icon sits in its own window the height of the top bar (.clip), not
+  // in the box, so it is sized and centred on the bar by itself (owen 12-16).
   ui.bomb = el("", stage); ui.bomb.id = "bomb";
-  ui.bombIcon = el("icon", ui.bomb);
+  ui.bombIcon = el("icon", el("clip", ui.bomb));
   // The round win graphic: owen's "Round Win Graphic SCC" fig (1573 x 467),
   // a #F9C229 flash, then the panel; the winning team in the yellow bar as
   // (team, side, how they won; owen 2026-11-19).
