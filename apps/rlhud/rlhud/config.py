@@ -82,6 +82,9 @@ DEFAULTS = {
     # and "cut" when it covers the picture (ms; None = halfway), where the HUD
     # swaps to the replay graphics. See rlhud/replaystinger.py.
     "replay_stinger": {"src": "", "name": "", "cut": None, "on": True},
+    # Stats to CSV (rlhud/csvexport.py): the players' stats written as the game
+    # sends them, into this folder ("" = Documents\\SCC Rocket League stats).
+    "csv_export": {"on": True, "folder": ""},
     # The SCC GFX Engine this HUD sends its game and series to (see rlhud/enginelink.py).
     "gfx_engine": {"url": "", "name": "", "connected": False},
 }

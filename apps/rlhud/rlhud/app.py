@@ -8,6 +8,8 @@ import os
 import re
 import socket
 import ssl
+import subprocess
+import sys
 import threading
 import time
 import urllib.request
@@ -17,6 +19,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 from scc_shared import remoteaccess   # (browser control from another device)
 from . import appearance, look, statsapi, startpick
 from .cams import CamHub, cam_links
+from .csvexport import CsvExport
 from .config import DATA_DIR, LOGO_DIR, SIDE_COLOURS, SPONSOR_DIR, WEB_DIR, is_side_colour, web_file
 from .replaystinger import ReplayStinger
 from hudbuilder import embed as hud_builder
@@ -79,6 +82,8 @@ class HudApp:
         swap = lambda: threading.Thread(target=self.swap_sides, daemon=True, name="auto-swap").start()
         self.series = SeriesWatch(self.config, swap, log, changed=self.changed,
                                   global_teams=lambda: self.engine.engine_global if self.engine.connected else None)
+        # The players' stats into CSV files, as the game sends them (rlhud/csvexport.py).
+        self.csv = CsvExport(self.config, os.path.dirname(os.path.abspath(config.path)), log)
         if demo:
             self.set_demo(True)
 
@@ -105,6 +110,10 @@ class HudApp:
                 self.series.feed(event, data, self.state)
             except Exception as e:
                 log(f"Couldn't read the sides / series from the game: {e}", "warn")
+            try:
+                self.csv.feed(event, data, self.state)
+            except Exception as e:   # (never stops the HUD)
+                log(f"Stats to CSV: {e}", "warn")
         with self._cond:
             self._cond.notify_all()
 
@@ -194,7 +203,7 @@ class HudApp:
                 "look": self.look.info(),
                 "network": bool(cfg.get("allow_network")), "demo": bool(self.demo), "source": source,
                 "stats": dict(self.stats.info(), read=cfg["stats_api"]["read"], **self.ini_status()),
-                "update": self.updater.info(), "data_dir": DATA_DIR,
+                "update": self.updater.info(), "data_dir": DATA_DIR, "csv": self.csv.info(),
                 "overlay_window": self.overlay_window.info() if self.overlay_window else {"available": False}}
 
     def ini_status(self, fresh=False):
@@ -492,6 +501,14 @@ class HudApp:
         log("Other PCs on your network can now read the HUD" if on else "HUD is now only reachable from this PC")
 
 
+def open_folder(path):
+    os.makedirs(path, exist_ok=True)
+    if sys.platform == "win32":
+        os.startfile(path)  # noqa: only exists on Windows
+    else:
+        subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", path])
+
+
 def logos():
     out = []
     for folder, prefix in ((os.path.join(WEB_DIR, "assets", "logos"), "assets/logos/"), (LOGO_DIR, "logos/")):
@@ -730,8 +747,24 @@ def make_handler(app):
                     app.swap_sides()
                 elif path == "/api/clear-stats":
                     app.state.clear()
+                    app.csv.forget_match()
                     log("Match stats cleared by hand")
                     app.changed()
+                elif path == "/api/csv":
+                    # Stats to CSV: {"on": bool, "folder": "C:\\..."} ("" = the default folder)
+                    changes = {}
+                    if "on" in body:
+                        changes["on"] = bool(body["on"])
+                    if "folder" in body:
+                        folder = str(body.get("folder") or "").strip().strip('"')
+                        if folder:
+                            folder = os.path.abspath(os.path.expanduser(folder))
+                            os.makedirs(folder, exist_ok=True)
+                        changes["folder"] = folder
+                    app.config.update({"csv_export": changes})
+                    log("Stats to CSV " + ("on, into " + app.csv.folder() if app.csv.settings()["on"] else "off"))
+                elif path == "/api/csv/open":
+                    open_folder(app.csv.folder())
                 elif path == "/api/reader":
                     app.set_reading(body.get("enabled"))
                 elif path == "/api/statsapi/enable":
