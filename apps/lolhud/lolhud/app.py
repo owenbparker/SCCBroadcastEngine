@@ -23,7 +23,7 @@ from .config import DATA_DIR, LOGO_DIR, MEDIA_DIR, SPONSOR_DIR, WEB_DIR, web_fil
 from .gold import DataDragon
 from . import gold as goldlib
 from . import companion, fearless
-from .enginelink import EngineLink, save_logo_bytes
+from .enginelink import EngineLink, save_logo_bytes, holds_follow
 from .draft import DraftFeed, DraftReader, play_recording
 from .postgame import PostGameReader, apply as apply_postgame
 from .log import log, since
@@ -478,6 +478,7 @@ class HudApp:
             out["seconds"] = min(60.0, sum(secs) / len(secs))   # the box has one time for all
         return out
 
+    @holds_follow
     def swap_teams(self, engine=True):
         cfg = self.config.get()
         pin = cfg["cams"].get("pin") or {}

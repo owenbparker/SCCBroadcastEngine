@@ -23,7 +23,7 @@ from .cams import CamHub, cam_links
 from .config import DATA_DIR, DEFAULTS, LOGO_DIR, WEB_DIR
 from hudbuilder import embed as hud_builder
 from hudbuilder import hudedit   # (HUD Builder > Game HUDs: changes saved over this HUD's pages)
-from .enginelink import EngineLink, _get, _post, for_hud, save_logo_bytes, take_tournament_logos, tournament_logo_of
+from .enginelink import EngineLink, _get, _post, for_hud, save_logo_bytes, take_tournament_logos, tournament_logo_of, holds_follow
 from .log import log, since
 from .names import same_player
 from .scanner import Hub, Scanner
@@ -108,21 +108,14 @@ class HudApp:
         self.changed_config()
         self.engine.send_now()
 
+    @holds_follow
     def swap_sides(self):
         """The teams change sides: their names, short names, logos, colours and
         series scores. In the GFX Engine's Global information too, when it's
         connected (so following it doesn't swap them back)."""
         cfg = self.config.get()
         m = cfg["match"]
-        if self.engine.connected and self.engine.url:
-            try:
-                g = json.loads(_get(self.engine.url + "/api/global", 5)).get("global") or {}
-                keys = ("name", "short", "logo", "color", "score", "game")
-                left, right = ({k: (g.get(s) or {}).get(k) for k in keys if k in (g.get(s) or {})} for s in ("left", "right"))
-                _post(self.engine.url + "/api/global", {"global": {"left": right, "right": left}}, 5)
-                log(f"Swapped the sides in {self.engine.name}'s Global information too")
-            except Exception as e:
-                log(f"Couldn't swap the sides on the GFX Engine: {getattr(e, 'reason', e)}", "warn")
+        self.engine.swap_global()
         self._applied = {"left_logo_url": self._applied.get("right_logo_url"),
                          "right_logo_url": self._applied.get("left_logo_url"),
                          "sponsors": self._applied.get("sponsors"),
@@ -195,7 +188,7 @@ class HudApp:
         self.scanner.postgame.clear()
         if self.engine.connected and self.engine.url:
             try:
-                _post(self.engine.url + "/api/stats/clear", {}, 5)
+                _post(self.engine.url + "/api/stats/clear", {}, 5, key=self.engine.key)
             except Exception as e:
                 log(f"Couldn't clear the stats on the GFX Engine: {getattr(e, 'reason', e)}", "warn")
         self.engine.send_now()
@@ -516,8 +509,11 @@ class HudApp:
                 self.refresh_roster()
             if not self.config.get()["global"].get("follow", True) or time.time() - self._local_change < 4:
                 continue
+            mark = e.swap_mark()
             try:
                 g = for_hud(json.loads(_get(e.url + "/api/global", 5)).get("global") or {})
+                if not e.unswapped_since(mark):
+                    continue   # (read before the sides were swapped)
                 summary = self._engine_apply_global(g, lambda u: _get(u, 10), force=False)
             except Exception:
                 continue   # (the engine's away: the link's status says so)

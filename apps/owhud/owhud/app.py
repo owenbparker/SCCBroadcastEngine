@@ -23,7 +23,7 @@ from . import appearance, heroes, maps, scoreboard, workshop
 from .config import DATA_DIR, LOGO_DIR, PLAYER, STAT_KEYS, STYLES, web_file
 from hudbuilder import embed as hud_builder
 from hudbuilder import hudedit   # (HUD Builder > Game HUDs: changes saved over this HUD's pages)
-from .enginelink import EngineLink, save_logo_bytes, take_tournament_logos, tournament_logo_of
+from .enginelink import EngineLink, save_logo_bytes, take_tournament_logos, tournament_logo_of, holds_follow
 from .log import log, since
 from .updater import Updater, clean_up_old_update
 
@@ -200,6 +200,7 @@ class HudApp:
                 log(f"Workshop log: {e}")
             time.sleep(3)
 
+    @holds_follow
     def swap_sides(self, engine=True):
         """The teams change sides: their names, colours, logos and records, the
         maps they've won, Team A in the map bans and their stats."""

@@ -20,7 +20,7 @@ from .config import DATA_DIR, LOGO_DIR, SPONSOR_DIR, web_file
 from hudbuilder import embed as hud_builder
 from hudbuilder import hudedit   # (HUD Builder > Game HUDs: changes saved over this HUD's pages)
 from .crews import SIDES
-from .enginelink import EngineLink, save_logo_bytes, save_sponsors, take_tournament_logos, tournament_logo_of
+from .enginelink import EngineLink, save_logo_bytes, save_sponsors, take_tournament_logos, tournament_logo_of, holds_follow
 from .log import log, since
 from .reader import StockReader
 from .updater import Updater, clean_up_old_update
@@ -99,6 +99,7 @@ class HudApp:
         log(f"New crew battle: {total} stocks each")
         self.changed()
 
+    @holds_follow
     def swap_sides(self, engine=True):
         """The crews change sides: their names, colours, players, who's on
         stage, games won and stocks left."""

@@ -4,10 +4,12 @@ import json
 import os
 import shutil
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.parse
 import unittest
+from unittest import mock
 import urllib.request
 import zipfile
 
@@ -1884,6 +1886,61 @@ class EnginePairingTests(unittest.TestCase):
         g = e.global_config()
         self.assertEqual((g["left"]["name"], g["right"]["name"], g["left"]["score"]), ("St. Clair Saints", "Humber Hawks", 1))
         self.assertEqual((names(), len(swaps)), (("St. Clair Saints", "Humber Hawks"), 2))
+
+    def test_a_swap_survives_an_answer_in_flight(self):
+        """The HUD's Swap sides while the engine is slow to answer: an answer
+        sent before the swap and back after it must not swap the HUD again;
+        and a refused swap isn't said to be done."""
+        link = self._link()
+        cfg = {"left": {"name": "A", "won": "A"}, "right": {"name": "B", "won": "B"}}
+        g = {"left": {"name": "A", "short": "AA"}, "right": {"name": "B", "short": "BB"}}
+        refuse = []
+
+        def post(url, body, timeout=3, key=""):
+            if url.endswith("/api/ingest"):
+                time.sleep(0.03)   # (sent before the swap, answered after it)
+                return {"ok": True, "id": "E1", "protocol": link.PROTOCOL, "global": json.loads(json.dumps(g))}
+            if refuse:
+                return {"error": "This engine needs its pairing code", "code": "key_needed"}
+            g.update(body["global"])
+            time.sleep(0.2)
+            return {"ok": True}
+
+        def apply_global(new, fetch):
+            for s in ("left", "right"):
+                cfg[s]["name"] = new[s]["name"]
+            return "teams"
+
+        def swap():
+            cfg["left"], cfg["right"] = cfg["right"], cfg["left"]
+
+        class Hud:
+            @link.holds_follow
+            def swap_sides(self, engine=True):
+                swap()
+                return self.engine.swap_global()
+
+        with mock.patch.object(link, "_post", post), \
+                mock.patch.object(link, "_get", lambda u, t=5: json.dumps({"id": "E1", "global": g}).encode()), \
+                mock.patch.object(link, "hello", lambda u, timeout=1.5: {"name": "Slow", "id": "E1"}):
+            hud = Hud()
+            hud.engine = link.EngineLink("Test HUD", "eafc", lambda: {"fields": {"t": time.time()}, "series": cfg}, apply_global,
+                                         load=lambda: None, save=lambda d: None, swap=swap)
+            hud.engine.every = 0.1
+            self.addCleanup(hud.engine.stop)
+            hud.engine.connect("http://127.0.0.1:1")
+            self.assertTrue(self._wait(lambda: hud.engine.ok))
+            time.sleep(0.3)
+            stop = threading.Event()
+            threading.Thread(target=lambda: [hud.engine.send_now() for _ in iter(lambda: stop.wait(0.007), True)], daemon=True).start()
+            for i in range(6):
+                want = "BA"[i % 2]
+                self.assertTrue(hud.swap_sides())
+                time.sleep(0.25)
+                self.assertEqual((cfg["left"]["name"], cfg["left"]["won"], g["left"]["name"]), (want, want, want), f"swap {i}")
+            refuse.append(1)
+            self.assertFalse(hud.swap_sides())
+            stop.set()
 
     def test_huds_get_the_rosters_headshots(self):
         """Global as a HUD takes it has each side's roster with its headshots

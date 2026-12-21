@@ -52,6 +52,8 @@ engine keeps one copy of each HUD and turns a second one away.
 """
 
 import concurrent.futures
+import contextlib
+import functools
 import hashlib
 import ipaddress
 import json
@@ -211,6 +213,20 @@ def scan(port=PORT):
     return out
 
 
+def holds_follow(swap):
+    """For a HUD's own Swap sides (swap(self, engine=True)): until the engine's
+    teams have swapped too, its Global isn't followed. An answer from before
+    the swap would undo it, and one from after it would swap twice."""
+    @functools.wraps(swap)
+    def held(self, *args, **kwargs):
+        link = getattr(self, "engine", None)
+        if not (args[0] if args else kwargs.get("engine", True)) or not hasattr(link, "swap_hold"):
+            return swap(self, *args, **kwargs)   # (the engine's swap, being followed)
+        with link.swap_hold():
+            return swap(self, *args, **kwargs)
+    return held
+
+
 class EngineLink:
     RECHECK = 15   # seconds between taking the Global teams in again while the HUD's have drifted from them
 
@@ -244,6 +260,9 @@ class EngineLink:
         self._followed = None      # the Global teams the HUD last took in (_global_key)
         self._followed_at = 0.0
         self._following = False
+        self._swap_lock = threading.Lock()
+        self._swapping = 0         # the HUD's own sides are being swapped right now (swap_hold) ...
+        self._swaps = 0            # ... and how many times they have been
         self._follow_error = ""
         self._wake = threading.Event()
         self._stop = threading.Event()
@@ -363,8 +382,30 @@ class EngineLink:
         self.log("Disconnected from the GFX Engine")
         return self.status()
 
-    def use_global(self):
-        """Takes the engine's teams (names, short names, logos) into the HUD."""
+    @contextlib.contextmanager
+    def swap_hold(self):
+        """Around a swap of the HUD's own sides and the engine's (holds_follow)."""
+        with self._swap_lock:
+            self._swapping += 1
+        try:
+            yield
+        finally:
+            with self._swap_lock:
+                self._swapping -= 1
+                self._swaps += 1
+
+    def swap_mark(self):
+        """Where the swaps are now: Global read after this is only good while
+        unswapped_since() it."""
+        return self._swaps
+
+    def unswapped_since(self, mark):
+        with self._swap_lock:
+            return not self._swapping and self._swaps == mark
+
+    def use_global(self, mark=None):
+        """Takes the engine's teams (names, short names, logos) into the HUD
+        (mark: not when the sides were swapped since then: that's from before it)."""
         if not self.url:
             raise ValueError("Connect to a GFX Engine first")
         reply = self._get_global()
@@ -376,6 +417,8 @@ class EngineLink:
             raise self._paired_error({"code": "wrong_engine"})
         self._adopt(reply.get("id"))
         g = for_hud(reply.get("global") or {})
+        if mark is not None and not self.unswapped_since(mark):
+            return None
         summary = self.apply_global(g, lambda u: _get(u, 10))
         self.log(f"Took the global configuration from {self.name}: {summary}")
         self._last_body = None
@@ -401,6 +444,10 @@ class EngineLink:
         """The HUD's sides were swapped (its Swap sides button): the engine's
         Global teams swap too, so following Global keeps them where the HUD
         put them. Quietly does nothing when not connected."""
+        with self.swap_hold():
+            return self._swap_global()
+
+    def _swap_global(self):
         if not (self.connected and self.url):
             return False
         try:
@@ -410,7 +457,11 @@ class EngineLink:
                 raise ValueError(reply.get("error") or "no Global configuration")
             keys = ("name", "short", "logo", "color", "score")
             left, right = ({k: (g.get(s) or {}).get(k) for k in keys if k in (g.get(s) or {})} for s in ("left", "right"))
-            _post(self.url + "/api/global", {"global": {"left": right, "right": left}, "engine": self.engine_id}, 5, key=self.key)
+            game = lambda s: {"game": g[s]["game"]} if "game" in (g.get(s) or {}) else {}   # (the team's game goes with it)
+            done = _post(self.url + "/api/global", {"global": {"left": dict(right, **game("right")), "right": dict(left, **game("left"))},
+                                                    "engine": self.engine_id}, 5, key=self.key)
+            if done.get("error"):   # (turned away, e.g. without its pairing code: nothing was swapped there)
+                raise self._paired_error(done) if done.get("code") else ValueError(done["error"])
             # (the rosters go with the teams: the engine finds them by name)
             # (and the overlay names and second colours, which the engine finds by name too)
             rl, rr = ({"players": (g.get(s) or {}).get("players") or [],
@@ -428,12 +479,12 @@ class EngineLink:
 
     # --- following the engine's Global teams -------------------------------------
 
-    def _check_follow(self, g, mine):
+    def _check_follow(self, g, mine, mark):
         """After each send: takes the engine's Global teams in when they've
         changed there (swapping the HUD's sides first when that's what
         changed), or when the HUD's own team names no longer match them (e.g.
         an old match's teams came back), at most every RECHECK seconds for that."""
-        if not self.follow or not isinstance(g, dict) or self._following:
+        if not self.follow or not isinstance(g, dict) or self._following or not self.unswapped_since(mark):
             return
         g = for_hud(g)
         key = _global_key(g)
@@ -446,14 +497,14 @@ class EngineLink:
         old = self._followed
         swapped = bool(self.swap and old and key != old and _swapped(old, key) and have[0] == old[0][0])
         self._following = True
-        threading.Thread(target=self._take_global, args=(key, swapped), daemon=True, name="follow-global").start()
+        threading.Thread(target=self._take_global, args=(key, swapped, mark), daemon=True, name="follow-global").start()
 
-    def _take_global(self, key, swapped):
+    def _take_global(self, key, swapped, mark):
         try:
-            if swapped:
+            if swapped and self.unswapped_since(mark):
                 self.swap()
                 self.log(f"{self.name} swapped the sides: swapped them here too")
-            self.use_global()
+            self.use_global(mark)
             self._follow_error = ""
         except Exception as e:
             msg = str(e)
@@ -461,7 +512,10 @@ class EngineLink:
                 self.log(f"Couldn't take {self.name}'s Global teams in: {msg}", "warn")
             self._follow_error = msg
         finally:
-            self._followed, self._followed_at, self._following = key, time.time(), False
+            with self._swap_lock:
+                if not self._swapping and self._swaps == mark:
+                    self._followed, self._followed_at = key, time.time()
+                self._following = False
 
     def roster(self, link=None):
         """The engine's rosters for the two teams, with which of the HUD's
@@ -502,6 +556,7 @@ class EngineLink:
             self._wake.clear()
             if not self.connected or not self.url:
                 continue
+            mark = self.swap_mark()   # (before the HUD's teams are read)
             try:
                 snap = self.snapshot() or {}
             except Exception as e:
@@ -527,7 +582,7 @@ class EngineLink:
                 self.key_needed = False
                 self._check_protocol(reply.get("protocol", 0))
                 self.engine_global = reply.get("global")
-                self._check_follow(self.engine_global, mine)
+                self._check_follow(self.engine_global, mine, mark)
                 if not self.ok:
                     self.log(f"Sending to the GFX Engine {self.name}")
                 self.ok, self.error, self.sent_at, self._last_body = True, "", time.time(), body
