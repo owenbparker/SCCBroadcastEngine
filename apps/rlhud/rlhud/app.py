@@ -25,7 +25,7 @@ from .replaystinger import ReplayStinger
 from hudbuilder import embed as hud_builder
 from hudbuilder import hudedit   # (HUD Builder > Game HUDs: changes saved over this HUD's pages)
 from .demo import DemoMatch
-from .enginelink import EngineLink, save_logo_bytes, save_sponsors
+from .enginelink import EngineLink, save_logo_bytes, save_sponsors, holds_follow
 from .game import GameState
 from .series import SeriesWatch
 from .log import log, since
@@ -437,6 +437,7 @@ class HudApp:
         with self._cond:
             self._cond.wait(timeout)
 
+    @holds_follow
     def swap_sides(self, engine=True):
         """The teams change sides (blue and orange): their names, tricodes,
         regions, logos, colours and games won (a team keeps its colour, as the

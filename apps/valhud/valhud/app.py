@@ -27,7 +27,7 @@ from .config import DATA_DIR, LOGO_DIR, PHOTO_DIR, SPONSOR_DIR, WEB_DIR, web_fil
 from hudbuilder import embed as hud_builder
 from hudbuilder import hudedit   # (HUD Builder > Game HUDs: changes saved over this HUD's pages)
 from .demo import DemoGame
-from .enginelink import EngineLink, save_logo_bytes, save_sponsors
+from .enginelink import EngineLink, save_logo_bytes, save_sponsors, holds_follow
 from .log import log, since
 from . import reader as reader_mod
 from .reader import ScreenReader
@@ -1159,6 +1159,7 @@ class HudApp:
                           + (" (by hand)" if m.get("manual") else "") for m in changes["maps"])
         log(f"Maps edited on the Control page: {shown or 'none'}")
 
+    @holds_follow
     def swap_sides(self, engine=True):
         """The teams change sides: their names, logos, colours and series wins,
         the maps they've won, timeouts, typed player names, who attacks first
